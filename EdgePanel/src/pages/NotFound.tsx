@@ -1,15 +1,16 @@
 import { Button, Result } from "antd";
-import { history } from "@umijs/max";
+import { history, useIntl } from "@umijs/max";
 
 export default function NotFoundPage() {
+  const intl = useIntl();
   return (
     <Result
       status="404"
-      title="页面不存在"
-      subTitle="您访问的页面不存在或已经被移动。"
+      title={intl.formatMessage({ id: "common.notFound" })}
+      subTitle={intl.formatMessage({ id: "common.notFoundDescription" })}
       extra={
         <Button type="primary" onClick={() => history.push("/")}>
-          返回首页
+          {intl.formatMessage({ id: "common.backHome" })}
         </Button>
       }
     />

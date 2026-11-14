@@ -7,6 +7,16 @@ import type { CreateServerPayload } from "@/services/servers";
 export type ServerCreateType = "httpProxy" | "tcpProxy" | "udpProxy" | "httpWeb";
 export type DefaultEnableConfigKey = "enableAccessLog" | "enableWebsocket" | "enableCache" | "enableWaf" | "enableRemoteAddr";
 
+export class ServerCreateValidationError extends Error {
+  constructor(
+    public readonly messageId: string,
+    message: string,
+    public readonly values?: Record<string, string>,
+  ) {
+    super(message);
+  }
+}
+
 export const SERVER_CREATE_TYPES: Array<{ key: ServerCreateType; label: string; description: string }> = [
   { key: "httpProxy", label: "CDN加速", description: "可以通过CDN边缘节点分发源站内容。" },
   { key: "tcpProxy", label: "TCP负载均衡", description: "通过反向代理访问源站TCP服务。" },
@@ -81,14 +91,21 @@ function protocolConfig(listen: NetworkAddress[] | undefined) {
 function originFromInput(value: string, type: ServerCreateType): Origin {
   const allowedProtocols = type === "httpProxy" ? ["http", "https"] : type === "tcpProxy" ? ["tcp", "tls"] : ["udp"];
   const normalized = value.includes("://") ? value : `${allowedProtocols[0]}://${value}`;
-  const parsed = new URL(normalized);
+  let parsed: URL;
+  try {
+    parsed = new URL(normalized);
+  } catch {
+    throw new ServerCreateValidationError("serverCreate.invalidOrigin", "源站地址无效");
+  }
   const protocol = parsed.protocol.slice(0, -1);
   if (!allowedProtocols.includes(protocol) || !parsed.hostname) {
-    throw new Error(`源站地址协议必须是 ${allowedProtocols.join("、")}`);
+    throw new ServerCreateValidationError("serverCreate.originProtocol", `源站地址协议必须是 ${allowedProtocols.join("、")}`, {
+      protocols: allowedProtocols.join(", "),
+    });
   }
   const defaultPort = protocol === "https" || protocol === "tls" ? "443" : protocol === "http" ? "80" : "0";
   if (parsed.port.length === 0 && defaultPort === "0") {
-    throw new Error("TCP或UDP源站必须填写端口");
+    throw new ServerCreateValidationError("serverCreate.originPort", "TCP或UDP源站必须填写端口");
   }
   return {
     isOn: true,
@@ -151,18 +168,18 @@ export function buildCreateServerPayloadFromForm(type: ServerCreateType, values:
 
 export function validateCreateServerForm(type: ServerCreateType, values: CreateServerFormValues) {
   if (usesDomains(type) && !values.domains?.filter(Boolean).length) {
-    throw new Error("请输入至少一个域名");
+    throw new ServerCreateValidationError("serverCreate.domainRequired", "请输入至少一个域名");
   }
   if (type === "tcpProxy" && !(values.tcpListen?.length || values.tlsListen?.length)) {
-    throw new Error("TCP或TLS端口至少填写一组");
+    throw new ServerCreateValidationError("serverCreate.tcpOrTlsRequired", "TCP或TLS端口至少填写一组");
   }
   if (type === "udpProxy" && !values.udpListen?.length) {
-    throw new Error("请填写UDP端口");
+    throw new ServerCreateValidationError("serverCreate.udpRequired", "请填写UDP端口");
   }
   if (usesOrigins(type) && !values.originAddrs?.filter(Boolean).length) {
-    throw new Error("请至少填写一个源站");
+    throw new ServerCreateValidationError("serverCreate.originRequired", "请至少填写一个源站");
   }
   if (type === "tcpProxy" && values.tlsListen?.length && !values.tlsCerts?.length) {
-    throw new Error("监听TLS端口时必须选择证书");
+    throw new ServerCreateValidationError("serverCreate.tlsCertRequired", "监听TLS端口时必须选择证书");
   }
 }

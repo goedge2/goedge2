@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { request, useSearchParams } from "@umijs/max";
+import { request, useIntl, useSearchParams } from "@umijs/max";
 import type { ListEnabledAdminsResponse } from "@/pb/service_admin_pb";
 import { Button, Input, Space, Modal, Form, Switch, App, Popconfirm, TableProps, message, Spin } from "antd";
 import { PageContainer, ProTable, type ProColumns } from "@ant-design/pro-components";
@@ -22,6 +22,7 @@ const defaultPageParams = {
 };
 
 export default function Admins() {
+  const intl = useIntl();
   const queryClient = useQueryClient();
   const [createAdminPopup, setCreateAdminPopup] = useState(false);
   const [currentAdmin, setCurrentAdmin] = useState<Admin | undefined>(undefined);
@@ -72,10 +73,10 @@ export default function Admins() {
 
   const columns: ProColumns<Admin>[] = [
     {
-      title: "关键词",
+      title: intl.formatMessage({ id: "common.keyword" }),
       dataIndex: "keyword",
       hideInTable: true,
-      fieldProps: { placeholder: "搜索系统用户" },
+      fieldProps: { placeholder: intl.formatMessage({ id: "admins.search" }) },
     },
     {
       title: "ID",
@@ -85,43 +86,47 @@ export default function Admins() {
       search: false,
     },
     {
-      title: "用户名",
+      title: intl.formatMessage({ id: "login.username" }),
       dataIndex: "username",
       search: false,
     },
     {
-      title: "全称",
+      title: intl.formatMessage({ id: "admins.fullName" }),
       dataIndex: "fullname",
       search: false,
     },
     {
-      title: "允许登录",
+      title: intl.formatMessage({ id: "admins.canLogin" }),
       dataIndex: "canLogin",
       search: false,
       valueType: "select",
       valueEnum: {
-        true: { text: "是", status: "Success" },
-        false: { text: "否", status: "Error" },
+        true: { text: intl.formatMessage({ id: "common.yes" }), status: "Success" },
+        false: { text: intl.formatMessage({ id: "common.no" }), status: "Error" },
       },
     },
     {
-      title: "状态",
+      title: intl.formatMessage({ id: "common.status" }),
       dataIndex: "isOn",
       search: false,
       valueType: "select",
       valueEnum: {
-        true: { text: "启用", status: "Success" },
-        false: { text: "禁用", status: "Error" },
+        true: { text: intl.formatMessage({ id: "common.enable" }), status: "Success" },
+        false: { text: intl.formatMessage({ id: "common.disable" }), status: "Error" },
       },
     },
     {
       title: "OTP",
       key: "otp",
       search: false,
-      render: (_, admin) => <span style={{ color: admin.otpLogin?.isOn ? "#1677ff" : "#888" }}>{admin.otpLogin?.isOn ? "已开启" : "未开启"}</span>,
+      render: (_, admin) => (
+        <span style={{ color: admin.otpLogin?.isOn ? "#1677ff" : "#888" }}>
+          {admin.otpLogin?.isOn ? intl.formatMessage({ id: "admins.otpEnabled" }) : intl.formatMessage({ id: "admins.otpDisabled" })}
+        </span>
+      ),
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       key: "action",
       fixed: "right",
       width: 130,
@@ -129,15 +134,15 @@ export default function Admins() {
       render: (_, admin) => (
         <Space size="small">
           <TableActionIcon
-            tooltip="修改"
+            tooltip={intl.formatMessage({ id: "common.edit" })}
             icon={<FormOutlined />}
             onClick={() => {
               setCurrentAdmin(admin);
               setCreateAdminPopup(true);
             }}
           />
-          <Popconfirm title="确定删除吗？" onConfirm={() => onDelete([String(admin.id)])}>
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+          <Popconfirm title={intl.formatMessage({ id: "common.confirmDelete" })} onConfirm={() => onDelete([String(admin.id)])}>
+            <TableActionIcon tooltip={intl.formatMessage({ id: "common.delete" })} icon={<DeleteOutlined />} danger />
           </Popconfirm>
         </Space>
       ),
@@ -159,7 +164,7 @@ export default function Admins() {
         console.error(`删除系统用户失败 ${adminIds[i]}:`, error);
         failCount++;
         if (firstErrorMessage === "") {
-          firstErrorMessage = getErrorMessage(error, "未知错误");
+          firstErrorMessage = getErrorMessage(error, intl.formatMessage({ id: "common.unknown" }));
         }
       }
       setBatchProgress({ current: i + 1, total: adminIds.length });
@@ -171,11 +176,11 @@ export default function Admins() {
     if (failCount > 0) {
       message.warning(
         firstErrorMessage
-          ? `操作完成: ${successCount} 成功, ${failCount} 失败。首个错误: ${firstErrorMessage}`
-          : `操作完成: ${successCount} 成功, ${failCount} 失败`,
+          ? intl.formatMessage({ id: "admins.completedWithError" }, { success: successCount, failed: failCount, error: firstErrorMessage })
+          : intl.formatMessage({ id: "admins.completed" }, { success: successCount, failed: failCount }),
       );
     } else {
-      message.success(`成功删除 ${successCount} 个系统用户`);
+      message.success(intl.formatMessage({ id: "admins.deleted" }, { count: successCount }));
     }
     reload();
     setSelectedRowKeys([]);
@@ -184,7 +189,7 @@ export default function Admins() {
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
-      header={{ title: "系统用户" }}
+      header={{ title: intl.formatMessage({ id: "menu.admins.root" }) }}
       extra={[
         <Button
           key="create"
@@ -194,7 +199,7 @@ export default function Admins() {
             setCreateAdminPopup(true);
           }}
         >
-          创建系统用户
+          {intl.formatMessage({ id: "admins.create" })}
         </Button>,
       ]}
     >
@@ -246,25 +251,26 @@ export default function Admins() {
         toolBarRender={() => [
           selectedRowKeys.length > 0 && (
             <Space key="batch-actions" wrap>
-              <span style={{ marginRight: 8 }}>已选择 {selectedRowKeys.length} 项</span>
+              <span style={{ marginRight: 8 }}>{intl.formatMessage({ id: "admins.selected" }, { count: selectedRowKeys.length })}</span>
               {batchLoading && (
                 <span style={{ marginRight: 8 }}>
-                  <Spin size="small" /> 处理中 {batchProgress.current}/{batchProgress.total}
+                  <Spin size="small" />{" "}
+                  {intl.formatMessage({ id: "admins.progress" }, { current: batchProgress.current, total: batchProgress.total })}
                 </span>
               )}
               <Popconfirm
-                title={`确定删除选中的 ${selectedRowKeys.length} 个系统用户吗？`}
+                title={intl.formatMessage({ id: "admins.confirmBatchDelete" }, { count: selectedRowKeys.length })}
                 onConfirm={() => {
                   onDelete(selectedRowKeys as string[]);
                 }}
                 disabled={batchLoading}
               >
                 <Button type="link" danger disabled={batchLoading} style={{ padding: "4px 8px" }}>
-                  批量删除
+                  {intl.formatMessage({ id: "admins.batchDelete" })}
                 </Button>
               </Popconfirm>
               <Button type="link" onClick={() => setSelectedRowKeys([])} style={{ padding: "4px 8px" }}>
-                取消
+                {intl.formatMessage({ id: "common.cancel" })}
               </Button>
             </Space>
           ),
@@ -285,6 +291,7 @@ export default function Admins() {
 }
 
 export const AdminFormPopup = ({ onCancel, onOk, admin }: { onCancel?: () => void; onOk?: () => void; admin?: Admin }) => {
+  const intl = useIntl();
   const { modal } = App.useApp();
   const [form] = Form.useForm();
   const [confirmLoading, setConfirmLoading] = useState(false);
@@ -340,8 +347,8 @@ export const AdminFormPopup = ({ onCancel, onOk, admin }: { onCancel?: () => voi
     } catch (error) {
       console.error(isEdit ? "修改系统用户失败:" : "创建系统用户失败:", error);
       modal.error({
-        title: isEdit ? "修改系统用户失败" : "创建系统用户失败",
-        content: getErrorMessage(error, "未知错误"),
+        title: intl.formatMessage({ id: isEdit ? "admins.editFailed" : "admins.createFailed" }),
+        content: getErrorMessage(error, intl.formatMessage({ id: "login.unknownError" })),
       });
     } finally {
       setConfirmLoading(false);
@@ -351,7 +358,7 @@ export const AdminFormPopup = ({ onCancel, onOk, admin }: { onCancel?: () => voi
   return (
     <Modal
       open={true}
-      title={isEdit ? "修改系统用户" : "创建系统用户"}
+      title={intl.formatMessage({ id: isEdit ? "admins.edit" : "admins.create" })}
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={confirmLoading}
@@ -372,15 +379,19 @@ export const AdminFormPopup = ({ onCancel, onOk, admin }: { onCancel?: () => voi
           otpOn: admin?.otpLogin?.isOn ?? false,
         }}
       >
-        <Form.Item name="fullname" label="系统用户名称" rules={[{ required: true, message: "请输入系统用户名称" }]}>
-          <Input placeholder="请输入系统用户全称" />
+        <Form.Item
+          name="fullname"
+          label={intl.formatMessage({ id: "admins.name" })}
+          rules={[{ required: true, message: intl.formatMessage({ id: "admins.enterName" }) }]}
+        >
+          <Input placeholder={intl.formatMessage({ id: "admins.enterFullName" })} />
         </Form.Item>
         <Form.Item
           name="username"
-          label="用户名"
+          label={intl.formatMessage({ id: "login.username" })}
           validateTrigger={["onBlur"]}
           rules={[
-            { required: true, message: "请输入用户名" },
+            { required: true, message: intl.formatMessage({ id: "login.usernameRequired" }) },
             {
               validator: async (_, value) => {
                 if (!value || isEdit) return Promise.resolve();
@@ -390,37 +401,39 @@ export const AdminFormPopup = ({ onCancel, onOk, admin }: { onCancel?: () => voi
                     skipErrorHandler: true,
                   });
                   if (resp?.exists) {
-                    return Promise.reject(new Error("用户名已存在"));
+                    return Promise.reject(new Error(intl.formatMessage({ id: "admins.usernameExists" })));
                   }
                   return Promise.resolve();
                 } catch {
-                  return Promise.reject(new Error("检查用户名失败"));
+                  return Promise.reject(new Error(intl.formatMessage({ id: "admins.checkUsernameFailed" })));
                 }
               },
             },
           ]}
         >
-          <Input placeholder="请输入登录用户名" disabled={isEdit} />
+          <Input placeholder={intl.formatMessage({ id: "admins.enterUsername" })} disabled={isEdit} />
         </Form.Item>
         <Form.Item
           name="password"
-          label={isEdit ? "密码 (留空则不变)" : "密码"}
+          label={isEdit ? intl.formatMessage({ id: "admins.passwordUnchanged" }) : intl.formatMessage({ id: "login.password" })}
           rules={[
-            { required: !isEdit, message: "请输入密码" },
-            { min: 8, message: "密码长度至少8位" },
-            { pattern: /(?=.*[A-Za-z])(?=.*\d)/, message: "密码需包含字母和数字" },
+            { required: !isEdit, message: intl.formatMessage({ id: "login.passwordRequired" }) },
+            { min: 8, message: intl.formatMessage({ id: "admins.passwordMin" }) },
+            { pattern: /(?=.*[A-Za-z])(?=.*\d)/, message: intl.formatMessage({ id: "admins.passwordFormat" }) },
           ]}
           hasFeedback
         >
-          <PasswordInput placeholder={isEdit ? "留空则保持原密码" : "请输入密码"} />
+          <PasswordInput
+            placeholder={isEdit ? intl.formatMessage({ id: "admins.keepPassword" }) : intl.formatMessage({ id: "login.passwordRequired" })}
+          />
         </Form.Item>
         <Form.Item
           name="confirmPassword"
-          label="确认密码"
+          label={intl.formatMessage({ id: "admins.confirmPassword" })}
           dependencies={["password"]}
           hasFeedback
           rules={[
-            { required: !isEdit, message: "请确认密码" },
+            { required: !isEdit, message: intl.formatMessage({ id: "admins.confirmPasswordRequired" }) },
             ({ getFieldValue }) => ({
               validator(_, value) {
                 if (!value && isEdit && !getFieldValue("password")) {
@@ -429,37 +442,37 @@ export const AdminFormPopup = ({ onCancel, onOk, admin }: { onCancel?: () => voi
                 if (!value || getFieldValue("password") === value) {
                   return Promise.resolve();
                 }
-                return Promise.reject(new Error("两次输入的密码不一致"));
+                return Promise.reject(new Error(intl.formatMessage({ id: "admins.passwordMismatch" })));
               },
             }),
           ]}
         >
-          <PasswordInput placeholder="请再次输入密码" />
+          <PasswordInput placeholder={intl.formatMessage({ id: "admins.reenterPassword" })} />
         </Form.Item>
 
-        <Form.Item name="canLogin" label="允许登录" valuePropName="checked">
+        <Form.Item name="canLogin" label={intl.formatMessage({ id: "admins.canLogin" })} valuePropName="checked">
           <Switch />
         </Form.Item>
 
-        <Form.Item name="isSuper" label="超级系统用户" valuePropName="checked">
+        <Form.Item name="isSuper" label={intl.formatMessage({ id: "admins.super" })} valuePropName="checked">
           <Switch />
         </Form.Item>
 
         {isEdit && (
-          <Form.Item name="isOn" label="启用状态" valuePropName="checked">
-            <Switch checkedChildren="启用" unCheckedChildren="禁用" />
+          <Form.Item name="isOn" label={intl.formatMessage({ id: "admins.enableState" })} valuePropName="checked">
+            <Switch checkedChildren={intl.formatMessage({ id: "common.enable" })} unCheckedChildren={intl.formatMessage({ id: "common.disable" })} />
           </Form.Item>
         )}
 
-        <Form.Item name="otpOn" label="OTP验证" valuePropName="checked">
+        <Form.Item name="otpOn" label={intl.formatMessage({ id: "admins.otp" })} valuePropName="checked">
           <Switch />
         </Form.Item>
 
         {isEdit && admin?.otpLogin?.isOn && (
           <Form.Item label=" " colon={false}>
             <Popconfirm
-              title="确定要重置OTP吗？"
-              description="重置后系统用户需要重新扫码绑定。"
+              title={intl.formatMessage({ id: "admins.resetOtpConfirm" })}
+              description={intl.formatMessage({ id: "admins.resetOtpDescription" })}
               onConfirm={async () => {
                 try {
                   await request("/api/admin", {
@@ -475,18 +488,18 @@ export const AdminFormPopup = ({ onCancel, onOk, admin }: { onCancel?: () => voi
                       resetOTP: true,
                     },
                   });
-                  message.success("OTP已重置");
+                  message.success(intl.formatMessage({ id: "admins.resetOtpSuccess" }));
                   if (onOk) onOk();
                 } catch (error) {
                   console.error("重置OTP失败:", error);
                   modal.error({
-                    title: "重置OTP失败",
-                    content: getErrorMessage(error, "未知错误"),
+                    title: intl.formatMessage({ id: "admins.resetOtpFailed" }),
+                    content: getErrorMessage(error, intl.formatMessage({ id: "login.unknownError" })),
                   });
                 }
               }}
             >
-              <Button danger>重置OTP</Button>
+              <Button danger>{intl.formatMessage({ id: "admins.resetOtp" })}</Button>
             </Popconfirm>
           </Form.Item>
         )}

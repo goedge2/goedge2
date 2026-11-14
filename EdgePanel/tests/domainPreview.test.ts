@@ -52,7 +52,8 @@ test("shared domain preview component is wired into the servers and certs pages"
   assert.match(componentSource, /readOnly/);
   assert.match(componentSource, /Modal/);
   assert.match(componentSource, /FullscreenOutlined/);
-  assert.match(componentSource, /等\{previewState\.totalDomains\}个域名/);
+  assert.match(componentSource, /id:\s*["']cert\.domainCount["']/);
+  assert.match(componentSource, /count:\s*previewState\.totalDomains/);
 
   const serversSource = readFileSync(resolve(workspaceRoot, "src/pages/servers/index.tsx"), "utf8");
   assert.match(serversSource, /DomainPreviewCell/);

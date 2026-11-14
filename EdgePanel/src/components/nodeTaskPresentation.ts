@@ -1,4 +1,5 @@
 import type { NodeTask } from "../pb/models/model_node_task_pb";
+import { translatePanelText } from "../runtime/i18n.ts";
 
 const nodeTaskTypes = new Map(
   Object.entries({
@@ -24,9 +25,10 @@ const nodeTaskTypes = new Map(
 
 export function getNodeTaskTypeLabel(type: string): string {
   if (type.startsWith("ipListDeleted")) {
-    return "删除IP名单";
+    return translatePanelText("删除IP名单");
   }
-  return nodeTaskTypes.get(type) ?? (type || "未知任务");
+  const label = nodeTaskTypes.get(type);
+  return label ? translatePanelText(label) : type || translatePanelText("未知任务");
 }
 
 export function getNodeTaskStatus(task: Pick<NodeTask, "isDone" | "isOk" | "error">): {
@@ -35,11 +37,11 @@ export function getNodeTaskStatus(task: Pick<NodeTask, "isDone" | "isOk" | "erro
   error?: string;
 } {
   if (task.isDone && task.isOk) {
-    return { text: "成功", color: "success" };
+    return { text: translatePanelText("成功"), color: "success" };
   }
   const error = task.error?.trim();
   if (task.isDone || error) {
-    return { text: "失败", color: "error", error: error || "同步失败，未返回错误信息" };
+    return { text: translatePanelText("失败"), color: "error", error: error || translatePanelText("同步失败，未返回错误信息") };
   }
-  return { text: "同步中", color: "processing" };
+  return { text: translatePanelText("同步中"), color: "processing" };
 }

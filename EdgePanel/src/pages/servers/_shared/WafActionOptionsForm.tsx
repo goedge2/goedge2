@@ -1,55 +1,71 @@
 import { Button, Collapse, Form, Input, InputNumber, Select, Switch, type FormInstance } from "antd";
+import { useIntl } from "@umijs/max";
 import { defaultWafPageBody, validateWafCaptchaTemplate, wafCaptchaTypes } from "./wafPolicySettings";
 
 const { TextArea } = Input;
-const globalBlockHelp = "选中后，允许系统尝试全局封禁某个IP，以提升封禁性能。";
-const integerRules = [{ type: "integer" as const, min: 0, max: 2147483647, message: "请输入0到2147483647之间的整数" }];
-const statusRules = [{ type: "integer" as const, min: 100, max: 999, message: "请输入100到999之间的HTTP状态码" }];
 
 function ChallengeOptions({ name, defaultLife, form }: { name: "captchaOptions" | "jsCookieOptions"; defaultLife: number; form: FormInstance }) {
+  const intl = useIntl();
+  const integerRules = [{ type: "integer" as const, min: 0, max: 2147483647, message: intl.formatMessage({ id: "wafActions.integer" }) }];
   const maxFails = Form.useWatch([name, "maxFails"], form);
   const isJSCookie = name === "jsCookieOptions";
   return (
     <>
       <Form.Item
-        label="有效时间(秒)"
+        label={intl.formatMessage({ id: "waf.challengeLife" })}
         name={[name, "life"]}
         normalize={(value) => value ?? 0}
         rules={integerRules}
-        extra={`验证通过后在这个时间内不再验证；为空或0时使用默认值${defaultLife}秒。`}
+        extra={intl.formatMessage({ id: "waf.challengeLifeHelp" }, { seconds: defaultLife })}
       >
-        <InputNumber min={0} max={2147483647} precision={0} placeholder={`默认${defaultLife}`} />
+        <InputNumber
+          min={0}
+          max={2147483647}
+          precision={0}
+          placeholder={intl.formatMessage({ id: "wafActions.defaultValue" }, { value: defaultLife })}
+        />
       </Form.Item>
       <Form.Item
-        label="最多失败次数"
+        label={intl.formatMessage({ id: "waf.maxFails" })}
         name={[name, "maxFails"]}
         normalize={(value) => value ?? 0}
         rules={integerRules}
         extra={
           <>
             {maxFails > 0 && maxFails < 5 ? (
-              <span style={{ color: "var(--ant-color-warning)" }}>建议填入不小于5的数字，以减少误判几率。 </span>
+              <span style={{ color: "var(--ant-color-warning)" }}>{intl.formatMessage({ id: "wafActions.failWarning" })}</span>
             ) : null}
-            {isJSCookie
-              ? "允许用户失败尝试的最多次数，超过后自动加入黑名单；为空或0使用默认10次，1到4按5次处理。"
-              : "允许用户失败尝试的最多次数，超过后自动加入黑名单；为空或0表示不限制。"}
+            {intl.formatMessage({ id: isJSCookie ? "wafActions.jsFails" : "wafActions.captchaFails" })}
           </>
         }
       >
-        <InputNumber min={0} max={2147483647} precision={0} placeholder={isJSCookie ? "0使用默认10次" : "0表示不限制"} />
+        <InputNumber
+          min={0}
+          max={2147483647}
+          precision={0}
+          placeholder={intl.formatMessage({ id: isJSCookie ? "wafActions.defaultTen" : "wafActions.unlimited" })}
+        />
       </Form.Item>
       <Form.Item
-        label="失败拦截时间(秒)"
+        label={intl.formatMessage({ id: "waf.failBlockTime" })}
         name={[name, "failBlockTimeout"]}
         normalize={(value) => value ?? 0}
         rules={integerRules}
-        extra={
-          isJSCookie ? "达到最多失败次数时自动拦截的时长；为空或0使用默认1800秒。" : "达到最多失败次数（大于0）时自动拦截的时长；为0表示不自动拦截。"
-        }
+        extra={intl.formatMessage({ id: isJSCookie ? "wafActions.jsTimeout" : "wafActions.captchaTimeout" })}
       >
-        <InputNumber min={0} max={2147483647} precision={0} placeholder={isJSCookie ? "0使用默认1800秒" : "0表示不自动拦截"} />
+        <InputNumber
+          min={0}
+          max={2147483647}
+          precision={0}
+          placeholder={intl.formatMessage({ id: isJSCookie ? "wafActions.default1800" : "wafActions.noBlock" })}
+        />
       </Form.Item>
-      <Form.Item label="失败全局封禁" name={[name, "failBlockScopeAll"]} valuePropName="checked" extra={globalBlockHelp}>
+      <Form.Item
+        label={intl.formatMessage({ id: "waf.globalBlock" })}
+        name={[name, "failBlockScopeAll"]}
+        valuePropName="checked"
+        extra={intl.formatMessage({ id: "wafActions.globalHelp" })}
+      >
         <Switch />
       </Form.Item>
     </>
@@ -57,6 +73,9 @@ function ChallengeOptions({ name, defaultLife, form }: { name: "captchaOptions" 
 }
 
 export default function WafActionOptionsForm({ form }: { form: FormInstance }) {
+  const intl = useIntl();
+  const integerRules = [{ type: "integer" as const, min: 0, max: 2147483647, message: intl.formatMessage({ id: "wafActions.integer" }) }];
+  const statusRules = [{ type: "integer" as const, min: 100, max: 999, message: intl.formatMessage({ id: "wafActions.status" }) }];
   const captchaType = Form.useWatch(["captchaOptions", "captchaType"], form) || "default";
   const customUI = Form.useWatch(["captchaOptions", "uiIsOn"], form);
   const geeTestIsOn = Form.useWatch(["captchaOptions", "geeTestConfig", "isOn"], form);
@@ -69,47 +88,56 @@ export default function WafActionOptionsForm({ form }: { form: FormInstance }) {
       items={[
         {
           key: "block",
-          label: "阻止动作 (Block)",
+          label: intl.formatMessage({ id: "waf.actionBlock" }),
           forceRender: true,
           children: (
             <>
               <Form.Item
-                label="HTTP状态码"
+                label={intl.formatMessage({ id: "waf.httpStatus" })}
                 name={["blockOptions", "statusCode"]}
                 rules={statusRules}
-                extra="触发阻止动作时返回的HTTP状态码，默认403。"
+                extra={intl.formatMessage({ id: "waf.blockStatusHelp" })}
               >
                 <InputNumber min={100} max={999} precision={0} placeholder="403" />
               </Form.Item>
-              <Form.Item label="提示内容" name={["blockOptions", "body"]} extra="阻止请求时返回的内容，支持HTML。">
+              <Form.Item
+                label={intl.formatMessage({ id: "waf.blockBody" })}
+                name={["blockOptions", "body"]}
+                extra={intl.formatMessage({ id: "waf.blockBodyHelp" })}
+              >
                 <TextArea rows={4} placeholder="Blocked By WAF" />
               </Form.Item>
               <Form.Item
-                label="提示内容URL/路径"
+                label={intl.formatMessage({ id: "waf.blockUrl" })}
                 name={["blockOptions", "url"]}
-                extra="填写HTTP(S)地址时由节点获取网页内容返回给客户端，也可填写节点本地文件路径；不是浏览器跳转。留空使用提示内容。"
+                extra={intl.formatMessage({ id: "waf.blockUrlHelp" })}
               >
                 <Input placeholder="https://..." />
               </Form.Item>
               <Form.Item
-                label="封禁时长(秒)"
+                label={intl.formatMessage({ id: "waf.blockDuration" })}
                 name={["blockOptions", "timeout"]}
                 normalize={(value) => value ?? 0}
                 rules={integerRules}
-                extra="触发阻止动作时封禁客户端IP的时间；为空或0使用默认300秒。"
+                extra={intl.formatMessage({ id: "waf.blockDurationHelp" })}
               >
                 <InputNumber min={0} max={2147483647} precision={0} />
               </Form.Item>
               <Form.Item
-                label="最大封禁时长(秒)"
+                label={intl.formatMessage({ id: "waf.maxBlockDuration" })}
                 name={["blockOptions", "timeoutMax"]}
                 normalize={(value) => value ?? 0}
                 rules={integerRules}
-                extra="大于封禁时长时，每次在这两个时长之间随机选取最终封禁时长；0表示不启用随机时长。"
+                extra={intl.formatMessage({ id: "waf.maxBlockDurationHelp" })}
               >
                 <InputNumber min={0} max={2147483647} precision={0} />
               </Form.Item>
-              <Form.Item label="失败全局封禁" name={["blockOptions", "failBlockScopeAll"]} valuePropName="checked" extra={globalBlockHelp}>
+              <Form.Item
+                label={intl.formatMessage({ id: "waf.globalBlock" })}
+                name={["blockOptions", "failBlockScopeAll"]}
+                valuePropName="checked"
+                extra={intl.formatMessage({ id: "wafActions.globalHelp" })}
+              >
                 <Switch />
               </Form.Item>
             </>
@@ -117,91 +145,133 @@ export default function WafActionOptionsForm({ form }: { form: FormInstance }) {
         },
         {
           key: "page",
-          label: "显示页面 (Page)",
+          label: intl.formatMessage({ id: "waf.actionPage" }),
           forceRender: true,
           children: (
             <>
-              <Form.Item label="HTTP状态码" name={["pageOptions", "status"]} rules={statusRules} extra="显示页面动作返回的HTTP状态码，默认403。">
+              <Form.Item
+                label={intl.formatMessage({ id: "waf.httpStatus" })}
+                name={["pageOptions", "status"]}
+                rules={statusRules}
+                extra={intl.formatMessage({ id: "wafActions.pageStatus" })}
+              >
                 <InputNumber min={100} max={999} precision={0} placeholder="403" />
               </Form.Item>
               <Form.Item
-                label="网页内容"
+                label={intl.formatMessage({ id: "waf.pageContent" })}
                 name={["pageOptions", "body"]}
-                extra="支持HTML和请求变量，例如 ${remoteAddr}、${serverAddr} 和 ${requestId}。"
+                extra={intl.formatMessage(
+                  { id: "waf.pageContentHelp" },
+                  { remoteAddr: "{remoteAddr}", serverAddr: "{serverAddr}", requestId: "{requestId}" },
+                )}
               >
                 <TextArea rows={8} spellCheck={false} />
               </Form.Item>
               <Form.Item label=" " colon={false}>
-                <Button onClick={() => form.setFieldValue(["pageOptions", "body"], defaultWafPageBody)}>使用模板</Button>
+                <Button onClick={() => form.setFieldValue(["pageOptions", "body"], defaultWafPageBody)}>
+                  {intl.formatMessage({ id: "waf.useTemplate" })}
+                </Button>
               </Form.Item>
             </>
           ),
         },
         {
           key: "captcha",
-          label: "人机识别 (Captcha)",
+          label: intl.formatMessage({ id: "waf.actionCaptcha" }),
           forceRender: true,
           children: (
             <>
               <Form.Item
-                label="默认验证方式"
+                label={intl.formatMessage({ id: "waf.defaultChallenge" })}
                 name={["captchaOptions", "captchaType"]}
                 dependencies={[["captchaOptions", "geeTestConfig", "isOn"]]}
                 rules={[
                   {
                     validator: async (_, value) => {
-                      if (value === "geetest" && !geeTestIsOn) throw new Error("请先开启允许用户使用极验，并配置验证ID和Key");
+                      if (value === "geetest" && !geeTestIsOn) throw new Error(intl.formatMessage({ id: "wafActions.geetestRequired" }));
                     },
                   },
                 ]}
-                extra={wafCaptchaTypes.find((item) => item.value === captchaType)?.help}
+                extra={
+                  wafCaptchaTypes.some((item) => item.value === captchaType) ? intl.formatMessage({ id: `wafActions.${captchaType}Help` }) : undefined
+                }
               >
-                <Select options={wafCaptchaTypes} />
+                <Select options={wafCaptchaTypes.map(({ value }) => ({ value, label: intl.formatMessage({ id: `wafActions.${value}` }) }))} />
               </Form.Item>
               <ChallengeOptions name="captchaOptions" defaultLife={600} form={form} />
               <Form.Item
-                label="验证码中数字个数"
+                label={intl.formatMessage({ id: "waf.countLetters" })}
                 name={["captchaOptions", "countLetters"]}
                 hidden={captchaType !== "default"}
-                extra="验证码中的数字数量，默认6个，最多10个。"
+                extra={intl.formatMessage({ id: "wafActions.digitsHelp" })}
               >
-                <Select options={Array.from({ length: 10 }, (_, index) => ({ label: `${index + 1}个`, value: index + 1 }))} />
+                <Select
+                  options={Array.from({ length: 10 }, (_, index) => ({
+                    label: intl.formatMessage({ id: "wafActions.digits" }, { count: index + 1 }),
+                    value: index + 1,
+                  }))}
+                />
               </Form.Item>
               <Form.Item
-                label="定制UI"
+                label={intl.formatMessage({ id: "waf.customUi" })}
                 name={["captchaOptions", "uiIsOn"]}
                 valuePropName="checked"
                 hidden={captchaType !== "default"}
-                extra="开启后自定义数字验证码页面；未填写的内容使用系统默认值。"
+                extra={intl.formatMessage({ id: "wafActions.customHelp" })}
               >
                 <Switch />
               </Form.Item>
-              <Form.Item label="页面标题" name={["captchaOptions", "uiTitle"]} hidden={!showCustomUI} extra="验证码页面的标题。">
-                <Input placeholder="使用默认标题" />
-              </Form.Item>
-              <Form.Item label="按钮标题" name={["captchaOptions", "uiButtonTitle"]} hidden={!showCustomUI} extra="例如：提交验证。">
-                <Input placeholder="提交验证" />
+              <Form.Item
+                label={intl.formatMessage({ id: "waf.pageTitle" })}
+                name={["captchaOptions", "uiTitle"]}
+                hidden={!showCustomUI}
+                extra={intl.formatMessage({ id: "wafActions.titleHelp" })}
+              >
+                <Input placeholder={intl.formatMessage({ id: "wafActions.defaultTitle" })} />
               </Form.Item>
               <Form.Item
-                label="显示请求ID"
+                label={intl.formatMessage({ id: "waf.buttonTitle" })}
+                name={["captchaOptions", "uiButtonTitle"]}
+                hidden={!showCustomUI}
+                extra={intl.formatMessage({ id: "wafActions.buttonHelp" })}
+              >
+                <Input placeholder={intl.formatMessage({ id: "wafActions.submit" })} />
+              </Form.Item>
+              <Form.Item
+                label={intl.formatMessage({ id: "waf.showRequestId" })}
                 name={["captchaOptions", "uiShowRequestId"]}
                 valuePropName="checked"
                 hidden={!showCustomUI}
-                extra="在界面上显示请求ID，方便用户报告问题。"
+                extra={intl.formatMessage({ id: "wafActions.requestIdHelp" })}
               >
                 <Switch />
               </Form.Item>
-              <Form.Item label="CSS样式" name={["captchaOptions", "uiCss"]} hidden={!showCustomUI} extra="填写CSS规则，不需要包含 <style> 标签。">
+              <Form.Item
+                label={intl.formatMessage({ id: "waf.css" })}
+                name={["captchaOptions", "uiCss"]}
+                hidden={!showCustomUI}
+                extra={intl.formatMessage({ id: "wafActions.cssHelp" }, { tag: "<style>" })}
+              >
                 <TextArea rows={4} spellCheck={false} />
               </Form.Item>
-              <Form.Item label="页头提示" name={["captchaOptions", "uiPrompt"]} hidden={!showCustomUI} extra="例如：请输入上面的验证码。支持HTML。">
-                <TextArea rows={3} spellCheck={false} />
-              </Form.Item>
-              <Form.Item label="页尾提示" name={["captchaOptions", "uiFooter"]} hidden={!showCustomUI} extra="显示在页面底部的提示，支持HTML。">
+              <Form.Item
+                label={intl.formatMessage({ id: "waf.headerPrompt" })}
+                name={["captchaOptions", "uiPrompt"]}
+                hidden={!showCustomUI}
+                extra={intl.formatMessage({ id: "wafActions.headerHelp" })}
+              >
                 <TextArea rows={3} spellCheck={false} />
               </Form.Item>
               <Form.Item
-                label="页面模板"
+                label={intl.formatMessage({ id: "waf.footerPrompt" })}
+                name={["captchaOptions", "uiFooter"]}
+                hidden={!showCustomUI}
+                extra={intl.formatMessage({ id: "wafActions.footerHelp" })}
+              >
+                <TextArea rows={3} spellCheck={false} />
+              </Form.Item>
+              <Form.Item
+                label={intl.formatMessage({ id: "waf.pageTemplate" })}
                 name={["captchaOptions", "uiBody"]}
                 messageVariables={{ body: "${body}" }}
                 hidden={!showCustomUI}
@@ -213,50 +283,56 @@ export default function WafActionOptionsForm({ form }: { form: FormInstance }) {
                   {
                     validator: async (_, value) => {
                       const error = showCustomUI ? validateWafCaptchaTemplate(value) : undefined;
-                      if (error) throw new Error(error);
+                      if (error)
+                        throw new Error(
+                          intl.formatMessage(
+                            { id: value?.includes("${body}") ? "wafActions.templateForm" : "wafActions.templateRequired" },
+                            { body: "${body}", form: "<form></form>" },
+                          ),
+                        );
                     },
                   },
                 ]}
-                extra="整个页面的HTML模板，必须包含 ${body} 代表验证码表单；不能使用 <form></form> 包裹此变量。留空使用默认模板。"
+                extra={intl.formatMessage({ id: "wafActions.templateHelp" }, { body: "${body}", form: "<form></form>" })}
               >
                 <TextArea rows={6} spellCheck={false} placeholder="<main>${body}</main>" />
               </Form.Item>
               <Form.Item
-                label="允许用户使用极验"
+                label={intl.formatMessage({ id: "waf.allowGeeTest" })}
                 name={["captchaOptions", "geeTestConfig", "isOn"]}
                 valuePropName="checked"
-                extra="开启后，允许用户在WAF设置中选择极验。请在极验控制台的业务管理中获取验证ID和Key。"
+                extra={intl.formatMessage({ id: "wafActions.geetestHelpText" })}
               >
                 <Switch />
               </Form.Item>
               <Form.Item
-                label="极验-验证ID"
+                label={intl.formatMessage({ id: "waf.geetestId" })}
                 name={["captchaOptions", "geeTestConfig", "captchaId"]}
                 hidden={!geeTestIsOn}
-                rules={[{ required: geeTestIsOn, whitespace: true, message: "请输入极验验证ID" }]}
-                extra="在极验控制台的业务管理中获取。"
+                rules={[{ required: geeTestIsOn, whitespace: true, message: intl.formatMessage({ id: "wafActions.enterId" }) }]}
+                extra={intl.formatMessage({ id: "wafActions.consoleHelp" })}
               >
                 <Input maxLength={100} spellCheck={false} autoComplete="off" />
               </Form.Item>
               <Form.Item
-                label="极验-验证Key"
+                label={intl.formatMessage({ id: "waf.geetestKey" })}
                 name={["captchaOptions", "geeTestConfig", "captchaKey"]}
                 hidden={!geeTestIsOn}
-                rules={[{ required: geeTestIsOn && !hasCaptchaKey, whitespace: true, message: "请输入极验验证Key" }]}
-                extra={
-                  hasCaptchaKey
-                    ? "已配置Key；留空保留原Key，填写新值后替换。接口不会返回已保存的Key。"
-                    : "在极验控制台的业务管理中获取；保存后不回显。"
-                }
+                rules={[{ required: geeTestIsOn && !hasCaptchaKey, whitespace: true, message: intl.formatMessage({ id: "wafActions.enterKey" }) }]}
+                extra={intl.formatMessage({ id: hasCaptchaKey ? "wafActions.keySaved" : "wafActions.keyNew" })}
               >
-                <Input.Password maxLength={100} autoComplete="new-password" placeholder={hasCaptchaKey ? "已配置，留空不修改" : "输入验证Key"} />
+                <Input.Password
+                  maxLength={100}
+                  autoComplete="new-password"
+                  placeholder={intl.formatMessage({ id: hasCaptchaKey ? "wafActions.keyKeep" : "wafActions.keyInput" })}
+                />
               </Form.Item>
             </>
           ),
         },
         {
           key: "jscookie",
-          label: "JS Cookie验证",
+          label: intl.formatMessage({ id: "waf.actionJsCookie" }),
           forceRender: true,
           children: <ChallengeOptions name="jsCookieOptions" defaultLife={3600} form={form} />,
         },

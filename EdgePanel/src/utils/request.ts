@@ -1,5 +1,6 @@
 import { request } from "@umijs/max";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { translatePanelText } from "@/runtime/i18n";
 
 function extractErrorText(value: unknown, visited = new Set<object>()): string | null {
   if (typeof value === "string") {
@@ -48,12 +49,13 @@ export function getErrorMessage(error: unknown, fallback = "操作失败"): stri
     }
   }
 
-  return extractErrorText(error) ?? fallback;
+  return extractErrorText(error) ?? translatePanelText(fallback);
 }
 
 export function formatErrorMessage(prefix: string, error: unknown): string {
   const detail = getErrorMessage(error, "");
-  return detail ? `${prefix}: ${detail}` : prefix;
+  const translatedPrefix = translatePanelText(prefix);
+  return detail ? `${translatedPrefix}: ${detail}` : translatedPrefix;
 }
 
 export function useFetchData<T>(

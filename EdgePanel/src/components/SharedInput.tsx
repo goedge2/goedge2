@@ -3,6 +3,7 @@ import type { SizeCapacity, TimeDuration, URLPattern } from "../pb/models/model_
 import { CustomFormItemProps, HttpKeyName, HttpKeys } from "../utils";
 import { MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 import { cloneElement, isValidElement, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { useIntl } from "@umijs/max";
 
 type CompactFieldProps = {
   addonBefore?: ReactNode;
@@ -31,6 +32,7 @@ type TimeDurationMinUnit = {
 };
 
 export const TimeDurationInput = ({ minUnit, disabled, value, onChange }: TimeDurationMinUnit & CustomFormItemProps<TimeDuration>) => {
+  const intl = useIntl();
   const onCountChange = (count?: string | null) => {
     if (count === undefined || count === null) count = "0";
 
@@ -43,11 +45,11 @@ export const TimeDurationInput = ({ minUnit, disabled, value, onChange }: TimeDu
   };
 
   let timeUnitOptions = [
-    { label: "毫秒", value: "ms" },
-    { label: "秒", value: "second" },
-    { label: "分钟", value: "minute" },
-    { label: "小时", value: "hour" },
-    { label: "天", value: "day" },
+    { label: intl.formatMessage({ id: "shared.milliseconds" }), value: "ms" },
+    { label: intl.formatMessage({ id: "shared.seconds" }), value: "second" },
+    { label: intl.formatMessage({ id: "shared.minutes" }), value: "minute" },
+    { label: intl.formatMessage({ id: "shared.hours" }), value: "hour" },
+    { label: intl.formatMessage({ id: "shared.days" }), value: "day" },
   ];
 
   let minUnitIndex = -1;
@@ -71,7 +73,7 @@ export const TimeDurationInput = ({ minUnit, disabled, value, onChange }: TimeDu
 };
 
 const sizeUnitOptions = [
-  { label: "字节", value: "byte" },
+  { label: "Bytes", value: "byte" },
   { label: "KiB", value: "kb" },
   { label: "MiB", value: "mb" },
   { label: "GiB", value: "gb" },
@@ -81,6 +83,7 @@ const sizeUnitOptions = [
 ];
 
 export const SizeCapacityInput = ({ value, onChange }: CustomFormItemProps<SizeCapacity>) => {
+  const intl = useIntl();
   const onCountChange = (count?: string | null) => {
     if (count === undefined || count === null) count = "0";
 
@@ -93,13 +96,22 @@ export const SizeCapacityInput = ({ value, onChange }: CustomFormItemProps<SizeC
   };
 
   return (
-    <CompactField addonAfter={<Select options={sizeUnitOptions} value={value?.unit || "byte"} onChange={onUnitChange} />}>
+    <CompactField
+      addonAfter={
+        <Select
+          options={sizeUnitOptions.map((item) => (item.value === "byte" ? { ...item, label: intl.formatMessage({ id: "shared.bytes" }) } : item))}
+          value={value?.unit || "byte"}
+          onChange={onUnitChange}
+        />
+      }
+    >
       <InputNumber stringMode value={String(value?.count ?? "")} onChange={onCountChange} />
     </CompactField>
   );
 };
 
 export const URLPatternInput = ({ value, onChange }: CustomFormItemProps<URLPattern>) => {
+  const intl = useIntl();
   const type = value?.type || "wildcard";
   const pattern = value?.pattern || "";
 
@@ -120,18 +132,18 @@ export const URLPatternInput = ({ value, onChange }: CustomFormItemProps<URLPatt
         value={type}
         onChange={onTypeChange}
         options={[
-          { label: "通配符", value: "wildcard" },
-          { label: "正则表达式", value: "regexp" },
-          { label: "常见图片", value: "images" },
-          { label: "常见音频", value: "audios" },
-          { label: "常见视频", value: "videos" },
+          { label: intl.formatMessage({ id: "shared.wildcard" }), value: "wildcard" },
+          { label: intl.formatMessage({ id: "shared.regexp" }), value: "regexp" },
+          { label: intl.formatMessage({ id: "shared.images" }), value: "images" },
+          { label: intl.formatMessage({ id: "shared.audios" }), value: "audios" },
+          { label: intl.formatMessage({ id: "shared.videos" }), value: "videos" },
         ]}
       />
       {!isMedia && (
         <Input
           value={pattern}
           onChange={onPatternChange}
-          placeholder={type === "wildcard" ? "可以使用星号（*）通配符，不区分大小写" : "可以使用正则表达式，不区分大小写"}
+          placeholder={intl.formatMessage({ id: type === "wildcard" ? "shared.urlWildcardHelp" : "shared.urlRegexpHelp" })}
         />
       )}
     </Space.Compact>
@@ -139,6 +151,7 @@ export const URLPatternInput = ({ value, onChange }: CustomFormItemProps<URLPatt
 };
 
 export const URLPatternsList = ({ value, onChange }: CustomFormItemProps<URLPattern[]>) => {
+  const intl = useIntl();
   const patterns = value || [];
 
   const addPattern = () => {
@@ -169,23 +182,13 @@ export const URLPatternsList = ({ value, onChange }: CustomFormItemProps<URLPatt
         </div>
       ))}
       <Button type="dashed" onClick={addPattern} block icon={<PlusOutlined />}>
-        添加URL规则
+        {intl.formatMessage({ id: "shared.addUrlRule" })}
       </Button>
     </Space>
   );
 };
 
 // 操作符选项
-const metricHttpKeysOptions = [
-  { label: "选择对象", value: "" },
-  ...HttpKeys.map((key) => {
-    return {
-      label: key.name,
-      value: key.code,
-    };
-  }),
-];
-
 const timeZoneOptions = [
   {
     value: "Asia",
@@ -247,6 +250,7 @@ const timeZoneOptions = [
 ];
 
 export const TimeZoneSelector = ({ value, onChange }: CustomFormItemProps<string>) => {
+  const intl = useIntl();
   const getPath = (val?: string): string[] => {
     if (!val) return [];
     for (const region of timeZoneOptions) {
@@ -272,7 +276,7 @@ export const TimeZoneSelector = ({ value, onChange }: CustomFormItemProps<string
       options={timeZoneOptions}
       value={getPath(value)}
       onChange={handleChange as (val: (string | number | null)[]) => void}
-      placeholder="请选择时区"
+      placeholder={intl.formatMessage({ id: "shared.chooseTimezone" })}
       showSearch
       allowClear
       style={{ width: 300 }}
@@ -282,6 +286,11 @@ export const TimeZoneSelector = ({ value, onChange }: CustomFormItemProps<string
 
 // 统计对象组合
 export const MetricHttpKeysInput = ({ value: keys, onChange }: CustomFormItemProps<string[]>) => {
+  const intl = useIntl();
+  const metricHttpKeysOptions = [
+    { label: intl.formatMessage({ id: "shared.chooseObject" }), value: "" },
+    ...HttpKeys.map((key) => ({ label: HttpKeyName(key.code), value: key.code })),
+  ];
   const [inputVisible, setInputVisible] = useState(false);
 
   const [newKey, setNewKey] = useState("");
@@ -324,9 +333,11 @@ export const MetricHttpKeysInput = ({ value: keys, onChange }: CustomFormItemPro
       {inputVisible ? (
         <Space.Compact>
           <Select value={newKey} options={metricHttpKeysOptions} onChange={(key) => setNewKey(key)} />
-          {newKey?.includes(".NAME") && <Input placeholder="参数值" value={subKey} onChange={(e) => setSubKey(e.target.value)} />}
-          <Button onClick={handleInputConfirm}>确定</Button>
-          <Button onClick={() => setInputVisible(false)}>取消</Button>
+          {newKey?.includes(".NAME") && (
+            <Input placeholder={intl.formatMessage({ id: "shared.parameterValue" })} value={subKey} onChange={(e) => setSubKey(e.target.value)} />
+          )}
+          <Button onClick={handleInputConfirm}>{intl.formatMessage({ id: "shared.confirm" })}</Button>
+          <Button onClick={() => setInputVisible(false)}>{intl.formatMessage({ id: "shared.cancel" })}</Button>
         </Space.Compact>
       ) : (
         <Button shape="circle" icon={<PlusOutlined />} onClick={() => setInputVisible(true)} />

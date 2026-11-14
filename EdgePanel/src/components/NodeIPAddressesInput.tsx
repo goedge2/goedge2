@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useIntl } from "@umijs/max";
 import { Tag, Modal, Form, Input, Switch, Select, Space, Tooltip, theme } from "antd";
 import { PlusOutlined, LockOutlined } from "@ant-design/icons";
 import type { NodeIPAddress } from "../pb/models/model_node_ip_address_pb";
@@ -126,9 +127,9 @@ export const parseIPInput = (input: string): string[] => {
 };
 
 // 表单校验器
-const validateIPInput = (_: unknown, value: string): Promise<void> => {
+const validateIPInput = (intl: ReturnType<typeof useIntl>, value: string): Promise<void> => {
   if (!value || value.trim().length === 0) {
-    return Promise.reject(new Error("请输入 IP 地址"));
+    return Promise.reject(new Error(intl.formatMessage({ id: "nodeIp.required" })));
   }
 
   const lines = value
@@ -138,7 +139,7 @@ const validateIPInput = (_: unknown, value: string): Promise<void> => {
 
   for (const line of lines) {
     if (!isValidIPv4(line) && !isValidIPv6(line) && !isValidCIDR(line) && !isValidIPRange(line)) {
-      return Promise.reject(new Error(`无效的 IP 格式: ${line}`));
+      return Promise.reject(new Error(intl.formatMessage({ id: "nodeIp.invalid" }, { value: line })));
     }
 
     // CIDR 位数检查
@@ -146,7 +147,7 @@ const validateIPInput = (_: unknown, value: string): Promise<void> => {
     if (cidrMatch) {
       const bits = parseInt(cidrMatch[1], 10);
       if (bits < 24) {
-        return Promise.reject(new Error(`CIDR 位数不能小于 24: ${line}`));
+        return Promise.reject(new Error(intl.formatMessage({ id: "nodeIp.cidrBits" }, { value: line })));
       }
     }
   }
@@ -156,15 +157,16 @@ const validateIPInput = (_: unknown, value: string): Promise<void> => {
 
 // ==================== 状态选项 ====================
 
-const statusOptions = [
-  { value: "none", label: "不选择" },
-  { value: "online", label: "在线" },
-  { value: "offline", label: "离线" },
-];
-
 // ==================== 组件实现 ====================
 
 export const NodeIPAddressesInput = ({ value, onChange }: CustomFormItemProps<NodeIPAddress[]>) => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
+  const statusOptions = [
+    { value: "none", label: text("nodeIp.none") },
+    { value: "online", label: text("common.online") },
+    { value: "offline", label: text("common.offline") },
+  ];
   const { token } = theme.useToken();
   const [form] = Form.useForm();
   const [showModal, setShowModal] = useState(false);
@@ -212,8 +214,8 @@ export const NodeIPAddressesInput = ({ value, onChange }: CustomFormItemProps<No
 
   // 获取状态文本
   const getStatusText = (item: IPAddressWithTempId): string | null => {
-    if (item.isOn === false) return "已禁用";
-    if (item.isUp === false) return "离线";
+    if (item.isOn === false) return text("nodeIp.disabled");
+    if (item.isUp === false) return text("common.offline");
     return null;
   };
 
@@ -250,7 +252,7 @@ export const NodeIPAddressesInput = ({ value, onChange }: CustomFormItemProps<No
     // 如果有备注，显示 Tooltip
     if (item.name) {
       return (
-        <Tooltip key={tempId} title={`备注: ${item.name}`}>
+        <Tooltip key={tempId} title={intl.formatMessage({ id: "nodeIp.note" }, { note: item.name })}>
           {tag}
         </Tooltip>
       );
@@ -362,12 +364,12 @@ export const NodeIPAddressesInput = ({ value, onChange }: CustomFormItemProps<No
       <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
         {items.map((item) => renderTag(item))}
         <Tag style={tagPlusStyle} icon={<PlusOutlined />} onClick={handleAdd}>
-          添加 IP
+          {text("nodeIp.add")}
         </Tag>
       </div>
 
       <Modal
-        title={editingTempId !== null ? "编辑 IP 地址" : "添加 IP 地址"}
+        title={text(editingTempId !== null ? "nodeIp.editTitle" : "nodeIp.addTitle")}
         open={showModal}
         onCancel={() => setShowModal(false)}
         onOk={handleModalOk}
@@ -391,11 +393,9 @@ export const NodeIPAddressesInput = ({ value, onChange }: CustomFormItemProps<No
         >
           <Form.Item
             name="ipInput"
-            label="IP 地址"
-            rules={[{ validator: validateIPInput }]}
-            help={
-              editingTempId === null ? "支持单个IP、CIDR格式的一组IP（位数不能小于24）、IP范围（类似于x.x.x.x-x.x.x.x，最多只取256个）" : undefined
-            }
+            label={text("common.ipAddress")}
+            rules={[{ validator: (_, input) => validateIPInput(intl, input) }]}
+            help={editingTempId === null ? text("nodeIp.inputHelp") : undefined}
           >
             <Input.TextArea
               rows={editingTempId !== null ? 1 : 3}
@@ -404,20 +404,15 @@ export const NodeIPAddressesInput = ({ value, onChange }: CustomFormItemProps<No
             />
           </Form.Item>
 
-          <Form.Item
-            name="canAccess"
-            label="允许公开访问"
-            valuePropName="checked"
-            help="是否为可以公开访问的IP，如果选中表示当前IP可以被公开访问，并可被加入到DNS解析记录中"
-          >
+          <Form.Item name="canAccess" label={text("nodeIp.public")} valuePropName="checked" help={text("nodeIp.publicHelp")}>
             <Switch />
           </Form.Item>
 
-          <Form.Item name="name" label="备注">
-            <Input placeholder="可选，用于标识此 IP 的用途" />
+          <Form.Item name="name" label={text("nodeIp.noteLabel")}>
+            <Input placeholder={text("nodeIp.notePlaceholder")} />
           </Form.Item>
 
-          <Form.Item name="status" label="在线状态">
+          <Form.Item name="status" label={text("nodeIp.status")}>
             <Select options={statusOptions} />
           </Form.Item>
         </Form>

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Button, Card, Checkbox, Col, Collapse, Divider, Empty, Input, Modal, Row, Segmented, Space, Spin, Switch, Tag, Tabs } from "antd";
+import { useIntl } from "@umijs/max";
 
 import type { HTTPFirewallRegion } from "../pb/models/model_http_firewall_pb";
 import { CustomFormItemProps, useFetchData } from "../utils";
@@ -23,6 +24,7 @@ export interface CountrySelectModalProps {
 }
 
 export const CountrySelectModal: React.FC<CountrySelectModalProps> = ({ open, value, onOk, onCancel }) => {
+  const intl = useIntl();
   const [tempIds, setTempIds] = useState<string[]>(value);
   const [searchKeyword, setSearchKeyword] = useState("");
 
@@ -69,18 +71,18 @@ export const CountrySelectModal: React.FC<CountrySelectModalProps> = ({ open, va
     });
 
     const result: CountryGroup[] = [];
-    if (common.length > 0) result.push({ name: "常用", countries: common });
+    if (common.length > 0) result.push({ name: intl.formatMessage({ id: "region.common" }), countries: common });
     ["A-E", "F-J", "K-O", "P-T", "U-Z"].forEach((key) => {
       if (groups[key].length > 0 || !searchKeyword) {
         result.push({ name: key, countries: groups[key] });
       }
     });
     return result;
-  }, [countries, searchKeyword]);
+  }, [countries, searchKeyword, intl]);
 
   return (
     <Modal
-      title="选择国家/地区"
+      title={intl.formatMessage({ id: "region.chooseCountry" })}
       open={open}
       onOk={() => onOk(tempIds)}
       onCancel={onCancel}
@@ -100,7 +102,7 @@ export const CountrySelectModal: React.FC<CountrySelectModalProps> = ({ open, va
       ) : (
         <>
           <Input.Search
-            placeholder="搜索国家/地区名称或拼音"
+            placeholder={intl.formatMessage({ id: "region.searchCountries" })}
             style={{ marginBottom: 16 }}
             onSearch={(val) => setSearchKeyword(val)}
             onChange={(e) => setSearchKeyword(e.target.value)}
@@ -141,6 +143,7 @@ export interface ProvinceSelectModalProps {
 }
 
 export const ProvinceSelectModal: React.FC<ProvinceSelectModalProps> = ({ open, value, onOk, onCancel }) => {
+  const intl = useIntl();
   const [tempIds, setTempIds] = useState<string[]>(value);
 
   const { data: provincesResponse, loading: loadingProvinces } = useFetchData<{ regionProvinces: RegionProvince[] }>(
@@ -150,7 +153,7 @@ export const ProvinceSelectModal: React.FC<ProvinceSelectModalProps> = ({ open, 
 
   return (
     <Modal
-      title="选择省份（中国大陆）"
+      title={intl.formatMessage({ id: "region.chooseProvince" })}
       open={open}
       onOk={() => onOk(tempIds)}
       onCancel={onCancel}
@@ -184,6 +187,7 @@ export const ProvinceSelectModal: React.FC<ProvinceSelectModalProps> = ({ open, 
 // ─── CountryIdsInput ──────────────────────────────────────────────────────────
 
 export const CountryIdsInput: React.FC<CustomFormItemProps<number[]>> = ({ value, onChange }) => {
+  const intl = useIntl();
   const [modalOpen, setModalOpen] = useState(false);
   const ids = value || [];
 
@@ -206,7 +210,7 @@ export const CountryIdsInput: React.FC<CustomFormItemProps<number[]>> = ({ value
         ))}
       </div>
       <Button type="dashed" size="small" onClick={() => setModalOpen(true)}>
-        + 选择国家/地区
+        {intl.formatMessage({ id: "region.addCountry" })}
       </Button>
       <CountrySelectModal
         open={modalOpen}
@@ -224,6 +228,7 @@ export const CountryIdsInput: React.FC<CustomFormItemProps<number[]>> = ({ value
 // ─── ProvinceIdsInput ─────────────────────────────────────────────────────────
 
 export const ProvinceIdsInput: React.FC<CustomFormItemProps<number[]>> = ({ value, onChange }) => {
+  const intl = useIntl();
   const [modalOpen, setModalOpen] = useState(false);
   const ids = value || [];
 
@@ -246,7 +251,7 @@ export const ProvinceIdsInput: React.FC<CustomFormItemProps<number[]>> = ({ valu
         ))}
       </div>
       <Button type="dashed" size="small" onClick={() => setModalOpen(true)}>
-        + 选择省份
+        {intl.formatMessage({ id: "region.addProvince" })}
       </Button>
       <ProvinceSelectModal
         open={modalOpen}
@@ -266,6 +271,7 @@ export const ProvinceIdsInput: React.FC<CustomFormItemProps<number[]>> = ({ valu
 type WafRegionFormInputProps = CustomFormItemProps<HTTPFirewallRegion>;
 
 const WafRegionFormInput: React.FC<WafRegionFormInputProps> = ({ value, onChange }) => {
+  const intl = useIntl();
   const regionValue = value || ({} as HTTPFirewallRegion);
   const hasAllowCountryIds = (regionValue.allowCountryIds?.length || 0) > 0;
   const hasDenyCountryIds = (regionValue.denyCountryIds?.length || 0) > 0;
@@ -447,14 +453,25 @@ const WafRegionFormInput: React.FC<WafRegionFormInputProps> = ({ value, onChange
   return (
     <div className="w-full flex flex-col gap-4">
       {/* Country/Region Blocking */}
-      <Card title="国家/地区封禁" size="small" variant="borderless" extra={<Switch checked={countryEnabledUI} onChange={onSwitchCountry} />}>
+      <Card
+        title={intl.formatMessage({ id: "region.countryBlocking" })}
+        size="small"
+        variant="borderless"
+        extra={<Switch checked={countryEnabledUI} onChange={onSwitchCountry} />}
+      >
         {countryEnabledUI ? (
           <Space orientation="vertical" style={{ width: "100%" }} size="middle">
             <Segmented
               block
               options={[
-                { label: `黑名单 (禁止) ${cachedDenyCountryIds.length ? `(${cachedDenyCountryIds.length})` : ""}`, value: "deny" },
-                { label: `白名单 (仅允许) ${cachedAllowCountryIds.length ? `(${cachedAllowCountryIds.length})` : ""}`, value: "allow" },
+                {
+                  label: `${intl.formatMessage({ id: "region.denyList" })} ${cachedDenyCountryIds.length ? `(${cachedDenyCountryIds.length})` : ""}`,
+                  value: "deny",
+                },
+                {
+                  label: `${intl.formatMessage({ id: "region.allowList" })} ${cachedAllowCountryIds.length ? `(${cachedAllowCountryIds.length})` : ""}`,
+                  value: "allow",
+                },
               ]}
               value={internalCountryMode}
               onChange={(val) => handleCountryModeChange(val as "deny" | "allow")}
@@ -468,12 +485,12 @@ const WafRegionFormInput: React.FC<WafRegionFormInputProps> = ({ value, onChange
                   </Tag>
                 ))}
                 <Button type="dashed" size="small" onClick={() => setCountryModalVisible(true)}>
-                  + 添加国家/地区
+                  {intl.formatMessage({ id: "region.addCountryBlocking" })}
                 </Button>
               </div>
               {currentCountryIds.length === 0 && (
                 <div className="text-gray-400 text-center py-4 text-xs">
-                  暂无选择，请添加{internalCountryMode === "allow" ? "允许" : "禁止"}的国家/地区
+                  {intl.formatMessage({ id: internalCountryMode === "allow" ? "region.noCountryAllow" : "region.noCountryDeny" })}
                 </div>
               )}
             </div>
@@ -483,30 +500,30 @@ const WafRegionFormInput: React.FC<WafRegionFormInputProps> = ({ value, onChange
               items={[
                 {
                   key: "advanced",
-                  label: "高级设置",
+                  label: intl.formatMessage({ id: "menu.settings.apiNodes" }),
                   children: (
                     <div className="flex flex-col gap-4">
                       <div>
                         <Checkbox checked={regionValue.allowSearchEngine} onChange={handleAllowSearchEngineChange}>
-                          允许搜索引擎
+                          {intl.formatMessage({ id: "region.allowSearchEngines" })}
                         </Checkbox>
-                        <div className="text-gray-400 text-xs mt-1">选中后，表示如果请求来自常见搜索引擎的IP，则不受区域限制。</div>
+                        <div className="text-gray-400 text-xs mt-1">{intl.formatMessage({ id: "region.allowSearchEnginesHelp" })}</div>
                       </div>
                       <div>
-                        <div className="mb-1">仅限URL</div>
+                        <div className="mb-1">{intl.formatMessage({ id: "region.onlyUrls" })}</div>
                         <URLPatternsList value={regionValue.countryOnlyURLPatterns} onChange={handleCountryOnlyURLPatternsChange} />
                       </div>
                       <div>
-                        <div className="mb-1">排除URL</div>
+                        <div className="mb-1">{intl.formatMessage({ id: "region.exceptUrls" })}</div>
                         <URLPatternsList value={regionValue.countryExceptURLPatterns} onChange={handleCountryExceptURLPatternsChange} />
                       </div>
                       <div>
-                        <div style={{ marginBottom: 4 }}>拦截提示HTML (支持HTML代码)</div>
+                        <div style={{ marginBottom: 4 }}>{intl.formatMessage({ id: "region.blockHTML" })}</div>
                         <Input.TextArea
                           rows={3}
                           value={regionValue.countryHTML}
                           onChange={handleCountryHtmlChange}
-                          placeholder="默认显示系统自带的拦截提示，在此可以输入自定义的HTML内容"
+                          placeholder={intl.formatMessage({ id: "region.blockHTMLPlaceholder" })}
                         />
                       </div>
                     </div>
@@ -516,21 +533,32 @@ const WafRegionFormInput: React.FC<WafRegionFormInputProps> = ({ value, onChange
             />
           </Space>
         ) : (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="未启用" />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={intl.formatMessage({ id: "region.notEnabled" })} />
         )}
       </Card>
 
       <Divider />
 
       {/* Province Blocking */}
-      <Card title="省份封禁（中国大陆）" size="small" variant="borderless" extra={<Switch checked={provinceEnabledUI} onChange={onSwitchProvince} />}>
+      <Card
+        title={intl.formatMessage({ id: "region.provinceBlocking" })}
+        size="small"
+        variant="borderless"
+        extra={<Switch checked={provinceEnabledUI} onChange={onSwitchProvince} />}
+      >
         {provinceEnabledUI ? (
           <Space orientation="vertical" style={{ width: "100%" }} size="middle">
             <Segmented
               block
               options={[
-                { label: `黑名单 (禁止) ${cachedDenyProvinceIds.length ? `(${cachedDenyProvinceIds.length})` : ""}`, value: "deny" },
-                { label: `白名单 (仅允许) ${cachedAllowProvinceIds.length ? `(${cachedAllowProvinceIds.length})` : ""}`, value: "allow" },
+                {
+                  label: `${intl.formatMessage({ id: "region.denyList" })} ${cachedDenyProvinceIds.length ? `(${cachedDenyProvinceIds.length})` : ""}`,
+                  value: "deny",
+                },
+                {
+                  label: `${intl.formatMessage({ id: "region.allowList" })} ${cachedAllowProvinceIds.length ? `(${cachedAllowProvinceIds.length})` : ""}`,
+                  value: "allow",
+                },
               ]}
               value={internalProvinceMode}
               onChange={(val) => handleProvinceModeChange(val as "deny" | "allow")}
@@ -544,12 +572,12 @@ const WafRegionFormInput: React.FC<WafRegionFormInputProps> = ({ value, onChange
                   </Tag>
                 ))}
                 <Button type="dashed" size="small" onClick={() => setProvinceModalVisible(true)}>
-                  + 添加省份
+                  {intl.formatMessage({ id: "region.addProvinceBlocking" })}
                 </Button>
               </div>
               {currentProvinceIds.length === 0 && (
                 <div className="text-gray-400 text-center py-4 text-xs">
-                  暂无选择，请添加{internalProvinceMode === "allow" ? "允许" : "禁止"}的省份
+                  {intl.formatMessage({ id: internalProvinceMode === "allow" ? "region.noProvinceAllow" : "region.noProvinceDeny" })}
                 </div>
               )}
             </div>
@@ -559,30 +587,30 @@ const WafRegionFormInput: React.FC<WafRegionFormInputProps> = ({ value, onChange
               items={[
                 {
                   key: "advanced",
-                  label: "高级设置",
+                  label: intl.formatMessage({ id: "menu.settings.apiNodes" }),
                   children: (
                     <div className="flex flex-col gap-4">
                       <div>
                         <Checkbox checked={regionValue.allowSearchEngine} onChange={handleAllowSearchEngineChange}>
-                          允许搜索引擎
+                          {intl.formatMessage({ id: "region.allowSearchEngines" })}
                         </Checkbox>
-                        <div className="text-gray-400 text-xs mt-1">选中后，表示如果请求来自常见搜索引擎的IP，则不受区域限制。</div>
+                        <div className="text-gray-400 text-xs mt-1">{intl.formatMessage({ id: "region.allowSearchEnginesHelp" })}</div>
                       </div>
                       <div>
-                        <div className="mb-1">仅限URL</div>
+                        <div className="mb-1">{intl.formatMessage({ id: "region.onlyUrls" })}</div>
                         <URLPatternsList value={regionValue.provinceOnlyURLPatterns} onChange={handleProvinceOnlyURLPatternsChange} />
                       </div>
                       <div>
-                        <div className="mb-1">排除URL</div>
+                        <div className="mb-1">{intl.formatMessage({ id: "region.exceptUrls" })}</div>
                         <URLPatternsList value={regionValue.provinceExceptURLPatterns} onChange={handleProvinceExceptURLPatternsChange} />
                       </div>
                       <div>
-                        <div style={{ marginBottom: 4 }}>拦截提示HTML (支持HTML代码)</div>
+                        <div style={{ marginBottom: 4 }}>{intl.formatMessage({ id: "region.blockHTML" })}</div>
                         <Input.TextArea
                           rows={3}
                           value={regionValue.provinceHTML}
                           onChange={handleProvinceHtmlChange}
-                          placeholder="默认显示系统自带的拦截提示，在此可以输入自定义的HTML内容"
+                          placeholder={intl.formatMessage({ id: "region.blockHTMLPlaceholder" })}
                         />
                       </div>
                     </div>
@@ -592,7 +620,7 @@ const WafRegionFormInput: React.FC<WafRegionFormInputProps> = ({ value, onChange
             />
           </Space>
         ) : (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="未启用" />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={intl.formatMessage({ id: "region.notEnabled" })} />
         )}
       </Card>
 

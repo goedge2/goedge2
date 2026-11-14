@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIntl } from "@umijs/max";
 import { Button, Empty, Form, Spin, message } from "antd";
 
 import { clusterQueryKeys } from "@/queries/keys";
@@ -15,6 +16,7 @@ type NodeDNSSettingsPanelProps = {
 };
 
 export function NodeDNSSettingsPanel({ nodeId, nodeClusterId, onSaved }: NodeDNSSettingsPanelProps) {
+  const intl = useIntl();
   const [form] = Form.useForm<NodeDNSFormValues>();
   const [submitting, setSubmitting] = useState(false);
   const queryClient = useQueryClient();
@@ -42,7 +44,7 @@ export function NodeDNSSettingsPanel({ nodeId, nodeClusterId, onSaved }: NodeDNS
         dnsDomainId: String(values.dnsDomainId ?? 0),
         routes: values.routes ?? [],
       });
-      message.success("保存成功");
+      message.success(intl.formatMessage({ id: "common.saveSucceeded" }));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodeDNS(nodeId, nodeClusterId) }),
         queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodeSettings(nodeId) }),
@@ -52,20 +54,20 @@ export function NodeDNSSettingsPanel({ nodeId, nodeClusterId, onSaved }: NodeDNS
       ]);
       onSaved?.();
     } catch (error) {
-      message.error(formatErrorMessage("保存失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "common.saveFailed" }), error));
     } finally {
       setSubmitting(false);
     }
   };
 
   if (nodeDNSQuery.isPending) return <Spin />;
-  if (!nodeDNSQuery.data) return <Empty description="当前节点没有可用的 DNS 配置" />;
+  if (!nodeDNSQuery.data) return <Empty description={intl.formatMessage({ id: "nodeSettings.noDns" })} />;
   return (
     <Form form={form} layout="vertical" initialValues={initialValues} onFinish={handleSave}>
       <NodeDNSSettingsFields dnsDomainId={String(nodeDNSQuery.data.dnsDomainId ?? 0)} dnsDomainName={nodeDNSQuery.data.dnsDomainName} />
       <Form.Item style={{ marginBottom: 0 }}>
         <Button type="primary" htmlType="button" onClick={() => form.submit()} loading={submitting}>
-          保存
+          {intl.formatMessage({ id: "common.save" })}
         </Button>
       </Form.Item>
     </Form>

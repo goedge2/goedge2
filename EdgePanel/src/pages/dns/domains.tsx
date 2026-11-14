@@ -1,7 +1,7 @@
 import { Descriptions, Space, TableProps, Button, message, Spin, Popconfirm, theme } from "antd";
 import { PageContainer, ProTable, type ProColumns } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
-import { request, useParams, useSearchParams } from "@umijs/max";
+import { request, useIntl, useParams, useSearchParams } from "@umijs/max";
 import { useState } from "react";
 import { buildPageBreadcrumb, getCurrentBreadcrumbPathname } from "@/runtime/breadcrumbs";
 
@@ -19,6 +19,7 @@ import TableActionIcon from "@/components/TableActionIcon";
 import { formatErrorMessage, getErrorMessage } from "@/utils";
 import { useDefaultPageSize } from "@/runtime/shellQueries";
 import { withDefaultPageSize } from "@/services/pagination";
+import { hasPanelMessage } from "@/runtime/i18n";
 
 type DomainsPageData = ListDNSDomainsWithDNSProviderIdResponse & {
   dnsProvider?: DNSProvider;
@@ -31,6 +32,7 @@ const defaultPageParams = {
 };
 
 export default function DnsDomains() {
+  const intl = useIntl();
   const { token } = theme.useToken();
   const { providerId } = useParams<{ providerId: string }>();
   const [showProviderForm, setShowProviderForm] = useState(false);
@@ -58,10 +60,10 @@ export default function DnsDomains() {
     setSyncingDomains(true);
     try {
       await request(`/api/dns/provider/${dnsProvider.id}/sync-domains`, { method: "POST" });
-      message.success("同步成功");
+      message.success(intl.formatMessage({ id: "dns.syncSucceeded" }));
       void query.refetch();
     } catch (error) {
-      message.error(formatErrorMessage("同步失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "common.syncFailed" }), error));
     } finally {
       setSyncingDomains(false);
     }
@@ -76,12 +78,12 @@ export default function DnsDomains() {
     try {
       const response = await request<{ isOk?: boolean; error?: string }>(`/api/dns/domain/${domainId}/sync-data`, { method: "POST" });
       if (response.isOk) {
-        message.success("同步成功");
+        message.success(intl.formatMessage({ id: "dns.syncSucceeded" }));
       } else {
-        message.error(response.error || "同步失败");
+        message.error(response.error || intl.formatMessage({ id: "common.syncFailed" }));
       }
     } catch (error) {
-      message.error(formatErrorMessage("同步失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "common.syncFailed" }), error));
     } finally {
       setSyncingDomainIds((prev) => {
         const next = new Set(prev);
@@ -116,7 +118,7 @@ export default function DnsDomains() {
       } catch (error) {
         fail++;
         if (firstErrorMessage === "") {
-          firstErrorMessage = getErrorMessage(error, "未知错误");
+          firstErrorMessage = getErrorMessage(error, intl.formatMessage({ id: "common.unknown" }));
         }
       } finally {
         setSyncingDomainIds((prev) => {
@@ -134,10 +136,12 @@ export default function DnsDomains() {
 
     if (fail > 0) {
       message.warning(
-        firstErrorMessage ? `同步完成: ${success} 成功, ${fail} 失败。首个错误: ${firstErrorMessage}` : `同步完成: ${success} 成功, ${fail} 失败`,
+        firstErrorMessage
+          ? intl.formatMessage({ id: "dns.syncCompletedError" }, { success, failed: fail, error: firstErrorMessage })
+          : intl.formatMessage({ id: "dns.syncCompleted" }, { success, failed: fail }),
       );
     } else {
-      message.success(`同步完成: ${success} 成功`);
+      message.success(intl.formatMessage({ id: "dns.syncCompletedSuccess" }, { success }));
     }
     void query.refetch();
   };
@@ -148,13 +152,15 @@ export default function DnsDomains() {
     const baseItems = [
       {
         key: "name",
-        label: "账号说明",
+        label: intl.formatMessage({ id: "dns.accountDescription" }),
         children: provider.name,
       },
       {
         key: "providerType",
-        label: "服务商",
-        children: provider.typeName,
+        label: intl.formatMessage({ id: "dns.provider" }),
+        children: hasPanelMessage(`dnsProviderType.${provider.type}`)
+          ? intl.formatMessage({ id: `dnsProviderType.${provider.type}` })
+          : provider.typeName,
       },
     ];
 
@@ -190,43 +196,43 @@ export default function DnsDomains() {
 
   const columns: ProColumns<DNSDomain>[] = [
     {
-      title: "域名",
+      title: intl.formatMessage({ id: "common.domain" }),
       dataIndex: "name",
     },
     {
-      title: "线路",
+      title: intl.formatMessage({ id: "dns.route" }),
       dataIndex: "routes",
       render: (routes) => (Array.isArray(routes) ? routes.length : 0),
       search: false,
     },
     {
-      title: "集群",
+      title: intl.formatMessage({ id: "entity.cluster" }),
       dataIndex: "countNodeClusters",
       search: false,
     },
     {
-      title: "节点域名",
+      title: intl.formatMessage({ id: "dns.nodeDomains" }),
       dataIndex: "countAllNodes",
       search: false,
     },
     {
-      title: "网站域名",
+      title: intl.formatMessage({ id: "dns.websiteDomains" }),
       dataIndex: "countAllServers",
       search: false,
     },
     {
-      title: "数据更新时间",
+      title: intl.formatMessage({ id: "dns.updatedAt" }),
       dataIndex: "dataUpdatedAt",
       render: (_, record) =>
         Number(record.dataUpdatedAt) === 0 ? (
-          <span style={{ color: token.colorTextQuaternary }}>尚未更新</span>
+          <span style={{ color: token.colorTextQuaternary }}>{intl.formatMessage({ id: "dns.notUpdated" })}</span>
         ) : (
           dayjs.unix(Number(record.dataUpdatedAt)).format("YYYY-MM-DD HH:mm:ss")
         ),
       search: false,
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       valueType: "option",
       fixed: "right",
       width: 130,
@@ -234,11 +240,16 @@ export default function DnsDomains() {
         const isSyncing = syncingDomainIds.has(record.id.toString());
         return [
           isSyncing ? (
-            <TableActionIcon key="sync" tooltip="同步中" icon={<SyncOutlined />} loading disabled />
+            <TableActionIcon key="sync" tooltip={intl.formatMessage({ id: "status.syncing" })} icon={<SyncOutlined />} loading disabled />
           ) : (
-            <TableActionIcon key="sync" tooltip="同步" icon={<SyncOutlined />} onClick={() => handleSyncDomain(record.id.toString())} />
+            <TableActionIcon
+              key="sync"
+              tooltip={intl.formatMessage({ id: "dns.sync" })}
+              icon={<SyncOutlined />}
+              onClick={() => handleSyncDomain(record.id.toString())}
+            />
           ),
-          <TableActionIcon key="delete" tooltip="删除" icon={<DeleteOutlined />} danger />,
+          <TableActionIcon key="delete" tooltip={intl.formatMessage({ id: "common.delete" })} icon={<DeleteOutlined />} danger />,
         ];
       },
     },
@@ -246,15 +257,19 @@ export default function DnsDomains() {
 
   return (
     <PageContainer
-      breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname(), entityName: dnsProvider?.name, fallbackEntityLabel: "DNS服务商" })}
-      header={{ title: "DNS域名管理" }}
+      breadcrumb={buildPageBreadcrumb({
+        pathname: getCurrentBreadcrumbPathname(),
+        entityName: dnsProvider?.name,
+        fallbackEntityLabel: intl.formatMessage({ id: "entity.dnsProvider" }),
+      })}
+      header={{ title: intl.formatMessage({ id: "page.dnsDomainManagement" }) }}
     >
       <Space orientation="vertical" style={{ width: "100%" }} size="large">
         <Descriptions
-          title="账号信息"
+          title={intl.formatMessage({ id: "dns.accountInfo" })}
           column={1}
           size="small"
-          extra={<a onClick={() => setShowProviderForm(true)}>修改</a>}
+          extra={<a onClick={() => setShowProviderForm(true)}>{intl.formatMessage({ id: "common.edit" })}</a>}
           items={getProviderDescriptionItems(dnsProvider)}
         />
 
@@ -286,24 +301,29 @@ export default function DnsDomains() {
           toolBarRender={() => [
             selectedRowKeys.length > 0 && (
               <Space key="batch-actions" wrap>
-                <span style={{ marginRight: 8 }}>已选择 {selectedRowKeys.length} 项</span>
+                <span style={{ marginRight: 8 }}>{intl.formatMessage({ id: "common.selected" }, { count: selectedRowKeys.length })}</span>
                 {batchLoading && (
                   <span style={{ marginRight: 8 }}>
-                    <Spin size="small" /> 处理中 {batchProgress.current}/{batchProgress.total}
+                    <Spin size="small" />{" "}
+                    {intl.formatMessage({ id: "common.progress" }, { current: batchProgress.current, total: batchProgress.total })}
                   </span>
                 )}
-                <Popconfirm title={`确定同步选中的 ${selectedRowKeys.length} 个域名吗？`} onConfirm={onBatchSync} disabled={batchLoading}>
+                <Popconfirm
+                  title={intl.formatMessage({ id: "dns.confirmBatchSync" }, { count: selectedRowKeys.length })}
+                  onConfirm={onBatchSync}
+                  disabled={batchLoading}
+                >
                   <Button type="link" disabled={batchLoading} style={{ padding: "4px 8px" }}>
-                    批量同步
+                    {intl.formatMessage({ id: "dns.batchSync" })}
                   </Button>
                 </Popconfirm>
                 <Button type="link" onClick={() => setSelectedRowKeys([])} style={{ padding: "4px 8px" }} disabled={batchLoading}>
-                  取消
+                  {intl.formatMessage({ id: "common.cancel" })}
                 </Button>
               </Space>
             ),
             <Button key="sync" loading={syncingDomains} onClick={handleSyncDomains}>
-              刷新域名
+              {intl.formatMessage({ id: "dns.refreshDomains" })}
             </Button>,
           ]}
         />

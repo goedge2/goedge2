@@ -2,7 +2,7 @@ import { Button, Popconfirm, Space, Tag, message, Typography, Modal, Form, Drawe
 import { PageContainer, ProTable } from "@ant-design/pro-components";
 import { ProColumns, ActionType } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
-import { Link, request, useLocation, useNavigate, useSearchParams } from "@umijs/max";
+import { Link, request, useIntl, useLocation, useNavigate, useSearchParams } from "@umijs/max";
 import { serverQueryKeys } from "@/queries/keys";
 import { listIPItems, listIPLists } from "@/services/servers";
 import { useRef, useState } from "react";
@@ -23,13 +23,35 @@ import { withDefaultPageSize } from "@/services/pagination";
 
 const { Text } = Typography;
 
-const tabList = [
-  { tab: "IP列表", key: "/servers/ip-lists" },
-  { tab: "黑名单", key: "/servers/ip-lists/blacklist" },
-  { tab: "白名单", key: "/servers/ip-lists/whitelist" },
-];
+function useIPListText() {
+  const intl = useIntl();
+  const text = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id: `ipList.${id}` }, values);
+  const common = (id: string) => intl.formatMessage({ id: `common.${id}` });
+  const tabList = [
+    { tab: text("list"), key: "/servers/ip-lists" },
+    { tab: text("black"), key: "/servers/ip-lists/blacklist" },
+    { tab: text("white"), key: "/servers/ip-lists/whitelist" },
+  ];
+  const levelName = (code: string) => {
+    const normalized = code === "warn" ? "warning" : code;
+    return FirewallEventLevels.some((level) => level.code === normalized) ? text(`level.${normalized}`) : code;
+  };
+  const relativeTime = (seconds: number) => {
+    const [count, unit] =
+      seconds < 60
+        ? [seconds, "second"]
+        : seconds < 3600
+          ? [Math.ceil(seconds / 60), "minute"]
+          : seconds < 86400
+            ? [Math.ceil(seconds / 3600), "hour"]
+            : [Math.ceil(seconds / 86400), "day"];
+    return new Intl.RelativeTimeFormat(intl.locale, { numeric: "always" }).format(count, unit as Intl.RelativeTimeFormatUnit);
+  };
+  return { text, common, tabList, levelName, relativeTime };
+}
 
 export function AllIPItemTable() {
+  const { text, common, tabList, levelName, relativeTime: formatRelativeTime } = useIPListText();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -76,12 +98,12 @@ export function AllIPItemTable() {
           ipItemIds: ids.map((id) => String(id)),
         },
       });
-      message.success("删除成功");
+      message.success(common("deleteSucceeded"));
       void query.refetch();
       setSelectedRowKeys([]);
     } catch (e) {
       console.error(e);
-      message.error(formatErrorMessage("删除失败", e));
+      message.error(formatErrorMessage(common("deleteFailed"), e));
     }
   };
 
@@ -116,13 +138,13 @@ export function AllIPItemTable() {
         },
       });
 
-      message.success("修改成功");
+      message.success(common("updateSucceeded"));
       setIsEditModalOpen(false);
       setEditingItem(null);
       void query.refetch();
     } catch (e) {
       console.error(e);
-      message.error(formatErrorMessage("修改失败", e));
+      message.error(formatErrorMessage(common("updateFailed"), e));
     }
   };
 
@@ -153,18 +175,20 @@ export function AllIPItemTable() {
               </Text>
             )}
             <div style={{ fontSize: 12, color: "#999" }}>
-              添加于: {dayjs.unix(Number(record.createdAt || 0)).format("YYYY-MM-DD HH:mm:ss")}
+              {text("createdAt")}: {dayjs.unix(Number(record.createdAt || 0)).format("YYYY-MM-DD HH:mm:ss")}
               {ipList && (
                 <>
                   &nbsp;
                   <span style={{ color: "#aaa" }}>@</span>
-                  &nbsp; [{ipList.type === "black" ? "黑名单" : "白名单"}: {ipList.name}]
+                  &nbsp; [{text(ipList.type === "black" ? "black" : "white")}: {ipList.name}]
                 </>
               )}
               {server && (
                 <>
                   &nbsp;
-                  <Link to={`/servers/settings/${server.id}`}>[网站: {server.name}]</Link>
+                  <Link to={`/servers/settings/${server.id}`}>
+                    [{text("website")}: {server.name}]
+                  </Link>
                 </>
               )}
             </div>
@@ -173,7 +197,7 @@ export function AllIPItemTable() {
       },
     },
     {
-      title: "级别",
+      title: common("level"),
       dataIndex: ["ipItem", "eventLevel"],
       valueType: "select",
       valueEnum: {
@@ -188,7 +212,6 @@ export function AllIPItemTable() {
       },
       render: (_, result) => {
         const levelCode = result.ipItem?.eventLevel || "";
-        const level = FirewallEventLevels.find((l) => l.code === levelCode);
 
         let color = "default";
         switch (levelCode) {
@@ -210,35 +233,27 @@ export function AllIPItemTable() {
             break;
         }
 
-        return <Tag color={color}>{level ? level.name : levelCode}</Tag>;
+        return <Tag color={color}>{levelName(levelCode)}</Tag>;
       },
       search: false,
     },
     {
-      title: "过期时间",
+      title: text("expiration"),
       dataIndex: ["ipItem", "expiredAt"],
       render: (_, result) => {
         const record = result.ipItem;
         // Check for 0 (BigInt or number conversion)
-        if (!record || !record.expiredAt || Number(record.expiredAt) === 0) return "不过期";
+        if (!record || !record.expiredAt || Number(record.expiredAt) === 0) return text("neverExpires");
 
         const expiredAt = Number(record.expiredAt);
         const now = dayjs().unix();
 
         let relativeTime;
         if (expiredAt < now) {
-          relativeTime = <span style={{ color: "red", fontSize: "12px" }}>已过期</span>;
+          relativeTime = <span style={{ color: "red", fontSize: "12px" }}>{text("expired")}</span>;
         } else {
           const diff = expiredAt - now;
-          const timeStr =
-            diff < 60
-              ? `${diff}秒`
-              : diff < 3600
-                ? `${Math.ceil(diff / 60)}分钟`
-                : diff < 86400
-                  ? `${Math.ceil(diff / 3600)}小时`
-                  : `${Math.ceil(diff / 86400)}天`;
-          relativeTime = <span style={{ color: "gray", fontSize: "12px" }}>{timeStr}后</span>;
+          relativeTime = <span style={{ color: "gray", fontSize: "12px" }}>{formatRelativeTime(diff)}</span>;
         }
 
         return (
@@ -251,7 +266,7 @@ export function AllIPItemTable() {
       search: false,
     },
     {
-      title: "来源/备注",
+      title: text("source"),
       render: (_, result) => {
         const record = result.ipItem;
         if (!record) return "-";
@@ -263,21 +278,21 @@ export function AllIPItemTable() {
             {/* Source Node */}
             {record.sourceNode && (
               <Link to={`/clusters/nodes/${record.sourceNode.id}/details`} style={{ fontSize: 12 }}>
-                节点: {record.sourceNode.name}
+                {text("node")}: {record.sourceNode.name}
               </Link>
             )}
 
             {/* Source Server */}
             {record.sourceServer && (
               <Link to={`/servers/settings/${record.sourceServer.id}`} style={{ fontSize: 12 }}>
-                网站: {record.sourceServer.name}
+                {text("website")}: {record.sourceServer.name}
               </Link>
             )}
 
             {/* Source WAF */}
             {record.sourceHTTPFirewallPolicy && (
               <Link to={`/servers/waf/policy/${record.sourceHTTPFirewallPolicy.id}`} style={{ fontSize: 12 }}>
-                策略: {record.sourceHTTPFirewallPolicy.name}
+                {text("policy")}: {record.sourceHTTPFirewallPolicy.name}
                 {record.sourceHTTPFirewallRuleGroup ? ` > ${record.sourceHTTPFirewallRuleGroup.name}` : ""}
                 {record.sourceHTTPFirewallRuleSet ? ` > ${record.sourceHTTPFirewallRuleSet.name}` : ""}
               </Link>
@@ -288,12 +303,12 @@ export function AllIPItemTable() {
       search: false,
     },
     {
-      title: "操作",
+      title: common("actions"),
       valueType: "option",
       render: (_, result) => [
-        <TableActionIcon key="edit" tooltip="编辑" icon={<EditOutlined />} onClick={() => handleEditIPItem(result)} />,
-        <Popconfirm key="delete" title="确定要删除吗?" onConfirm={() => result.ipItem && handleDeleteIPItems([String(result.ipItem.id)])}>
-          <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+        <TableActionIcon key="edit" tooltip={common("edit")} icon={<EditOutlined />} onClick={() => handleEditIPItem(result)} />,
+        <Popconfirm key="delete" title={text("deleteConfirm")} onConfirm={() => result.ipItem && handleDeleteIPItems([String(result.ipItem.id)])}>
+          <TableActionIcon tooltip={common("delete")} icon={<DeleteOutlined />} danger />
         </Popconfirm>,
       ],
     },
@@ -305,7 +320,7 @@ export function AllIPItemTable() {
         pathname: location.pathname,
         tabList,
       })}
-      header={{ title: "IP名单" }}
+      header={{ title: text("list") }}
       tabList={tabList}
       tabActiveKey={location.pathname}
       onTabChange={(key) => {
@@ -361,24 +376,24 @@ export function AllIPItemTable() {
         toolBarRender={() => [
           selectedRowKeys.length > 0 && (
             <Space key="batch-actions" wrap>
-              <span style={{ marginRight: 8 }}>已选择 {selectedRowKeys.length} 项</span>
+              <span style={{ marginRight: 8 }}>{text("selected", { count: selectedRowKeys.length })}</span>
               <Popconfirm
                 key="batch-delete"
-                title={`确定删除选中的 ${selectedRowKeys.length} 个IP吗？`}
+                title={text("batchDeleteIpConfirm", { count: selectedRowKeys.length })}
                 onConfirm={() => handleDeleteIPItems(selectedRowKeys)}
               >
                 <Button type="link" danger style={{ padding: "4px 8px" }}>
-                  批量删除
+                  {text("batchDelete")}
                 </Button>
               </Popconfirm>
               <Button type="link" onClick={() => setSelectedRowKeys([])} style={{ padding: "4px 8px" }}>
-                取消
+                {common("cancel")}
               </Button>
             </Space>
           ),
         ]}
       />
-      <Modal title="修改IP" open={isEditModalOpen} onOk={handleUpdateIPItem} onCancel={() => setIsEditModalOpen(false)} destroyOnHidden>
+      <Modal title={text("editIp")} open={isEditModalOpen} onOk={handleUpdateIPItem} onCancel={() => setIsEditModalOpen(false)} destroyOnHidden>
         <IPItemForm form={form} />
       </Modal>
     </PageContainer>
@@ -387,6 +402,7 @@ export function AllIPItemTable() {
 
 // New IPItemTable component for displaying IPs within a list
 export function IPItemTable({ listId }: { listId: number }) {
+  const { text, common, levelName, relativeTime: formatRelativeTime } = useIPListText();
   const actionRef = useRef<ActionType>(null);
   const defaultPageSize = useDefaultPageSize();
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
@@ -407,12 +423,12 @@ export function IPItemTable({ listId }: { listId: number }) {
           ipItemIds: ids.map((id) => String(id)),
         },
       });
-      message.success("删除成功");
+      message.success(common("deleteSucceeded"));
       actionRef.current?.reload();
       setSelectedRowKeys([]);
     } catch (e) {
       console.error(e);
-      message.error(formatErrorMessage("删除失败", e));
+      message.error(formatErrorMessage(common("deleteFailed"), e));
     }
   };
 
@@ -427,7 +443,7 @@ export function IPItemTable({ listId }: { listId: number }) {
         .filter((s: string) => s);
 
       if (ips.length === 0) {
-        message.warning("请输入IP");
+        message.warning(text("enterIp"));
         return;
       }
 
@@ -455,14 +471,14 @@ export function IPItemTable({ listId }: { listId: number }) {
         setProgress({ current: i + 1, total: ips.length });
       }
 
-      message.success(`成功添加 ${successCount} 个IP`);
+      message.success(text("added", { count: successCount }));
       setIsCreateModalOpen(false);
       form.resetFields();
       setProcessing(false);
       actionRef.current?.reload();
     } catch (e) {
       console.error(e);
-      message.error(formatErrorMessage("添加失败", e));
+      message.error(formatErrorMessage(common("createFailed"), e));
       setProcessing(false);
     }
   };
@@ -494,13 +510,13 @@ export function IPItemTable({ listId }: { listId: number }) {
         },
       });
 
-      message.success("修改成功");
+      message.success(common("updateSucceeded"));
       setIsEditModalOpen(false);
       setEditingItem(null);
       actionRef.current?.reload();
     } catch (e) {
       console.error(e);
-      message.error(formatErrorMessage("修改失败", e));
+      message.error(formatErrorMessage(common("updateFailed"), e));
     }
   };
 
@@ -525,13 +541,15 @@ export function IPItemTable({ listId }: { listId: number }) {
                 {record.ipRegion} {record.ipISP ? `| ${record.ipISP}` : ""}
               </Text>
             )}
-            <div style={{ fontSize: 12, color: "#999" }}>添加于: {dayjs.unix(Number(record.createdAt || 0)).format("YYYY-MM-DD HH:mm:ss")}</div>
+            <div style={{ fontSize: 12, color: "#999" }}>
+              {text("createdAt")}: {dayjs.unix(Number(record.createdAt || 0)).format("YYYY-MM-DD HH:mm:ss")}
+            </div>
           </Space>
         );
       },
     },
     {
-      title: "级别",
+      title: common("level"),
       dataIndex: "eventLevel",
       valueType: "select",
       valueEnum: {
@@ -546,7 +564,6 @@ export function IPItemTable({ listId }: { listId: number }) {
       },
       render: (_, record) => {
         const levelCode = record.eventLevel || "";
-        const level = FirewallEventLevels.find((l) => l.code === levelCode);
 
         let color = "default";
         switch (levelCode) {
@@ -568,33 +585,25 @@ export function IPItemTable({ listId }: { listId: number }) {
             break;
         }
 
-        return <Tag color={color}>{level ? level.name : levelCode}</Tag>;
+        return <Tag color={color}>{levelName(levelCode)}</Tag>;
       },
       search: false,
     },
     {
-      title: "过期时间",
+      title: text("expiration"),
       dataIndex: "expiredAt",
       render: (_, record) => {
-        if (!record.expiredAt || Number(record.expiredAt) === 0) return "不过期";
+        if (!record.expiredAt || Number(record.expiredAt) === 0) return text("neverExpires");
 
         const expiredAt = Number(record.expiredAt);
         const now = dayjs().unix();
 
         let relativeTime;
         if (expiredAt < now) {
-          relativeTime = <span style={{ color: "red", fontSize: "12px" }}>已过期</span>;
+          relativeTime = <span style={{ color: "red", fontSize: "12px" }}>{text("expired")}</span>;
         } else {
           const diff = expiredAt - now;
-          const timeStr =
-            diff < 60
-              ? `${diff}秒`
-              : diff < 3600
-                ? `${Math.ceil(diff / 60)}分钟`
-                : diff < 86400
-                  ? `${Math.ceil(diff / 3600)}小时`
-                  : `${Math.ceil(diff / 86400)}天`;
-          relativeTime = <span style={{ color: "gray", fontSize: "12px" }}>{timeStr}后</span>;
+          relativeTime = <span style={{ color: "gray", fontSize: "12px" }}>{formatRelativeTime(diff)}</span>;
         }
 
         return (
@@ -607,7 +616,7 @@ export function IPItemTable({ listId }: { listId: number }) {
       search: false,
     },
     {
-      title: "来源/备注",
+      title: text("source"),
       dataIndex: "reason",
       render: (_, record) => {
         return (
@@ -616,19 +625,19 @@ export function IPItemTable({ listId }: { listId: number }) {
 
             {record.sourceNode && (
               <Link to={`/clusters/nodes/${record.sourceNode.id}/details`} style={{ fontSize: 12 }}>
-                节点: {record.sourceNode.name}
+                {text("node")}: {record.sourceNode.name}
               </Link>
             )}
 
             {record.sourceServer && (
               <Link to={`/servers/settings/${record.sourceServer.id}`} style={{ fontSize: 12 }}>
-                网站: {record.sourceServer.name}
+                {text("website")}: {record.sourceServer.name}
               </Link>
             )}
 
             {record.sourceHTTPFirewallPolicy && (
               <Link to={`/servers/waf/policy/${record.sourceHTTPFirewallPolicy.id}`} style={{ fontSize: 12 }}>
-                策略: {record.sourceHTTPFirewallPolicy.name}
+                {text("policy")}: {record.sourceHTTPFirewallPolicy.name}
                 {record.sourceHTTPFirewallRuleGroup ? ` > ${record.sourceHTTPFirewallRuleGroup.name}` : ""}
                 {record.sourceHTTPFirewallRuleSet ? ` > ${record.sourceHTTPFirewallRuleSet.name}` : ""}
               </Link>
@@ -639,12 +648,12 @@ export function IPItemTable({ listId }: { listId: number }) {
       search: false,
     },
     {
-      title: "操作",
+      title: common("actions"),
       valueType: "option",
       render: (_, record) => [
-        <TableActionIcon key="edit" tooltip="编辑" icon={<EditOutlined />} onClick={() => handleEditIPItem(record)} />,
-        <Popconfirm key="delete" title="确定要删除吗?" onConfirm={() => handleDeleteIPItems([String(record.id)])}>
-          <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+        <TableActionIcon key="edit" tooltip={common("edit")} icon={<EditOutlined />} onClick={() => handleEditIPItem(record)} />,
+        <Popconfirm key="delete" title={text("deleteConfirm")} onConfirm={() => handleDeleteIPItems([String(record.id)])}>
+          <TableActionIcon tooltip={common("delete")} icon={<DeleteOutlined />} danger />
         </Popconfirm>,
       ],
     },
@@ -679,28 +688,28 @@ export function IPItemTable({ listId }: { listId: number }) {
           if (selectedRowKeys.length > 0) {
             return [
               <Space key="batch-actions" wrap style={{ marginRight: 16 }}>
-                <span>已选择 {selectedRowKeys.length} 项</span>
+                <span>{text("selected", { count: selectedRowKeys.length })}</span>
                 <Popconfirm
                   key="batch-delete"
-                  title={`确定删除选中的 ${selectedRowKeys.length} 个IP吗？`}
+                  title={text("batchDeleteIpConfirm", { count: selectedRowKeys.length })}
                   onConfirm={() => handleDeleteIPItems(selectedRowKeys)}
                 >
                   <Button type="link" danger>
-                    批量删除
+                    {text("batchDelete")}
                   </Button>
                 </Popconfirm>
                 <Button type="link" onClick={() => setSelectedRowKeys([])}>
-                  取消
+                  {common("cancel")}
                 </Button>
               </Space>,
             ];
           }
           return [
             <Button key="import" icon={<UploadOutlined />}>
-              导入
+              {text("import")}
             </Button>,
             <Button key="export" icon={<DownloadOutlined />}>
-              导出
+              {text("export")}
             </Button>,
             <Button
               key="create"
@@ -711,7 +720,7 @@ export function IPItemTable({ listId }: { listId: number }) {
                 form.resetFields();
               }}
             >
-              添加IP
+              {text("add")}
             </Button>,
           ];
         }}
@@ -722,7 +731,7 @@ export function IPItemTable({ listId }: { listId: number }) {
         tableAlertRender={false}
       />
       <Modal
-        title="添加IP"
+        title={text("add")}
         open={isCreateModalOpen}
         onOk={handleCreateIPItem}
         onCancel={() => {
@@ -748,7 +757,7 @@ export function IPItemTable({ listId }: { listId: number }) {
       >
         <IPItemForm form={form} />
       </Modal>
-      <Modal title="修改IP" open={isEditModalOpen} onOk={handleUpdateIPItem} onCancel={() => setIsEditModalOpen(false)} destroyOnHidden>
+      <Modal title={text("editIp")} open={isEditModalOpen} onOk={handleUpdateIPItem} onCancel={() => setIsEditModalOpen(false)} destroyOnHidden>
         <IPItemForm form={form} isEdit={true} />
       </Modal>
     </>
@@ -756,6 +765,7 @@ export function IPItemTable({ listId }: { listId: number }) {
 }
 
 export function IPListTable() {
+  const { text, common, tabList } = useIPListText();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -804,11 +814,11 @@ export function IPListTable() {
   const handleDeleteIPList = async (id: string | number) => {
     try {
       await request(`/api/ip-list/${id}`, { method: "DELETE" });
-      message.success("删除成功");
+      message.success(common("deleteSucceeded"));
       void query.refetch();
     } catch (e) {
       console.error(e);
-      message.error(formatErrorMessage("删除失败", e));
+      message.error(formatErrorMessage(common("deleteFailed"), e));
     }
   };
 
@@ -817,13 +827,13 @@ export function IPListTable() {
       for (const id of ids) {
         await request(`/api/ip-list/${id}`, { method: "DELETE" });
       }
-      message.success("删除成功");
+      message.success(common("deleteSucceeded"));
       void query.refetch();
       setSelectedRowKeys([]);
       setSelectionListType(listType);
     } catch (e) {
       console.error(e);
-      message.error(formatErrorMessage("部分或全部删除失败", e));
+      message.error(formatErrorMessage(text("partialDeleteFailed"), e));
     }
   };
 
@@ -864,7 +874,7 @@ export function IPListTable() {
             description: values.description,
           },
         });
-        message.success("修改成功");
+        message.success(common("updateSucceeded"));
       } else {
         // Create
         await request("/api/ip-list", {
@@ -878,7 +888,7 @@ export function IPListTable() {
             isPublic: true,
           },
         });
-        message.success("创建成功");
+        message.success(common("createSucceeded"));
       }
 
       setIsModalOpen(false);
@@ -886,7 +896,7 @@ export function IPListTable() {
       void query.refetch();
     } catch (e) {
       console.error(e);
-      message.error(formatErrorMessage("操作失败", e));
+      message.error(formatErrorMessage(common("operationFailed"), e));
     }
   };
 
@@ -898,41 +908,41 @@ export function IPListTable() {
       search: false,
     },
     {
-      title: "名称",
+      title: common("name"),
       dataIndex: "name",
       render: (_, record) => (
         <Space orientation="vertical" size={0}>
           <Button type="link" style={{ padding: 0, height: "auto" }} onClick={() => setOpenListId(Number(record.id))}>
             {record.name}
           </Button>
-          {record.isGlobal && <Tag color="blue">全局</Tag>}
+          {record.isGlobal && <Tag color="blue">{text("globalTag")}</Tag>}
         </Space>
       ),
     },
     {
-      title: "代号",
+      title: text("code"),
       dataIndex: "code",
       search: false,
     },
     {
-      title: "描述",
+      title: common("description"),
       dataIndex: "description",
       search: false,
     },
     {
-      title: "IP数量",
+      title: text("ipCount"),
       dataIndex: "countIPItems",
       render: (_, record) => <span>{record.countIPItems ? Number(record.countIPItems).toLocaleString() : "0"}</span>,
       align: "right",
       search: false,
     },
     {
-      title: "操作",
+      title: common("actions"),
       valueType: "option",
       render: (_, record) => [
-        <TableActionIcon key="edit" tooltip="编辑" icon={<EditOutlined />} onClick={() => handleEditIPList(record)} />,
-        <Popconfirm key="delete" title="确定要删除吗?" onConfirm={() => handleDeleteIPList(String(record.id))}>
-          <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+        <TableActionIcon key="edit" tooltip={common("edit")} icon={<EditOutlined />} onClick={() => handleEditIPList(record)} />,
+        <Popconfirm key="delete" title={text("deleteConfirm")} onConfirm={() => handleDeleteIPList(String(record.id))}>
+          <TableActionIcon tooltip={common("delete")} icon={<DeleteOutlined />} danger />
         </Popconfirm>,
       ],
     },
@@ -945,10 +955,10 @@ export function IPListTable() {
         tabList,
       })}
       header={{
-        title: "IP名单",
+        title: text("list"),
         extra: [
           <Button key="create" type="primary" icon={<PlusOutlined />} onClick={handleCreateIPList}>
-            创建名单
+            {text("create")}
           </Button>,
         ],
       }}
@@ -1010,14 +1020,14 @@ export function IPListTable() {
         toolBarRender={() => [
           currentSelectedRowKeys.length > 0 && (
             <Space key="batch-actions" wrap>
-              <span style={{ marginRight: 8 }}>已选择 {currentSelectedRowKeys.length} 项</span>
+              <span style={{ marginRight: 8 }}>{text("selected", { count: currentSelectedRowKeys.length })}</span>
               <Popconfirm
                 key="batch-delete"
-                title={`确定删除选中的 ${currentSelectedRowKeys.length} 个名单吗？`}
+                title={text("batchDeleteListConfirm", { count: currentSelectedRowKeys.length })}
                 onConfirm={() => handleDeleteIPLists(currentSelectedRowKeys)}
               >
                 <Button type="link" danger style={{ padding: "4px 8px" }}>
-                  批量删除
+                  {text("batchDelete")}
                 </Button>
               </Popconfirm>
               <Button
@@ -1028,14 +1038,14 @@ export function IPListTable() {
                 }}
                 style={{ padding: "4px 8px" }}
               >
-                取消
+                {common("cancel")}
               </Button>
             </Space>
           ),
         ]}
       />
       <Modal
-        title={editingList ? "修改名单" : "创建名单"}
+        title={text(editingList ? "edit" : "create")}
         open={isModalOpen}
         onOk={handleSubmitIPList}
         onCancel={() => setIsModalOpen(false)}
@@ -1043,7 +1053,7 @@ export function IPListTable() {
       >
         <IPListForm form={form} isEdit={!!editingList} />
       </Modal>
-      <Drawer title="IP列表" open={!!openListId} onClose={() => setOpenListId(null)} size={1000} destroyOnHidden>
+      <Drawer title={text("list")} open={!!openListId} onClose={() => setOpenListId(null)} size={1000} destroyOnHidden>
         {openListId && <IPItemTable listId={openListId} />}
       </Drawer>
     </PageContainer>

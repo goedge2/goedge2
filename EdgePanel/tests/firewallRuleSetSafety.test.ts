@@ -15,14 +15,14 @@ function ruleSetField(name: string) {
 
 test("expanding an incomplete WAF rule set checks missing, null and empty rules before mapping", () => {
   assert.match(columns, /if \(!rules\?\.length\) return "-";[\s\S]*rules\.map/);
-  assert.match(columns, /name\?\.trim\(\) \|\| "未命名规则集"/);
+  assert.match(columns, /name\?\.trim\(\) \|\| intl\.formatMessage\(\{ id: "waf\.unnamedSet" \}\)/);
   assert.match(columns, /actions\?\.map\([\s\S]*?\.join\(","\) \|\| "-"/);
 });
 
 test("rule-set names reject missing, empty and whitespace-only values", () => {
   const field = ruleSetField("name");
-  assert.match(field, /rules=\{\[\{ required: true, whitespace: true, message: "请输入规则集名称" \}\]\}/);
-  assert.match(field, /extra="可以用来描述当前规则集用途。"/);
+  assert.match(field, /required: true, whitespace: true, message: intl\.formatMessage\(\{ id: "wafRules\.setNameRequired" \}\)/);
+  assert.match(field, /extra=\{intl\.formatMessage\(\{ id: "wafRules\.setNameHelp" \}\)\}/);
   assert.doesNotMatch(field, /help=/);
 });
 

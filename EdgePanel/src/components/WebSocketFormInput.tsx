@@ -1,4 +1,5 @@
 import { Form, Input, Switch } from "antd";
+import { useIntl } from "@umijs/max";
 import type { HTTPWebSocket } from "../pb/models/model_http_web_pb";
 import { CustomFormItemProps } from "../utils";
 import { MultiLineArrayTextArea } from "./MultiLineArrayTextArea";
@@ -11,6 +12,7 @@ const websocketDefaultConfig = {
 
 // WebSocket
 export const WebSocketFormInput = ({ value, onChange }: CustomFormItemProps<HTTPWebSocket>) => {
+  const intl = useIntl();
   const [form] = Form.useForm();
 
   const isWebSocketEnabled = Form.useWatch("isOn", form);
@@ -44,40 +46,40 @@ export const WebSocketFormInput = ({ value, onChange }: CustomFormItemProps<HTTP
         <Form.Item hidden name="id">
           <Input />
         </Form.Item>
-        <Form.Item label="启用Websocket" name="isOn" valuePropName="checked">
+        <Form.Item label={intl.formatMessage({ id: "forms.enableWebsocket" })} name="isOn" valuePropName="checked">
           <Switch onChange={isOnChanged} />
         </Form.Item>
         <Form.Item
-          label="允许所有来源域（Origin）"
+          label={intl.formatMessage({ id: "forms.allOrigins" })}
           name="allowAllOrigins"
           valuePropName="checked"
-          help="选中表示允许所有的来源域。"
+          help={intl.formatMessage({ id: "forms.allOriginsHelp" })}
           hidden={!isWebSocketEnabled}
         >
           <Switch />
         </Form.Item>
         <Form.Item
-          label="允许的来源域列表（Origin）"
+          label={intl.formatMessage({ id: "forms.allowedOrigins" })}
           name="allowedOrigins"
-          help="只允许在列表中的来源域名访问Websocket服务。"
+          help={intl.formatMessage({ id: "forms.allowedOriginsHelp" })}
           hidden={!isWebSocketEnabled || isAllowAllOrigins}
         >
-          <MultiLineArrayTextArea placeholder={"example1.com\n*.example2.com\n每行一个域名"} autoSize={{ minRows: 3, maxRows: 5 }} />
+          <MultiLineArrayTextArea placeholder={intl.formatMessage({ id: "forms.domainPlaceholder" })} autoSize={{ minRows: 3, maxRows: 5 }} />
         </Form.Item>
 
         <Form.Item
-          label="传递请求来源域"
+          label={intl.formatMessage({ id: "forms.forwardOrigin" })}
           name="requestSameOrigin"
           valuePropName="checked"
-          help="选中后，表示把接收到的请求中的Origin字段传递到源站。"
+          help={intl.formatMessage({ id: "forms.forwardOriginHelp" })}
           hidden={!isWebSocketEnabled}
         >
           <Switch />
         </Form.Item>
         <Form.Item
-          label="指定传递的来源域"
+          label={intl.formatMessage({ id: "forms.customOrigin" })}
           name="requestOrigin"
-          help="指定向源站传递的Origin字段值。"
+          help={intl.formatMessage({ id: "forms.customOriginHelp" })}
           hidden={!isWebSocketEnabled || isRequestSameOrigin}
         >
           <Input />

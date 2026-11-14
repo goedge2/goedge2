@@ -3,7 +3,7 @@ import type { SumAllNodeValueStatsResponse } from "@/pb/service_node_value_pb";
 import { Card, Col, Row, Button, Tooltip, theme } from "antd";
 import { StatisticCard, PageContainer } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
-import { request } from "@umijs/max";
+import { request, useIntl } from "@umijs/max";
 import dayjs from "dayjs";
 import { buildPageBreadcrumb, getCurrentBreadcrumbPathname } from "@/runtime/breadcrumbs";
 const { Statistic } = StatisticCard;
@@ -37,19 +37,20 @@ import {
 
 const responsiveProps = { xs: 24, sm: 12, md: 8, lg: 6, xl: 4 };
 
-const formatLastUpdated = (lastUpdated: Date | null, now: number) => {
+const formatLastUpdated = (lastUpdated: Date | null, now: number, intl: ReturnType<typeof useIntl>) => {
   if (!lastUpdated) return "-";
 
   const elapsedSeconds = Math.max(0, Math.floor((now - lastUpdated.getTime()) / 1000));
   if (elapsedSeconds <= 30 * 60) {
-    if (elapsedSeconds < 60) return `${elapsedSeconds} 秒前`;
-    return `${Math.floor(elapsedSeconds / 60)} 分钟前`;
+    if (elapsedSeconds < 60) return intl.formatMessage({ id: "dashboard.secondsAgo" }, { seconds: elapsedSeconds });
+    return intl.formatMessage({ id: "dashboard.minutesAgo" }, { minutes: Math.floor(elapsedSeconds / 60) });
   }
 
   return dayjs(lastUpdated).format("HH:mm:ss");
 };
 
 const LastUpdated = ({ lastUpdated }: { lastUpdated: Date | null }) => {
+  const intl = useIntl();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -59,10 +60,11 @@ const LastUpdated = ({ lastUpdated }: { lastUpdated: Date | null }) => {
     return () => clearInterval(timer);
   }, [lastUpdated]);
 
-  return <span>{formatLastUpdated(lastUpdated, now)}</span>;
+  return <span>{formatLastUpdated(lastUpdated, now, intl)}</span>;
 };
 
 const LiveMonitor = () => {
+  const intl = useIntl();
   const { token } = theme.useToken();
   const [stats, setStats] = useState<SumAllNodeValueStatsResponse | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -206,7 +208,7 @@ const LiveMonitor = () => {
         series: [
           {
             type: "gauge",
-            name: "平均",
+            name: intl.formatMessage({ id: "dashboard.average" }),
             radius: "100%",
             startAngle: 270,
             endAngle: -89.9,
@@ -225,7 +227,7 @@ const LiveMonitor = () => {
           },
           {
             type: "gauge",
-            name: "最大",
+            name: intl.formatMessage({ id: "dashboard.maximum" }),
             radius: "100%",
             startAngle: 270,
             endAngle: -89.9,
@@ -238,7 +240,7 @@ const LiveMonitor = () => {
             splitLine: { show: false },
             axisLabel: { show: false },
             detail: { show: false },
-            data: [{ value: maxVal, name: "最大" }],
+            data: [{ value: maxVal, name: intl.formatMessage({ id: "dashboard.maximum" }) }],
             title: { show: false },
           },
         ],
@@ -292,10 +294,19 @@ const LiveMonitor = () => {
         ],
       } as EChartsOption,
 
-      cpuOption: percentGaugeOption("CPU", cpuUsage, cpuMax, cpuColor, cpuMaxColor, "%", 100, (v) => v.toFixed(1) + "%\n" + cores + "核"),
+      cpuOption: percentGaugeOption(
+        "CPU",
+        cpuUsage,
+        cpuMax,
+        cpuColor,
+        cpuMaxColor,
+        "%",
+        100,
+        (v) => `${v.toFixed(1)}%\n${intl.formatMessage({ id: "dashboard.cores" }, { count: cores })}`,
+      ),
 
       memoryOption: percentGaugeOption(
-        "内存",
+        intl.formatMessage({ id: "dashboard.memory" }),
         memoryUsage,
         memoryMax,
         memColor,
@@ -305,13 +316,22 @@ const LiveMonitor = () => {
         () => formatBytesSimple(Number(stats?.totalMemoryBytes || 0) * (memoryUsage / 100)) + "\n" + formatBytesSimple(totalMemory),
       ),
 
-      loadOption: percentGaugeOption("负载", avgLoadDisplay, maxLoadDisplay, loadColor, loadMaxColor, "", 20, (v) => v.toFixed(2)),
+      loadOption: percentGaugeOption(
+        intl.formatMessage({ id: "dashboard.load" }),
+        avgLoadDisplay,
+        maxLoadDisplay,
+        loadColor,
+        loadMaxColor,
+        "",
+        20,
+        (v) => v.toFixed(2),
+      ),
     };
-  }, [bandwidthBytes.previous, stats, token]);
+  }, [bandwidthBytes.previous, stats, token, intl]);
 
   return (
     <Card
-      title="实时监控"
+      title={intl.formatMessage({ id: "dashboard.live" })}
       // bordered={false}
       style={{ marginTop: 16 }}
       styles={{
@@ -321,9 +341,9 @@ const LiveMonitor = () => {
       extra={
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <span style={{ color: token.colorTextSecondary, fontSize: 12 }}>
-            上次更新: <LastUpdated lastUpdated={lastUpdated} />
+            {intl.formatMessage({ id: "dashboard.lastUpdated" })}: <LastUpdated lastUpdated={lastUpdated} />
           </span>
-          <Tooltip title="立即刷新">
+          <Tooltip title={intl.formatMessage({ id: "dashboard.refresh" })}>
             <Button type="text" icon={<ReloadOutlined spin={loading} />} onClick={() => fetchData(true)} />
           </Tooltip>
         </div>
@@ -331,19 +351,27 @@ const LiveMonitor = () => {
     >
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12} lg={6}>
-          <div style={{ textAlign: "center", marginBottom: 8, color: token.colorTextSecondary }}>带宽使用</div>
+          <div style={{ textAlign: "center", marginBottom: 8, color: token.colorTextSecondary }}>
+            {intl.formatMessage({ id: "dashboard.bandwidthUsage" })}
+          </div>
           <Chart option={bandwidthOption} style={{ height: 180 }} />
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <div style={{ textAlign: "center", marginBottom: 8, color: token.colorTextSecondary }}>CPU使用率</div>
+          <div style={{ textAlign: "center", marginBottom: 8, color: token.colorTextSecondary }}>
+            {intl.formatMessage({ id: "dashboard.cpuUsage" })}
+          </div>
           <Chart option={cpuOption} style={{ height: 180 }} />
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <div style={{ textAlign: "center", marginBottom: 8, color: token.colorTextSecondary }}>内存使用率</div>
+          <div style={{ textAlign: "center", marginBottom: 8, color: token.colorTextSecondary }}>
+            {intl.formatMessage({ id: "dashboard.memoryUsage" })}
+          </div>
           <Chart option={memoryOption} style={{ height: 180 }} />
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <div style={{ textAlign: "center", marginBottom: 8, color: token.colorTextSecondary }}>系统负载</div>
+          <div style={{ textAlign: "center", marginBottom: 8, color: token.colorTextSecondary }}>
+            {intl.formatMessage({ id: "dashboard.systemLoad" })}
+          </div>
           <Chart option={loadOption} style={{ height: 180 }} />
         </Col>
       </Row>
@@ -352,6 +380,7 @@ const LiveMonitor = () => {
 };
 
 export default function Dashboard() {
+  const intl = useIntl();
   const { token } = theme.useToken();
   const query = useQuery<ComposeAdminDashboardResponse>({
     queryKey: dashboardQueryKeys.summary(),
@@ -414,72 +443,72 @@ export default function Dashboard() {
     return [
       {
         key: "domain",
-        label: "域名",
-        data: data?.topDomainStats?.map((s) => ({ name: s.domain || "未知", bytes: s.bytes })) || [],
+        label: intl.formatMessage({ id: "entity.domain" }),
+        data: data?.topDomainStats?.map((s) => ({ name: s.domain || intl.formatMessage({ id: "common.unknown" }), bytes: s.bytes })) || [],
       },
       {
         key: "node",
-        label: "节点",
-        data: data?.topNodeStats?.map((s) => ({ name: s.nodeName || "未知", bytes: s.bytes })) || [],
+        label: intl.formatMessage({ id: "entity.node" }),
+        data: data?.topNodeStats?.map((s) => ({ name: s.nodeName || intl.formatMessage({ id: "common.unknown" }), bytes: s.bytes })) || [],
       },
       {
         key: "country",
-        label: "地区",
-        data: data?.topCountryStats?.map((s) => ({ name: s.countryName || "未知", bytes: s.bytes })) || [],
+        label: intl.formatMessage({ id: "common.region" }),
+        data: data?.topCountryStats?.map((s) => ({ name: s.countryName || intl.formatMessage({ id: "common.unknown" }), bytes: s.bytes })) || [],
       },
     ];
-  }, [data]);
+  }, [data, intl]);
 
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
-      header={{ title: "数据看板" }}
+      header={{ title: intl.formatMessage({ id: "menu.dashboard" }) }}
       loading={pageContainerLoading}
     >
       <Row gutter={[16, 16]} wrap>
         {[
           {
-            title: "集群",
+            title: intl.formatMessage({ id: "dashboard.cluster" }),
             value: Number(data?.countNodeClusters ?? 0),
-            suffix: "个",
+            suffix: intl.locale === "zh-CN" ? "个" : intl.locale === "zh-TW" ? "個" : undefined,
             styles: dashboardStatisticStyles,
             icon: <ClusterOutlined style={{ fontSize: "24px", color: token.colorPrimary }} />,
           },
           {
-            title: "边缘节点",
+            title: intl.formatMessage({ id: "dashboard.edgeNodes" }),
             value: Number(data?.countNodes ?? 0),
-            suffix: "个",
+            suffix: intl.locale === "zh-CN" ? "个" : intl.locale === "zh-TW" ? "個" : undefined,
             styles: dashboardStatisticStyles,
             icon: <CloudServerOutlined style={{ fontSize: "24px", color: token.colorSuccess }} />,
           },
           {
-            title: "API节点",
+            title: intl.formatMessage({ id: "dashboard.apiNodes" }),
             value: Number(data?.countAPINodes ?? 0),
-            suffix: "个",
+            suffix: intl.locale === "zh-CN" ? "个" : intl.locale === "zh-TW" ? "個" : undefined,
             styles: dashboardStatisticStyles,
             icon: <ApiOutlined style={{ fontSize: "24px", color: token.colorPrimary }} />,
           },
           {
-            title: "网站",
+            title: intl.formatMessage({ id: "dashboard.website" }),
             value: Number(data?.countServers ?? 0),
-            suffix: "个",
+            suffix: intl.locale === "zh-CN" ? "个" : intl.locale === "zh-TW" ? "個" : undefined,
             styles: dashboardStatisticStyles,
             icon: <GlobalOutlined style={{ fontSize: "24px", color: token.colorInfo }} />,
           },
           {
-            title: "近7日流量",
+            title: intl.formatMessage({ id: "dashboard.days7Traffic" }),
             value: weekTraffic,
             styles: dashboardStatisticStyles,
             icon: <LineChartOutlined style={{ fontSize: "24px", color: token.colorPrimary }} />,
           },
           {
-            title: "昨日流量",
+            title: intl.formatMessage({ id: "dashboard.yesterdayTraffic" }),
             value: yesterdayTraffic,
             styles: dashboardStatisticStyles,
             icon: <HistoryOutlined style={{ fontSize: "24px", color: token.colorInfo }} />,
           },
           {
-            title: "当天独立IP",
+            title: intl.formatMessage({ id: "dashboard.todayUniqueIp" }),
             value: todayCountIPs,
             styles: dashboardStatisticStyles,
             icon: <EnvironmentOutlined style={{ fontSize: "24px", color: token.colorWarning }} />,
@@ -493,7 +522,7 @@ export default function Dashboard() {
           <StatisticCard
             style={dashboardCardStyle}
             statistic={{
-              title: "当天流量",
+              title: intl.formatMessage({ id: "dashboard.todayTraffic" }),
               value: todayTraffic,
               styles: dashboardStatisticStyles,
               icon: <ThunderboltOutlined style={{ fontSize: "24px", color: token.colorError }} />,

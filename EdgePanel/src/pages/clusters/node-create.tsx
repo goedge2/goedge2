@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect, useCallback } from "react";
-import { request, useNavigate } from "@umijs/max";
+import { request, useIntl, useNavigate } from "@umijs/max";
 import { PageContainer } from "@ant-design/pro-components";
 import { StepsForm, ProCard, ProFormText, ProFormDigit, ProFormDependency, ProFormGroup } from "@ant-design/pro-components";
 import { buildPageBreadcrumb, getCurrentBreadcrumbPathname } from "@/runtime/breadcrumbs";
@@ -15,7 +15,7 @@ import type { APINode } from "@/pb/models/model_api_node_pb";
 import LazySyntaxHighlighter, { type SyntaxThemeName } from "@/components/LazySyntaxHighlighter";
 import { NodeIPAddressesInput, isValidIPFormat, parseIPInput } from "@/components/NodeIPAddressesInput";
 import useThemeStore from "@/stores/themeStore";
-import { formatErrorMessage } from "@/utils";
+import { formatErrorMessage, getErrorMessage } from "@/utils";
 
 const { Text } = Typography;
 
@@ -41,7 +41,16 @@ interface NodeInfoFormValues {
   nodeGrantId: string;
 }
 
+type InstallLog = {
+  messageId: string;
+  error?: string;
+  color: "blue" | "green" | "red";
+};
+
 export default function NodeCreate() {
+  const intl = useIntl();
+  const intlRef = useRef(intl);
+  intlRef.current = intl;
   const navigate = useNavigate();
   const formRef = useRef<ProFormInstance>(null);
   const { token } = theme.useToken();
@@ -52,7 +61,7 @@ export default function NodeCreate() {
   const [installing, setInstalling] = useState(false);
   const [polling, setPolling] = useState(false);
   const [installStatus, setInstallStatus] = useState<NodeInstallStatus>();
-  const [installLogs, setInstallLogs] = useState<string[]>([]);
+  const [installLogs, setInstallLogs] = useState<InstallLog[]>([]);
   const syntaxTheme: SyntaxThemeName = isDarkMode ? "oneDark" : "oneLight";
   const syntaxCustomStyle = {
     backgroundColor: isDarkMode ? token.colorBgElevated : token.colorBgLayout,
@@ -72,7 +81,7 @@ export default function NodeCreate() {
       setNodeInfo(nodeRes.node);
       setApiNodes(apiNodesRes.apiNodes || []);
     } catch (error) {
-      message.error(formatErrorMessage("加载节点信息失败", error));
+      message.error(formatErrorMessage(intlRef.current.formatMessage({ id: "nodeCreate.loadNodeFailed" }), error));
     }
   }, []);
 
@@ -135,7 +144,7 @@ export default function NodeCreate() {
         if (!active) return;
         const status = res.installStatus;
         if (!status || (!status.isRunning && !status.isFinished)) {
-          throw new Error("安装任务状态为空，请刷新节点状态后重试");
+          throw new Error(intlRef.current.formatMessage({ id: "nodeCreate.emptyStatus" }));
         }
         setInstallStatus(status);
 
@@ -144,16 +153,16 @@ export default function NodeCreate() {
           clearInterval(timer);
           setInstalling(false);
           if (status.isOk) {
-            message.success("节点安装成功");
-            setInstallLogs((prev) => [...prev, "安装完成"]);
+            message.success(intlRef.current.formatMessage({ id: "cluster.installSuccess" }));
+            setInstallLogs((prev) => [...prev, { messageId: "cluster.installComplete", color: "green" }]);
           } else {
-            message.error(status.error || "安装失败");
-            setInstallLogs((prev) => [...prev, `安装失败: ${status.error}`]);
+            message.error(status.error || intlRef.current.formatMessage({ id: "nodeCreate.installFailed" }));
+            setInstallLogs((prev) => [...prev, { messageId: "nodeCreate.installFailed", error: status.error, color: "red" }]);
           }
         } else if (status?.isRunning) {
           setInstallLogs((prev) => {
-            if (prev[prev.length - 1] !== "正在安装中...") {
-              return [...prev, "正在安装中..."];
+            if (prev[prev.length - 1]?.messageId !== "cluster.installing") {
+              return [...prev, { messageId: "cluster.installing", color: "blue" }];
             }
             return prev;
           });
@@ -163,8 +172,9 @@ export default function NodeCreate() {
         clearInterval(timer);
         setPolling(false);
         setInstalling(false);
-        setInstallLogs((prev) => [...prev, formatErrorMessage("获取安装状态失败", error)]);
-        message.error(formatErrorMessage("获取安装状态失败", error));
+        const prefix = intlRef.current.formatMessage({ id: "nodeCreate.loadStatusFailed" });
+        setInstallLogs((prev) => [...prev, { messageId: "nodeCreate.loadStatusFailed", error: getErrorMessage(error, ""), color: "red" }]);
+        message.error(formatErrorMessage(prefix, error));
       } finally {
         pending = false;
       }
@@ -205,10 +215,10 @@ export default function NodeCreate() {
       const nodeId = String(res.nodeId);
       setCreatedNodeId(nodeId);
       await loadNodeInfo(nodeId);
-      message.success("节点创建成功");
+      message.success(intl.formatMessage({ id: "cluster.createNodeSuccess" }));
       return true;
     } catch (error) {
-      message.error(formatErrorMessage("创建节点失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "nodeCreate.createFailed" }), error));
       return false;
     }
   };
@@ -219,7 +229,7 @@ export default function NodeCreate() {
     try {
       setInstalling(true);
       setPolling(false);
-      setInstallLogs(["开始安装..."]);
+      setInstallLogs([{ messageId: "nodeCreate.starting", color: "blue" }]);
       setInstallStatus(undefined);
 
       // Check if SSH info has changed
@@ -232,7 +242,7 @@ export default function NodeCreate() {
         String(sshForm.installNodeGrantId) !== String(currentLogin?.grantId || 0);
 
       if (hasChanged) {
-        setInstallLogs((prev) => [...prev, "检测到 SSH 信息变更，正在更新..."]);
+        setInstallLogs((prev) => [...prev, { messageId: "nodeCreate.sshChanged", color: "blue" }]);
         await request(`/api/node/${createdNodeId}/login`, {
           method: "PUT",
           data: {
@@ -248,7 +258,7 @@ export default function NodeCreate() {
             },
           },
         });
-        setInstallLogs((prev) => [...prev, "SSH 信息更新成功"]);
+        setInstallLogs((prev) => [...prev, { messageId: "nodeCreate.sshUpdated", color: "blue" }]);
         // Refresh node info
         await loadNodeInfo(createdNodeId);
         // const nodeRes = await request(`/api/node/${createdNodeId}`);
@@ -261,8 +271,8 @@ export default function NodeCreate() {
       setPolling(true);
     } catch (error) {
       setInstalling(false);
-      setInstallLogs((prev) => [...prev, "启动安装失败"]);
-      message.error(formatErrorMessage("启动安装失败", error));
+      setInstallLogs((prev) => [...prev, { messageId: "cluster.startInstallFailed", color: "red" }]);
+      message.error(formatErrorMessage(intl.formatMessage({ id: "cluster.startInstallFailed" }), error));
     }
   };
 
@@ -270,11 +280,14 @@ export default function NodeCreate() {
     if (!nodeInfo) return;
     const config = generateYamlConfig(apiNodes, nodeInfo);
     navigator.clipboard.writeText(config);
-    message.success("配置已复制到剪贴板");
+    message.success(intl.formatMessage({ id: "nodeCreate.copied" }));
   };
 
   return (
-    <PageContainer breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })} header={{ title: "添加节点" }}>
+    <PageContainer
+      breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
+      header={{ title: intl.formatMessage({ id: "nodeCreate.title" }) }}
+    >
       <ProCard>
         <StepsForm
           formRef={formRef}
@@ -283,21 +296,21 @@ export default function NodeCreate() {
             return true;
           }}
           formProps={{
-            validateMessages: { required: "${label}为必填项" },
+            validateMessages: { required: intl.formatMessage({ id: "nodeCreate.required" }, { label: "${label}" }) },
           }}
           submitter={{
             render: (props) => {
               if (props.step === 0) {
                 return (
                   <Button type="primary" onClick={() => props.onSubmit?.()}>
-                    下一步
+                    {intl.formatMessage({ id: "nodeCreate.next" })}
                   </Button>
                 );
               }
               if (props.step === 1) {
                 return (
                   <Button type="primary" onClick={() => props.onSubmit?.()}>
-                    完成
+                    {intl.formatMessage({ id: "nodeCreate.finish" })}
                   </Button>
                 );
               }
@@ -306,61 +319,85 @@ export default function NodeCreate() {
           }}
         >
           {/* Step 1: 节点信息 */}
-          <StepsForm.StepForm<NodeInfoFormValues> name="nodeInfo" title="节点信息" onFinish={handleCreateNode}>
-            <ProCard title="基础信息" style={{ marginBottom: 16 }} size="small" variant="borderless">
-              <Form.Item name="nodeClusterId" label="节点集群" rules={[{ required: true, message: "请选择节点集群" }]}>
+          <StepsForm.StepForm<NodeInfoFormValues>
+            name="nodeInfo"
+            title={intl.formatMessage({ id: "nodeCreate.nodeInfo" })}
+            onFinish={handleCreateNode}
+          >
+            <ProCard title={intl.formatMessage({ id: "nodeCreate.basicInfo" })} style={{ marginBottom: 16 }} size="small" variant="borderless">
+              <Form.Item
+                name="nodeClusterId"
+                label={intl.formatMessage({ id: "nodeCreate.nodeCluster" })}
+                rules={[{ required: true, message: intl.formatMessage({ id: "nodeCreate.chooseCluster" }) }]}
+              >
                 <ClusterSelector />
               </Form.Item>
 
               <ProFormText
                 name="name"
-                label="节点名称"
-                placeholder="若不填写则使用第一个 IP 作为名称"
-                rules={[{ required: true, message: "请填写节点名称" }]}
+                label={intl.formatMessage({ id: "cluster.nodeName" })}
+                placeholder={intl.formatMessage({ id: "nodeCreate.namePlaceholder" })}
+                rules={[{ required: true, message: intl.formatMessage({ id: "nodeCreate.enterName" }) }]}
                 fieldProps={{ onBlur: handleNameBlur }}
               />
 
-              <Form.Item name="nodeRegionId" label="节点区域">
+              <Form.Item name="nodeRegionId" label={intl.formatMessage({ id: "nodeCreate.nodeRegion" })}>
                 <NodeRegionSelector />
               </Form.Item>
 
               <ProFormDependency name={["nodeClusterId"]}>
                 {({ nodeClusterId }) => (
-                  <Form.Item name="nodeGroupId" label="节点分组">
+                  <Form.Item name="nodeGroupId" label={intl.formatMessage({ id: "nodeCreate.nodeGroup" })}>
                     <NodeGroupSelector nodeClusterId={nodeClusterId} />
                   </Form.Item>
                 )}
               </ProFormDependency>
 
-              <Form.Item name="ipAddresses" label="IP 地址" rules={[{ required: true, message: "请填写 IP 地址" }]}>
+              <Form.Item
+                name="ipAddresses"
+                label={intl.formatMessage({ id: "cluster.ipAddress" })}
+                rules={[{ required: true, message: intl.formatMessage({ id: "nodeCreate.enterIps" }) }]}
+              >
                 <NodeIPAddressesInput />
               </Form.Item>
             </ProCard>
 
-            <ProCard title="SSH 登录信息" size="small" variant="borderless">
+            <ProCard title={intl.formatMessage({ id: "nodeCreate.installInfo" })} size="small" variant="borderless">
               <ProFormGroup>
-                <ProFormText name="sshHost" label="SSH 主机" placeholder="SSH 主机地址" width="md" />
+                <ProFormText
+                  name="sshHost"
+                  label={intl.formatMessage({ id: "nodeCreate.sshHost" })}
+                  placeholder={intl.formatMessage({ id: "nodeCreate.sshHostPlaceholder" })}
+                  width="md"
+                />
 
-                <ProFormDigit name="sshPort" label="SSH 端口" initialValue={22} min={1} max={65535} width="sm" />
+                <ProFormDigit
+                  name="sshPort"
+                  label={intl.formatMessage({ id: "nodeCreate.sshPort" })}
+                  initialValue={22}
+                  min={1}
+                  max={65535}
+                  width="sm"
+                />
               </ProFormGroup>
 
-              <Form.Item name="nodeGrantId" label="SSH 授权">
+              <Form.Item name="nodeGrantId" label={intl.formatMessage({ id: "nodeCreate.sshGrant" })}>
                 <NodeGrantSelector />
               </Form.Item>
             </ProCard>
           </StepsForm.StepForm>
 
           {/* Step 2: 安装节点 */}
-          <StepsForm.StepForm name="install" title="安装节点">
+          <StepsForm.StepForm name="install" title={intl.formatMessage({ id: "nodeCreate.installNode" })}>
             <Flex vertical gap="large" style={{ width: "100%" }}>
-              <ProCard title="远程安装" variant="borderless">
+              <ProCard title={intl.formatMessage({ id: "nodeCreate.remoteInstall" })} variant="borderless">
                 <Flex vertical gap="large" style={{ width: "100%" }}>
-                  <ProCard title="SSH 登录信息" variant="borderless">
+                  <ProCard title={intl.formatMessage({ id: "nodeCreate.installInfo" })} variant="borderless">
                     <ProFormGroup>
-                      <ProFormText name="installSshHost" label="SSH 主机" width="md" />
-                      <ProFormDigit name="installSshPort" label="SSH 端口" min={1} max={65535} width="sm" />
+                      <ProFormText name="installSshHost" label={intl.formatMessage({ id: "nodeCreate.sshHost" })} width="md" />
+                      <ProFormDigit name="installSshPort" label={intl.formatMessage({ id: "nodeCreate.sshPort" })} min={1} max={65535} width="sm" />
                     </ProFormGroup>
-                    <Form.Item name="installNodeGrantId" label="SSH 授权">
+                    <Form.Item name="installNodeGrantId" label={intl.formatMessage({ id: "nodeCreate.sshGrant" })}>
                       <NodeGrantSelector />
                     </Form.Item>
 
@@ -372,7 +409,9 @@ export default function NodeCreate() {
                         loading={installing}
                         disabled={installing}
                       >
-                        {installing ? "安装中..." : "远程安装"}
+                        {installing
+                          ? intl.formatMessage({ id: "nodeCreate.installing" })
+                          : intl.formatMessage({ id: "nodeCreate.remoteInstallButton" })}
                       </Button>
 
                       {installLogs.length > 0 && (
@@ -380,36 +419,45 @@ export default function NodeCreate() {
                           style={{ marginTop: 16 }}
                           items={installLogs.map((log, index) => ({
                             key: index,
-                            children: log,
-                            color: log.includes("失败") ? "red" : log.includes("完成") ? "green" : "blue",
+                            children: log.error
+                              ? `${intl.formatMessage({ id: log.messageId })}: ${log.error}`
+                              : intl.formatMessage({ id: log.messageId }),
+                            color: log.color,
                           }))}
                         />
                       )}
 
                       {installStatus?.isFinished && !installStatus.isOk && (
-                        <Alert type="error" title="安装失败" description={installStatus.error} showIcon />
+                        <Alert
+                          type="error"
+                          title={intl.formatMessage({ id: "nodeCreate.installFailed" })}
+                          description={installStatus.error}
+                          showIcon
+                        />
                       )}
 
-                      {installStatus?.isFinished && installStatus.isOk && <Alert type="success" title="安装成功" showIcon />}
+                      {installStatus?.isFinished && installStatus.isOk && (
+                        <Alert type="success" title={intl.formatMessage({ id: "nodeCreate.installSuccess" })} showIcon />
+                      )}
                     </Flex>
                   </ProCard>
                 </Flex>
               </ProCard>
 
-              <ProCard title="手动安装" variant="borderless">
+              <ProCard title={intl.formatMessage({ id: "nodeCreate.manualInstall" })} variant="borderless">
                 <Flex vertical gap="small" style={{ width: "100%" }}>
                   <ProCard variant="borderless" size="small">
-                    <Text strong>配置文件：</Text>
+                    <Text strong>{intl.formatMessage({ id: "nodeCreate.configFile" })}</Text>
                     <Text code>configs/api_node.yaml</Text>
                   </ProCard>
 
                   <ProCard
-                    title="配置内容"
+                    title={intl.formatMessage({ id: "nodeCreate.configContent" })}
                     variant="borderless"
                     size="small"
                     extra={
                       <Button icon={<CopyOutlined />} onClick={handleCopyConfig}>
-                        复制
+                        {intl.formatMessage({ id: "nodeCreate.copy" })}
                       </Button>
                     }
                   >
@@ -423,7 +471,7 @@ export default function NodeCreate() {
                         {generateYamlConfig(apiNodes, nodeInfo)}
                       </LazySyntaxHighlighter>
                     ) : (
-                      <Text type="secondary">加载配置中...</Text>
+                      <Text type="secondary">{intl.formatMessage({ id: "nodeCreate.loadingConfig" })}</Text>
                     )}
                   </ProCard>
                 </Flex>

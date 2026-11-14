@@ -1,5 +1,5 @@
 import { Button, Card, Form, Input, Modal, Popconfirm, Radio, Space, TableProps } from "antd";
-import { Outlet, request, useLocation, useNavigate, useSearchParams } from "@umijs/max";
+import { Outlet, request, useIntl, useLocation, useNavigate, useSearchParams } from "@umijs/max";
 import { useQuery } from "@tanstack/react-query";
 import { serverQueryKeys } from "@/queries/keys";
 import { listCacheTasks } from "@/services/servers";
@@ -17,13 +17,15 @@ import { useDefaultPageSize } from "@/runtime/shellQueries";
 import { withDefaultPageSize } from "@/services/pagination";
 
 export const CacheTasksLayout = () => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id: `cacheTask.${id}` });
   const location = useLocation();
   const navigate = useNavigate();
 
   const tabList = [
-    { key: "/servers/cache-task", tab: "刷新缓存" },
-    { key: "/servers/cache-task/fetch", tab: "预热缓存" },
-    { key: "/servers/cache-task/all", tab: "所有任务" },
+    { key: "/servers/cache-task", tab: text("purge") },
+    { key: "/servers/cache-task/fetch", tab: text("fetch") },
+    { key: "/servers/cache-task/all", tab: text("all") },
   ];
 
   const activeKey =
@@ -41,7 +43,7 @@ export const CacheTasksLayout = () => {
         pathname: location.pathname,
         tabList,
       })}
-      header={{ title: "刷新预热" }}
+      header={{ title: text("title") }}
       tabActiveKey={activeKey}
       onTabChange={handleTabChange}
       tabList={tabList}
@@ -54,6 +56,8 @@ export const CacheTasksLayout = () => {
 };
 
 export const PurgeCacheTask = () => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id: `cacheTask.${id}` });
   const [form] = Form.useForm<{ type: string; keyType: string; keys: string[] }>();
   const [loading, setLoading] = useState(false);
 
@@ -62,7 +66,7 @@ export const PurgeCacheTask = () => {
       setLoading(true);
       const keys = (values.keys || []).filter((k: string) => k.trim());
       if (keys.length === 0) {
-        Modal.error({ title: "错误", content: "请输入至少一条数据" });
+        Modal.error({ title: text("error"), content: text("enterData") });
         setLoading(false);
         return;
       }
@@ -78,13 +82,13 @@ export const PurgeCacheTask = () => {
         data: payload,
       });
       Modal.success({
-        title: "成功",
-        content: "缓存刷新任务已创建",
+        title: text("success"),
+        content: text("purgeCreated"),
         onOk: () => form.resetFields(),
       });
     } catch (error) {
       console.error("创建刷新缓存任务失败:", error);
-      Modal.error({ title: "错误", content: formatErrorMessage("创建任务失败", error) });
+      Modal.error({ title: text("error"), content: formatErrorMessage(text("createFailed"), error) });
     } finally {
       setLoading(false);
     }
@@ -97,10 +101,10 @@ export const PurgeCacheTask = () => {
           <Input />
         </Form.Item>
 
-        <Form.Item name="keyType" label="选择类型" rules={[{ required: true, message: "请选择类型" }]}>
+        <Form.Item name="keyType" label={text("selectType")} rules={[{ required: true, message: text("typeRequired") }]}>
           <Radio.Group>
             <Radio value="key">URL</Radio>
-            <Radio value="prefix">目录</Radio>
+            <Radio value="prefix">{text("directory")}</Radio>
           </Radio.Group>
         </Form.Item>
 
@@ -110,11 +114,11 @@ export const PurgeCacheTask = () => {
             return (
               <Form.Item
                 name="keys"
-                label={keyType === "key" ? "要刷新的URL列表" : "要刷新的URL目录列表"}
-                rules={[{ required: true, message: "请输入至少一条数据" }]}
+                label={text(keyType === "key" ? "purgeUrls" : "purgeDirectories")}
+                rules={[{ required: true, message: text("enterData") }]}
               >
                 <MultiLineArrayTextArea
-                  placeholder={keyType === "key" ? "https://example.com/hello/world.html" : "https://example.com/hello/\n或者\nhttps://example.com/"}
+                  placeholder={keyType === "key" ? "https://example.com/hello/world.html" : text("directoryPlaceholder")}
                   autoSize={{ minRows: 5, maxRows: 10 }}
                 />
               </Form.Item>
@@ -124,7 +128,7 @@ export const PurgeCacheTask = () => {
 
         <Form.Item>
           <Button type="primary" htmlType="submit" loading={loading}>
-            创建任务
+            {text("create")}
           </Button>
         </Form.Item>
       </Form>
@@ -133,6 +137,8 @@ export const PurgeCacheTask = () => {
 };
 
 export const FetchCacheTask = () => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id: `cacheTask.${id}` });
   const [form] = Form.useForm<{ type: string; keyType: string; keys: string[] }>();
   const [loading, setLoading] = useState(false);
 
@@ -141,7 +147,7 @@ export const FetchCacheTask = () => {
       setLoading(true);
       const keys = (values.keys || []).filter((k: string) => k.trim());
       if (keys.length === 0) {
-        Modal.error({ title: "错误", content: "请输入至少一条数据" });
+        Modal.error({ title: text("error"), content: text("enterData") });
         setLoading(false);
         return;
       }
@@ -157,13 +163,13 @@ export const FetchCacheTask = () => {
         data: payload,
       });
       Modal.success({
-        title: "成功",
-        content: "缓存预热任务已创建",
+        title: text("success"),
+        content: text("fetchCreated"),
         onOk: () => form.resetFields(),
       });
     } catch (error) {
       console.error("创建预热缓存任务失败:", error);
-      Modal.error({ title: "错误", content: formatErrorMessage("创建任务失败", error) });
+      Modal.error({ title: text("error"), content: formatErrorMessage(text("createFailed"), error) });
     } finally {
       setLoading(false);
     }
@@ -180,13 +186,13 @@ export const FetchCacheTask = () => {
           <Input />
         </Form.Item>
 
-        <Form.Item name="keys" label="要预热的URL列表" rules={[{ required: true, message: "请输入至少一条数据" }]}>
+        <Form.Item name="keys" label={text("fetchUrls")} rules={[{ required: true, message: text("enterData") }]}>
           <MultiLineArrayTextArea placeholder="https://example.com/hello/world.html" autoSize={{ minRows: 5, maxRows: 10 }} />
         </Form.Item>
 
         <Form.Item>
           <Button type="primary" htmlType="submit" loading={loading}>
-            创建任务
+            {text("create")}
           </Button>
         </Form.Item>
       </Form>
@@ -195,6 +201,8 @@ export const FetchCacheTask = () => {
 };
 
 export const AllCacheTasks = () => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id: `cacheTask.${id}` });
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const defaultPageSize = useDefaultPageSize();
@@ -239,16 +247,16 @@ export const AllCacheTasks = () => {
       })
       .catch((error) => {
         console.log("delete error: ", error);
-        Modal.error({ title: "错误", content: formatErrorMessage("删除任务失败", error) });
+        Modal.error({ title: text("error"), content: formatErrorMessage(text("deleteFailed"), error) });
       });
   };
 
   const renderTaskType = (type: string): string => {
     switch (type) {
       case "purge":
-        return "刷新缓存";
+        return text("purge");
       case "fetch":
-        return "预热缓存";
+        return text("fetch");
       default:
         return type;
     }
@@ -259,7 +267,7 @@ export const AllCacheTasks = () => {
       case "key":
         return "URL";
       case "prefix":
-        return "目录";
+        return text("directory");
       default:
         return keyType;
     }
@@ -267,59 +275,61 @@ export const AllCacheTasks = () => {
 
   const columns: ProColumns<HTTPCacheTask>[] = [
     {
-      title: "任务ID",
+      title: text("id"),
       dataIndex: "id",
       width: 80,
       render: (dom) => String(dom),
       search: false,
     },
     {
-      title: "任务类型",
+      title: text("type"),
       dataIndex: "type",
       width: 100,
       render: (_, entity) => renderTaskType(entity.type),
       search: false,
     },
     {
-      title: "URL类型",
+      title: text("urlType"),
       dataIndex: "keyType",
       width: 100,
       render: (_, entity) => renderKeyType(entity.keyType),
       search: false,
     },
     {
-      title: "提交时间",
+      title: text("created"),
       dataIndex: "createdAt",
       width: 180,
       render: (_, entity) => dayjs(Number(entity.createdAt) * 1000).format("YYYY-MM-DD HH:mm:ss"),
       search: false,
     },
     {
-      title: "所属用户",
+      title: text("user"),
       dataIndex: ["user", "username"],
       width: 120,
       search: false,
     },
     {
-      title: "任务状态",
+      title: text("status"),
       dataIndex: "isDone",
       width: 100,
-      render: (_, entity) => (entity.isDone ? "已完成" : "队列中"),
+      render: (_, entity) => text(entity.isDone ? "done" : "queued"),
       search: false,
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       valueType: "option",
       width: 130,
       render: (_, record) => (
         <Space size="small">
           <TableActionIcon
-            tooltip="任务详情"
+            tooltip={text("details")}
             icon={<InfoOutlined />}
-            onClick={() => Modal.info({ title: "任务详情", content: `任务ID: ${record.id}` })}
+            onClick={() =>
+              Modal.info({ title: text("details"), content: intl.formatMessage({ id: "cacheTask.idDetail" }, { id: String(record.id) }) })
+            }
           />
-          <Popconfirm title="确定要删除该任务吗？" onConfirm={() => onDelete(String(record.id))}>
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+          <Popconfirm title={text("deleteConfirm")} onConfirm={() => onDelete(String(record.id))}>
+            <TableActionIcon tooltip={intl.formatMessage({ id: "common.delete" })} icon={<DeleteOutlined />} danger />
           </Popconfirm>
         </Space>
       ),
@@ -328,7 +338,7 @@ export const AllCacheTasks = () => {
 
   return (
     <ProTable<HTTPCacheTask>
-      headerTitle="任务列表"
+      headerTitle={text("list")}
       columns={columns}
       dataSource={data?.httpCacheTasks || []}
       loading={loading}

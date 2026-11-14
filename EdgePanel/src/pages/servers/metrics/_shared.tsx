@@ -1,9 +1,9 @@
 import { FooterToolbar, PageContainer, ProColumns, ProTable } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
-import { Link, request, useNavigate, useParams, useSearchParams } from "@umijs/max";
+import { Link, request, useIntl, useNavigate, useParams, useSearchParams } from "@umijs/max";
 import { App, Button, Card, Form, Input, InputNumber, List, Modal, Popconfirm, Select, Space, Switch, TableProps, Tag, theme } from "antd";
 import { BarChartOutlined, DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MetricChart } from "@/pb/models/model_metric_chart_pb";
 import type { MetricItem } from "@/pb/models/model_metric_item_pb";
 import type { FindEnabledMetricItemResponse, ListEnabledMetricItemsResponse } from "@/pb/service_metric_item_pb";
@@ -16,30 +16,30 @@ import { buildPageBreadcrumb, getCurrentBreadcrumbPathname } from "@/runtime/bre
 import { useDefaultPageSize } from "@/runtime/shellQueries";
 import { withDefaultPageSize } from "@/services/pagination";
 import { getMetricDetail, listMetrics } from "@/services/servers";
-import { decodeMetricChartParams, encodeMetricChartParams, getMetricChartTypeName, getMetricPeriodUnitName } from "./metricsHelpers";
+import { decodeMetricChartParams, encodeMetricChartParams } from "./metricsHelpers";
 
 const metricValueOptions = [
-  { label: "请求数", value: "${countRequest}" },
-  { label: "连接数", value: "${countConnection}" },
-  { label: "下行流量", value: "${countTrafficOut}" },
-  { label: "上行流量", value: "${countTrafficIn}" },
+  { id: "requestCount", value: "${countRequest}" },
+  { id: "connectionCount", value: "${countConnection}" },
+  { id: "trafficOut", value: "${countTrafficOut}" },
+  { id: "trafficIn", value: "${countTrafficIn}" },
 ];
 
-const metricPeriodUnitOptions = [
-  { label: "分钟", value: "minute" },
-  { label: "小时", value: "hour" },
-  { label: "天", value: "day" },
-  { label: "周", value: "week" },
-  { label: "月", value: "month" },
-];
+const metricPeriodUnits = ["minute", "hour", "day", "week", "month"];
 
-const metricChartTypeOptions = [
-  { label: "柱图", value: "bar", description: "通过柱图展示各个对象的排行。" },
-  { label: "饼图", value: "pie", description: "通过饼图展示各个对象的占比。" },
-  { label: "时间柱图", value: "timeBar", description: "通过柱图展示各个对象在不同时间段的变化。" },
-  { label: "时间线图", value: "timeLine", description: "通过线图展示各个对象在不同时间段的变化。" },
-  { label: "表格", value: "table", description: "以表格的形式展示数据。" },
-];
+const metricChartTypes = ["bar", "pie", "timeBar", "timeLine", "table"];
+
+function useMetricText() {
+  const intl = useIntl();
+  const text = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id: `metric.${id}` }, values);
+  return {
+    text,
+    intl,
+    valueOptions: metricValueOptions.map(({ id, value }) => ({ label: text(id), value })),
+    periodOptions: metricPeriodUnits.map((value) => ({ label: text(value), value })),
+    chartOptions: metricChartTypes.map((value) => ({ label: text(value), value, description: text(`${value}Help`) })),
+  };
+}
 
 type MetricPeriodValue = { period: number; periodUnit: string };
 
@@ -63,6 +63,7 @@ type ChartFormValues = {
 };
 
 const MetricPeriodInput = ({ value, onChange }: { value?: MetricPeriodValue; onChange?: (value: MetricPeriodValue) => void }) => {
+  const { periodOptions } = useMetricText();
   const currentValue = value || { period: 1, periodUnit: "day" };
   return (
     <Space.Compact>
@@ -70,7 +71,7 @@ const MetricPeriodInput = ({ value, onChange }: { value?: MetricPeriodValue; onC
       <Select
         style={{ width: 100 }}
         value={currentValue.periodUnit}
-        options={metricPeriodUnitOptions}
+        options={periodOptions}
         onChange={(periodUnit) => onChange?.({ ...currentValue, periodUnit })}
       />
     </Space.Compact>
@@ -101,6 +102,7 @@ const buildMetricPayload = (values: MetricFormValues, metricItemId?: bigint) => 
 const getMetricPeriod = (metric: MetricItem): MetricPeriodValue => ({ period: metric.period || 1, periodUnit: metric.periodUnit || "day" });
 
 export default function Metrics() {
+  const { text, intl, valueOptions } = useMetricText();
   const [searchParams, setSearchParams] = useSearchParams();
   const defaultPageSize = useDefaultPageSize();
   const effectiveSearchParams = withDefaultPageSize(searchParams, defaultPageSize);
@@ -129,50 +131,58 @@ export default function Metrics() {
   const onDelete = async (id: bigint) => {
     try {
       await request(`/api/metrics/${id}`, { method: "DELETE" });
-      messageApi.success("删除成功");
+      messageApi.success(intl.formatMessage({ id: "common.deleteSucceeded" }));
       void query.refetch();
     } catch (error) {
-      messageApi.error(formatErrorMessage("删除指标失败", error));
+      messageApi.error(formatErrorMessage(text("deleteFailed"), error));
     }
   };
 
   const columns: ProColumns<MetricItem>[] = [
     { title: "ID", dataIndex: "id", valueType: "digit", width: 100 },
     {
-      title: "指标名称",
+      title: text("name"),
       dataIndex: "name",
       render: (_, entity) => (
         <div>
           <Link to={`/servers/metrics/${entity.id}`}>{entity.name}</Link>
           <div style={{ marginTop: 4 }}>
-            {entity.isPublic && <Tag color="blue">公用</Tag>}
-            {entity.code && <Tag color="orange">内置</Tag>}
+            {entity.isPublic && <Tag color="blue">{text("public")}</Tag>}
+            {entity.code && <Tag color="orange">{text("builtIn")}</Tag>}
           </div>
         </div>
       ),
     },
     {
-      title: "统计对象",
+      title: text("keys"),
       dataIndex: "keys",
       render: (_, entity) => (entity.keys?.length ? entity.keys.map((key) => <Tag key={key}>{HttpKeyName(key)}</Tag>) : "-"),
     },
     {
-      title: "统计数值",
+      title: text("value"),
       dataIndex: "value",
-      render: (_, entity) => metricValueOptions.find((option) => option.value === entity.value)?.label || entity.value,
+      render: (_, entity) => valueOptions.find((option) => option.value === entity.value)?.label || entity.value,
     },
-    { title: "统计周期", render: (_, entity) => `${entity.period || 1} ${getMetricPeriodUnitName(entity.periodUnit || "day")}` },
-    { title: "状态", dataIndex: "isOn", render: (_, entity) => <Tag color={entity.isOn ? "green" : "default"}>{entity.isOn ? "启用" : "停用"}</Tag> },
     {
-      title: "操作",
+      title: text("period"),
+      render: (_, entity) =>
+        `${entity.period || 1} ${metricPeriodUnits.includes(entity.periodUnit) ? text(entity.periodUnit) : entity.periodUnit || text("day")}`,
+    },
+    {
+      title: intl.formatMessage({ id: "common.status" }),
+      dataIndex: "isOn",
+      render: (_, entity) => <Tag color={entity.isOn ? "green" : "default"}>{text(entity.isOn ? "enabled" : "disabled")}</Tag>,
+    },
+    {
+      title: intl.formatMessage({ id: "common.actions" }),
       valueType: "option",
       render: (_, entity) => (
         <Space size="small">
           <Link to={`/servers/metrics/${entity.id}`}>
-            <TableActionIcon tooltip="编辑" icon={<EditOutlined />} />
+            <TableActionIcon tooltip={text("edit")} icon={<EditOutlined />} />
           </Link>
-          <Popconfirm title="确定删除此指标吗？" onConfirm={() => onDelete(entity.id)} okText="确定" cancelText="取消">
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+          <Popconfirm title={text("deleteConfirm")} onConfirm={() => onDelete(entity.id)}>
+            <TableActionIcon tooltip={intl.formatMessage({ id: "common.delete" })} icon={<DeleteOutlined />} danger />
           </Popconfirm>
         </Space>
       ),
@@ -182,10 +192,10 @@ export default function Metrics() {
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
-      title="统计指标"
+      title={text("pageTitle")}
       extra={
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreatePopup(true)}>
-          创建指标
+          {text("create")}
         </Button>
       }
     >
@@ -208,6 +218,7 @@ export default function Metrics() {
 }
 
 const MetricFormModal = ({ open, onClose, onSuccess }: { open: boolean; onClose: () => void; onSuccess: () => void }) => {
+  const { text, valueOptions } = useMetricText();
   const [form] = Form.useForm<MetricFormValues>();
   const [submitting, setSubmitting] = useState(false);
   const { message: messageApi } = App.useApp();
@@ -215,18 +226,18 @@ const MetricFormModal = ({ open, onClose, onSuccess }: { open: boolean; onClose:
     setSubmitting(true);
     try {
       await request("/api/metrics", { method: "POST", data: buildMetricPayload(values) });
-      messageApi.success("指标创建成功");
+      messageApi.success(text("created"));
       onSuccess();
       onClose();
     } catch (error) {
-      messageApi.error(formatErrorMessage("创建指标失败", error));
+      messageApi.error(formatErrorMessage(text("createFailed"), error));
     } finally {
       setSubmitting(false);
     }
   };
   return (
     <Modal
-      title="创建 HTTP 统计指标"
+      title={text("createTitle")}
       open={open}
       onCancel={onClose}
       onOk={() => form.submit()}
@@ -235,27 +246,22 @@ const MetricFormModal = ({ open, onClose, onSuccess }: { open: boolean; onClose:
       destroyOnHidden
     >
       <Form form={form} layout="horizontal" labelCol={{ span: 5 }} wrapperCol={{ span: 18 }} initialValues={metricInitialValues} onFinish={onFinish}>
-        <Form.Item label="指标名称" name="name" rules={[{ required: true, message: "请输入指标名称" }]}>
-          <Input maxLength={100} placeholder="请输入指标名称" />
+        <Form.Item label={text("name")} name="name" rules={[{ required: true, message: text("nameRequired") }]}>
+          <Input maxLength={100} placeholder={text("nameRequired")} />
         </Form.Item>
-        <Form.Item label="统计对象" name="keys" rules={[{ required: true, message: "请选择统计对象" }]}>
+        <Form.Item label={text("keys")} name="keys" rules={[{ required: true, message: text("keysRequired") }]}>
           <MetricHttpKeysInput />
         </Form.Item>
-        <Form.Item
-          label="统计周期"
-          name="periodConfig"
-          help="在此周期内同一对象累积为同一数据。"
-          rules={[{ required: true, message: "请设置统计周期" }]}
-        >
+        <Form.Item label={text("period")} name="periodConfig" help={text("periodHelp")} rules={[{ required: true, message: text("periodRequired") }]}>
           <MetricPeriodInput />
         </Form.Item>
-        <Form.Item label="统计数值" name="value" rules={[{ required: true, message: "请选择统计数值" }]}>
-          <Select options={metricValueOptions} />
+        <Form.Item label={text("value")} name="value" rules={[{ required: true, message: text("valueRequired") }]}>
+          <Select options={valueOptions} />
         </Form.Item>
-        <Form.Item label="数据保留周期" name="expiresPeriod" help="自动删除此周期以外的数据，单位和统计周期一致；不填或为 0 表示自动计算。">
+        <Form.Item label={text("retention")} name="expiresPeriod" help={text("retentionHelp")}>
           <InputNumber min={0} max={9999} />
         </Form.Item>
-        <Form.Item label="公用" name="isPublic" valuePropName="checked" help="选中表示所有集群自动使用此指标。">
+        <Form.Item label={text("public")} name="isPublic" valuePropName="checked" help={text("publicHelp")}>
           <Switch />
         </Form.Item>
       </Form>
@@ -264,6 +270,9 @@ const MetricFormModal = ({ open, onClose, onSuccess }: { open: boolean; onClose:
 };
 
 export const EditMetricPage = () => {
+  const { text, intl, valueOptions, chartOptions } = useMetricText();
+  const intlRef = useRef(intl);
+  intlRef.current = intl;
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const query = useQuery<FindEnabledMetricItemResponse>({
@@ -287,7 +296,7 @@ export const EditMetricPage = () => {
       const response = await request<ListEnabledMetricChartsResponse>(`/api/metrics/${metric.id}/charts`, { params: { size: 50 } });
       setCharts(response.metricCharts || []);
     } catch (error) {
-      messageApi.error(formatErrorMessage("加载图表失败", error));
+      messageApi.error(formatErrorMessage(intlRef.current.formatMessage({ id: "metric.loadChartsFailed" }), error));
     } finally {
       setLoadingCharts(false);
     }
@@ -312,10 +321,10 @@ export const EditMetricPage = () => {
     setSubmitting(true);
     try {
       await request(`/api/metrics/${metric.id}`, { method: "PUT", data: buildMetricPayload(values, metric.id) });
-      messageApi.success("指标保存成功");
+      messageApi.success(text("saved"));
       navigate("/servers/metrics");
     } catch (error) {
-      messageApi.error(formatErrorMessage("更新指标失败", error));
+      messageApi.error(formatErrorMessage(text("updateFailed"), error));
     } finally {
       setSubmitting(false);
     }
@@ -324,10 +333,10 @@ export const EditMetricPage = () => {
   const onDeleteChart = async (chartId: bigint) => {
     try {
       await request(`/api/metrics/charts/${chartId}`, { method: "DELETE" });
-      messageApi.success("图表删除成功");
+      messageApi.success(text("chartDeleted"));
       await loadCharts();
     } catch (error) {
-      messageApi.error(formatErrorMessage("删除图表失败", error));
+      messageApi.error(formatErrorMessage(text("chartDeleteFailed"), error));
     }
   };
 
@@ -335,14 +344,18 @@ export const EditMetricPage = () => {
 
   return (
     <PageContainer
-      breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname(), entityName: metric.name, fallbackEntityLabel: "指标" })}
-      title={`修改指标：${metric.name}`}
+      breadcrumb={buildPageBreadcrumb({
+        pathname: getCurrentBreadcrumbPathname(),
+        entityName: metric.name,
+        fallbackEntityLabel: text("metricFallback"),
+      })}
+      title={text("modify", { name: metric.name })}
       onBack={() => navigate(-1)}
       loading={query.isPending && !query.data}
     >
       <Card style={{ marginBottom: 80 }}>
         <div style={{ marginBottom: 16 }}>
-          <Tag color="warning">修改统计对象、统计周期或统计数值后，将重新记录数据。</Tag>
+          <Tag color="warning">{text("resetWarning")}</Tag>
         </div>
         <Form
           form={form}
@@ -352,66 +365,66 @@ export const EditMetricPage = () => {
           onFinish={onFinish}
           initialValues={{ ...metric, periodConfig: getMetricPeriod(metric), keys: metric.keys || [] }}
         >
-          <Form.Item label="指标名称" name="name" rules={[{ required: true, message: "请输入指标名称" }]}>
-            <Input maxLength={100} placeholder="请输入指标名称" />
+          <Form.Item label={text("name")} name="name" rules={[{ required: true, message: text("nameRequired") }]}>
+            <Input maxLength={100} placeholder={text("nameRequired")} />
           </Form.Item>
           {metric.code && (
-            <Form.Item label="代号">
+            <Form.Item label={text("code")}>
               <span style={{ color: token.colorTextSecondary }}>{metric.code}</span>
             </Form.Item>
           )}
-          <Form.Item label="统计对象" name="keys" rules={[{ required: true, message: "请选择统计对象" }]}>
+          <Form.Item label={text("keys")} name="keys" rules={[{ required: true, message: text("keysRequired") }]}>
             <MetricHttpKeysInput />
           </Form.Item>
           <Form.Item
-            label="统计周期"
+            label={text("period")}
             name="periodConfig"
-            help="在此周期内同一对象累积为同一数据。"
-            rules={[{ required: true, message: "请设置统计周期" }]}
+            help={text("periodHelp")}
+            rules={[{ required: true, message: text("periodRequired") }]}
           >
             <MetricPeriodInput />
           </Form.Item>
-          <Form.Item label="统计数值" name="value" rules={[{ required: true, message: "请选择统计数值" }]}>
-            <Select options={metricValueOptions} />
+          <Form.Item label={text("value")} name="value" rules={[{ required: true, message: text("valueRequired") }]}>
+            <Select options={valueOptions} />
           </Form.Item>
-          <Form.Item label="数据保留周期" name="expiresPeriod" help="自动删除此周期以外的数据，单位和统计周期一致；不填或为 0 表示自动计算。">
+          <Form.Item label={text("retention")} name="expiresPeriod" help={text("retentionHelp")}>
             <InputNumber min={0} max={9999} />
           </Form.Item>
-          <Form.Item label="启用" name="isOn" valuePropName="checked">
+          <Form.Item label={intl.formatMessage({ id: "common.enable" })} name="isOn" valuePropName="checked">
             <Switch />
           </Form.Item>
-          <Form.Item label="公用" name="isPublic" valuePropName="checked" help="选中表示所有集群自动使用此指标。">
+          <Form.Item label={text("public")} name="isPublic" valuePropName="checked" help={text("publicHelp")}>
             <Switch />
           </Form.Item>
           <FooterToolbar>
-            <Button onClick={() => form.resetFields()}>重置</Button>
+            <Button onClick={() => form.resetFields()}>{text("reset")}</Button>
             <Button type="primary" onClick={() => form.submit()} loading={submitting}>
-              保存
+              {text("save")}
             </Button>
           </FooterToolbar>
         </Form>
       </Card>
       <Card
-        title="统计图表"
+        title={text("chart")}
         extra={
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setChartModal("create")}>
-            创建图表
+            {text("createChart")}
           </Button>
         }
       >
         <List
           loading={loadingCharts}
-          locale={{ emptyText: "暂时还没有图表。" }}
+          locale={{ emptyText: text("emptyCharts") }}
           dataSource={charts}
           renderItem={(chart) => (
             <List.Item
               actions={[
                 <Button key="edit" type="link" icon={<EditOutlined />} onClick={() => setChartModal(chart)}>
-                  编辑
+                  {text("edit")}
                 </Button>,
-                <Popconfirm key="delete" title="确定删除此图表吗？" onConfirm={() => onDeleteChart(chart.id)} okText="确定" cancelText="取消">
+                <Popconfirm key="delete" title={text("deleteChartConfirm")} onConfirm={() => onDeleteChart(chart.id)}>
                   <Button type="link" danger icon={<DeleteOutlined />}>
-                    删除
+                    {intl.formatMessage({ id: "common.delete" })}
                   </Button>
                 </Popconfirm>,
               ]}
@@ -421,13 +434,13 @@ export const EditMetricPage = () => {
                 title={
                   <Space>
                     {chart.name}
-                    {!chart.isOn && <Tag>停用</Tag>}
+                    {!chart.isOn && <Tag>{text("disabled")}</Tag>}
                   </Space>
                 }
                 description={
                   <Space>
-                    <Tag>{getMetricChartTypeName(chart.type)}</Tag>
-                    <span>最多显示 {chart.maxItems > 0 ? chart.maxItems : "不限"} 个对象</span>
+                    <Tag>{chartOptions.find((option) => option.value === chart.type)?.label ?? chart.type}</Tag>
+                    <span>{text("maxItemsSummary", { count: chart.maxItems > 0 ? chart.maxItems : text("unlimited") })}</span>
                   </Space>
                 }
               />
@@ -458,11 +471,12 @@ const MetricChartModal = ({
   onClose: () => void;
   onSuccess: () => Promise<void> | void;
 }) => {
+  const { text, chartOptions } = useMetricText();
   const [form] = Form.useForm<ChartFormValues>();
   const [submitting, setSubmitting] = useState(false);
   const { message: messageApi } = App.useApp();
   const selectedType = Form.useWatch("type", form) || "bar";
-  const typeDefinition = metricChartTypeOptions.find((option) => option.value === selectedType);
+  const typeDefinition = chartOptions.find((option) => option.value === selectedType);
 
   useEffect(() => {
     const params = decodeMetricChartParams(chart?.paramsJSON);
@@ -494,11 +508,11 @@ const MetricChartModal = ({
     };
     try {
       await request(chart ? `/api/metrics/charts/${chart.id}` : "/api/metrics/charts", { method: chart ? "PUT" : "POST", data });
-      messageApi.success(chart ? "图表保存成功" : "图表创建成功");
+      messageApi.success(text(chart ? "chartSave" : "chartCreated"));
       await onSuccess();
       onClose();
     } catch (error) {
-      messageApi.error(formatErrorMessage(chart ? "更新图表失败" : "创建图表失败", error));
+      messageApi.error(formatErrorMessage(text(chart ? "chartUpdateFailed" : "chartCreateFailed"), error));
     } finally {
       setSubmitting(false);
     }
@@ -506,7 +520,7 @@ const MetricChartModal = ({
 
   return (
     <Modal
-      title={chart ? "修改图表" : "创建图表"}
+      title={text(chart ? "editChart" : "createChart")}
       open
       onCancel={onClose}
       onOk={() => form.submit()}
@@ -515,25 +529,35 @@ const MetricChartModal = ({
       destroyOnHidden
     >
       <Form form={form} layout="horizontal" labelCol={{ span: 5 }} wrapperCol={{ span: 18 }} onFinish={onFinish}>
-        <Form.Item label="图表名称" name="name" rules={[{ required: true, message: "请输入图表名称" }]} help="也会作为部分图表的标题。">
-          <Input maxLength={100} placeholder="请输入图表名称" />
+        <Form.Item
+          label={text("chartName")}
+          name="name"
+          rules={[{ required: true, message: text("chartNameRequired") }]}
+          help={text("chartNameHelp")}
+        >
+          <Input maxLength={100} placeholder={text("chartNameRequired")} />
         </Form.Item>
-        <Form.Item label="图表类型" name="type" rules={[{ required: true, message: "请选择图表类型" }]} extra={typeDefinition?.description}>
-          <Select options={metricChartTypeOptions} />
+        <Form.Item
+          label={text("chartType")}
+          name="type"
+          rules={[{ required: true, message: text("chartTypeRequired") }]}
+          extra={typeDefinition?.description}
+        >
+          <Select options={chartOptions} />
         </Form.Item>
         {chart && (
-          <Form.Item label="启用当前图表" name="isOn" valuePropName="checked">
+          <Form.Item label={text("enableChart")} name="isOn" valuePropName="checked">
             <Switch />
           </Form.Item>
         )}
-        <Form.Item label="对象数限制" name="maxItems" help="图表中最多显示的对象数，0 表示不限制。">
+        <Form.Item label={text("maxItems")} name="maxItems" help={text("maxItemsHelp")}>
           <InputNumber min={0} max={99} />
         </Form.Item>
-        <Form.Item label="忽略空值对象" name="ignoreEmptyKeys" valuePropName="checked" help="选中后，空的对象值不会在图表中出现。">
+        <Form.Item label={text("ignoreEmpty")} name="ignoreEmptyKeys" valuePropName="checked" help={text("ignoreEmptyHelp")}>
           <Switch />
         </Form.Item>
-        <Form.Item label="忽略其他对象" name="ignoredKeys" help="这些对象不会在图表中出现，可输入后按回车添加。">
-          <Select mode="tags" tokenSeparators={[",", " "]} placeholder="输入对象值后按回车" />
+        <Form.Item label={text("ignoreOther")} name="ignoredKeys" help={text("ignoreOtherHelp")}>
+          <Select mode="tags" tokenSeparators={[",", " "]} placeholder={text("ignorePlaceholder")} />
         </Form.Item>
       </Form>
     </Modal>

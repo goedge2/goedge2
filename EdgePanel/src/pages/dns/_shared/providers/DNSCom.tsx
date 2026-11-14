@@ -1,18 +1,15 @@
 import { Form, Input, type DescriptionsProps } from "antd";
+import { useIntl } from "@umijs/max";
 import type { ProviderApiParams } from "./types";
 
 export const DNSComForm = () => {
+  const intl = useIntl();
   return (
     <>
-      <Form.Item name={["apiParams", "key"]} label="API Key" rules={[{ required: true }]} extra="在DNS.COM控制台账号中心--API设置中创建和查看。">
+      <Form.Item name={["apiParams", "key"]} label="API Key" rules={[{ required: true }]} extra={intl.formatMessage({ id: "dns.dnsComHelp" })}>
         <Input />
       </Form.Item>
-      <Form.Item
-        name={["apiParams", "secret"]}
-        label="API Secret"
-        rules={[{ required: true }]}
-        extra="在DNS.COM控制台账号中心--API设置中创建和查看。"
-      >
+      <Form.Item name={["apiParams", "secret"]} label="API Secret" rules={[{ required: true }]} extra={intl.formatMessage({ id: "dns.dnsComHelp" })}>
         <Input />
       </Form.Item>
     </>

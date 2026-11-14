@@ -6,6 +6,7 @@ import { DndContext, DragEndEvent } from "@dnd-kit/core";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useMemo, useState } from "react";
+import { useIntl } from "@umijs/max";
 import { HostRedirectForm } from "./form/HostRedirectForm";
 
 type RedirectWithId = HTTPHostRedirect & {
@@ -14,6 +15,7 @@ type RedirectWithId = HTTPHostRedirect & {
 
 // URL跳转
 export const HostRedirectInput = ({ value, onChange }: CustomFormItemProps<HTTPHostRedirect[]>) => {
+  const intl = useIntl();
   const [popupForm] = Form.useForm();
   const [showPopup, setShowPopup] = useState(false);
   const redirectsWithId = useMemo(
@@ -28,7 +30,7 @@ export const HostRedirectInput = ({ value, onChange }: CustomFormItemProps<HTTPH
   const redirectColumns: TableProps<RedirectWithId>["columns"] = [
     { key: "sort", align: "center", width: 50, render: () => <DragHandle /> },
     {
-      title: "跳转前",
+      title: intl.formatMessage({ id: "redirect.before" }),
       key: "before",
       render: (_, redirect) => {
         switch (redirect.type) {
@@ -36,21 +38,21 @@ export const HostRedirectInput = ({ value, onChange }: CustomFormItemProps<HTTPH
             return <span>{redirect.beforeURL}</span>;
           case "domain":
             if (redirect.domainsAll) {
-              return <span>所有域名</span>;
+              return <span>{intl.formatMessage({ id: "redirect.allDomains" })}</span>;
             }
             return <span>{redirect.domainsBefore.join(" ")}</span>;
           case "port":
             if (redirect.portsAll) {
-              return <span>所有端口</span>;
+              return <span>{intl.formatMessage({ id: "redirect.allPorts" })}</span>;
             }
             return <span>{redirect.portsBefore.join(" ")}</span>;
           default:
-            return <span>不支持的类型</span>;
+            return <span>{intl.formatMessage({ id: "redirect.unsupported" })}</span>;
         }
       },
     },
     {
-      title: "跳转后",
+      title: intl.formatMessage({ id: "redirect.after" }),
       key: "after",
       render: (_, redirect) => {
         switch (redirect.type) {
@@ -61,26 +63,26 @@ export const HostRedirectInput = ({ value, onChange }: CustomFormItemProps<HTTPH
           case "port":
             return redirect.portAfter;
           default:
-            return "不支持的类型";
+            return intl.formatMessage({ id: "redirect.unsupported" });
         }
       },
     },
     {
-      title: "HTTP状态码",
+      title: intl.formatMessage({ id: "waf.httpStatus" }),
       dataIndex: "status",
-      render: (status) => (status === 0 ? "默认" : status),
+      render: (status) => (status === 0 ? intl.formatMessage({ id: "common.default" }) : status),
     },
     {
-      title: "状态",
+      title: intl.formatMessage({ id: "common.status" }),
       dataIndex: "isOn",
-      render: (isOn) => (isOn ? "已启用" : "已停用"),
+      render: (isOn) => intl.formatMessage({ id: isOn ? "common.enabled" : "common.disabled" }),
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       key: "action",
       render: (_, redirect) => (
         <Space size="middle">
-          <a onClick={() => createPopup(redirect)}>修改</a>
+          <a onClick={() => createPopup(redirect)}>{intl.formatMessage({ id: "common.edit" })}</a>
           <a
             onClick={() => {
               onChange?.(
@@ -93,10 +95,13 @@ export const HostRedirectInput = ({ value, onChange }: CustomFormItemProps<HTTPH
               );
             }}
           >
-            {redirect.isOn ? "停用" : "启用"}
+            {intl.formatMessage({ id: redirect.isOn ? "common.disable" : "common.enable" })}
           </a>
-          <Popconfirm title="确定删除吗？" onConfirm={() => onChange?.(redirectsWithId?.filter((r) => r.id !== redirect.id))}>
-            <a>删除</a>
+          <Popconfirm
+            title={intl.formatMessage({ id: "common.confirmDelete" })}
+            onConfirm={() => onChange?.(redirectsWithId?.filter((r) => r.id !== redirect.id))}
+          >
+            <a>{intl.formatMessage({ id: "common.delete" })}</a>
           </Popconfirm>
         </Space>
       ),
@@ -180,7 +185,7 @@ export const HostRedirectInput = ({ value, onChange }: CustomFormItemProps<HTTPH
   return (
     <>
       <Space style={{ marginBottom: 10 }}>
-        <Button onClick={() => createPopup()}>添加</Button>
+        <Button onClick={() => createPopup()}>{intl.formatMessage({ id: "common.add" })}</Button>
       </Space>
       <DndContext modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>
         <SortableContext items={redirectsWithId.map((item) => item.id)} strategy={verticalListSortingStrategy}>
@@ -196,7 +201,7 @@ export const HostRedirectInput = ({ value, onChange }: CustomFormItemProps<HTTPH
       </DndContext>
       {showPopup && (
         <Modal
-          title="URL跳转"
+          title={intl.formatMessage({ id: "redirect.title" })}
           open={true}
           onCancel={() => setShowPopup(false)}
           onOk={handleRedirectSave}

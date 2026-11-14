@@ -3,7 +3,7 @@ import { PageContainer, ProTable, ProColumns } from "@ant-design/pro-components"
 import { formatErrorMessage } from "@/utils";
 import dayjs from "dayjs";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, request, useNavigate, useSearchParams } from "@umijs/max";
+import { Link, request, useIntl, useNavigate, useSearchParams } from "@umijs/max";
 import { EyeOutlined, SettingOutlined, DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import { buildPageBreadcrumb, getCurrentBreadcrumbPathname } from "@/runtime/breadcrumbs";
 
@@ -30,6 +30,7 @@ function buildClusterServersLink(clusterId: bigint) {
 }
 
 export default function Clusters() {
+  const intl = useIntl();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -77,13 +78,13 @@ export default function Clusters() {
       void queryClient.invalidateQueries({ queryKey: clusterQueryKeys.listBase() });
     } catch (error) {
       console.error("删除集群失败:", error);
-      message.error(formatErrorMessage("删除集群失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "cluster.deleteFailed" }), error));
     }
   };
 
   const columns: ProColumns<NodeCluster>[] = [
     {
-      title: "关键词",
+      title: intl.formatMessage({ id: "common.keyword" }),
       dataIndex: "keyword",
       hideInTable: true,
     },
@@ -95,59 +96,74 @@ export default function Clusters() {
       width: 80,
     },
     {
-      title: "集群名称",
+      title: intl.formatMessage({ id: "cluster.name" }),
       dataIndex: "name",
       search: false,
       render: (_, cluster) => <Link to={`/clusters/${cluster.id ?? 0n}/dashboard`}>{cluster.name ?? "-"}</Link>,
     },
     {
-      title: "节点数",
+      title: intl.formatMessage({ id: "cluster.nodeCount" }),
       dataIndex: "countAllNodes",
       search: false,
       render: (_, cluster) => <Link to={buildClusterNodesLink(cluster.id ?? 0n)}>{cluster.countAllNodes ?? 0}</Link>,
     },
     {
-      title: "在线节点数",
+      title: intl.formatMessage({ id: "cluster.onlineNodeCount" }),
       dataIndex: "countActiveNodes",
       search: false,
       render: (_, cluster) => <Link to={buildClusterNodesLink(cluster.id ?? 0n, "1")}>{cluster.countActiveNodes ?? 0}</Link>,
     },
     {
-      title: "网站数",
+      title: intl.formatMessage({ id: "cluster.websiteCount" }),
       dataIndex: "countServers",
       search: false,
       render: (_, cluster) => <Link to={buildClusterServersLink(cluster.id ?? 0n)}>{cluster.countServers ?? 0}</Link>,
     },
     {
-      title: "DNS域名",
+      title: intl.formatMessage({ id: "cluster.dnsDomain" }),
       dataIndex: "dnsName",
       search: false,
       render: (_, cluster) =>
-        cluster.dnsDomainName === "" ? `${cluster.dnsName ?? "-"}.主域名` : `${cluster.dnsName ?? "-"}.${cluster.dnsDomainName ?? "-"}`,
+        cluster.dnsDomainName === ""
+          ? `${cluster.dnsName ?? "-"}.${intl.formatMessage({ id: "cluster.primaryDomain" })}`
+          : `${cluster.dnsName ?? "-"}.${cluster.dnsDomainName ?? "-"}`,
     },
     {
-      title: "创建日期",
+      title: intl.formatMessage({ id: "cluster.createdDate" }),
       dataIndex: "createdAt",
       search: false,
       render: (_, cluster) => dayjs.unix(Number((cluster.createdAt ?? 0).toString())).format("YYYY-MM-DD"),
     },
     {
-      title: "状态",
+      title: intl.formatMessage({ id: "common.status" }),
       dataIndex: "isOn",
       search: false,
-      render: (_, cluster) => (cluster.isOn ? <Tag color="green">有效中</Tag> : <Tag>未启用</Tag>),
+      render: (_, cluster) =>
+        cluster.isOn ? (
+          <Tag color="green">{intl.formatMessage({ id: "cluster.valid" })}</Tag>
+        ) : (
+          <Tag>{intl.formatMessage({ id: "common.disabled" })}</Tag>
+        ),
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       valueType: "option",
       fixed: "right",
       width: 130,
       render: (_, cluster) => (
         <Space size="small">
-          <TableActionIcon tooltip="详情" icon={<EyeOutlined />} onClick={() => navigate(`/clusters/${cluster.id ?? 0n}/dashboard`)} />
-          <TableActionIcon tooltip="设置" icon={<SettingOutlined />} onClick={() => navigate(`/clusters/${cluster.id ?? 0n}/settings`)} />
-          <Popconfirm title="确定删除此集群吗？" onConfirm={() => onDelete(cluster.id ?? 0n)}>
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+          <TableActionIcon
+            tooltip={intl.formatMessage({ id: "cluster.details" })}
+            icon={<EyeOutlined />}
+            onClick={() => navigate(`/clusters/${cluster.id ?? 0n}/dashboard`)}
+          />
+          <TableActionIcon
+            tooltip={intl.formatMessage({ id: "cluster.settings" })}
+            icon={<SettingOutlined />}
+            onClick={() => navigate(`/clusters/${cluster.id ?? 0n}/settings`)}
+          />
+          <Popconfirm title={intl.formatMessage({ id: "cluster.deleteConfirm" })} onConfirm={() => onDelete(cluster.id ?? 0n)}>
+            <TableActionIcon tooltip={intl.formatMessage({ id: "common.delete" })} icon={<DeleteOutlined />} danger />
           </Popconfirm>
         </Space>
       ),
@@ -157,15 +173,15 @@ export default function Clusters() {
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
-      header={{ title: "集群管理" }}
+      header={{ title: intl.formatMessage({ id: "cluster.manage" }) }}
       extra={[
         <Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => navigate("/clusters/create")}>
-          创建集群
+          {intl.formatMessage({ id: "cluster.create" })}
         </Button>,
       ]}
     >
       <ProTable<NodeCluster>
-        headerTitle="集群列表"
+        headerTitle={intl.formatMessage({ id: "cluster.list" })}
         columns={columns}
         dataSource={data?.nodeClusters}
         loading={loading}

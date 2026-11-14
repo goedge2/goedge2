@@ -1,7 +1,9 @@
 import { Form, Input, type DescriptionsProps } from "antd";
+import { useIntl } from "@umijs/max";
 import type { ProviderApiParams } from "./types";
 
 export const GoDaddyForm = () => {
+  const intl = useIntl();
   return (
     <>
       <Form.Item
@@ -10,11 +12,11 @@ export const GoDaddyForm = () => {
         rules={[{ required: true }]}
         extra={
           <span>
-            可以在GoDaddy
+            {intl.formatMessage({ id: "dns.goDaddyBefore" })}
             <a href="https://developer.godaddy.com/keys" target="_blank">
-              开发者中心
+              {intl.formatMessage({ id: "dns.goDaddyLink" })}
             </a>
-            创建，创建时Environment选择Production。
+            {intl.formatMessage({ id: "dns.goDaddyAfter" })}
           </span>
         }
       >

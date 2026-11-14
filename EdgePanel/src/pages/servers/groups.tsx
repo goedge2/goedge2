@@ -1,6 +1,6 @@
 import { PageContainer, DragSortTable, type ProColumns } from "@ant-design/pro-components";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, request } from "@umijs/max";
+import { Link, request, useIntl } from "@umijs/max";
 import type { ServerGroup } from "@/pb/models/model_server_group_pb";
 import type { FindAllEnabledServerGroupsResponse, FindEnabledServerGroupResponse } from "@/pb/service_server_group_pb";
 import { serverQueryKeys } from "@/queries/keys";
@@ -14,6 +14,7 @@ import { Button, Form, Input, message, Modal, Popconfirm } from "antd";
 import { buildPageBreadcrumb, getCurrentBreadcrumbPathname } from "@/runtime/breadcrumbs";
 
 const CreateGroupPopup = ({ onClose, onCreateSuccess }: { onClose: () => void; onCreateSuccess?: () => void }) => {
+  const intl = useIntl();
   const [form] = Form.useForm();
   const [confirmLoading, setConfirmLoading] = useState(false);
 
@@ -33,7 +34,7 @@ const CreateGroupPopup = ({ onClose, onCreateSuccess }: { onClose: () => void; o
   const onError = (error?: unknown) => {
     setConfirmLoading(false);
     if (error) {
-      message.error(formatErrorMessage("创建分组失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "groups.createFailed" }), error));
     }
   };
 
@@ -49,7 +50,7 @@ const CreateGroupPopup = ({ onClose, onCreateSuccess }: { onClose: () => void; o
 
   return (
     <Modal
-      title="创建网站分组"
+      title={intl.formatMessage({ id: "groups.createWebsiteGroup" })}
       open={true}
       onCancel={onClose}
       afterClose={onClose}
@@ -65,8 +66,12 @@ const CreateGroupPopup = ({ onClose, onCreateSuccess }: { onClose: () => void; o
       }}
     >
       <Form form={form} layout="vertical" onFinish={onFinish} labelCol={{ span: 6 }} wrapperCol={{ span: 18 }}>
-        <Form.Item name="name" label="分组名称" rules={[{ required: true, message: "请输入分组名称" }]}>
-          <Input placeholder="请输入分组名称" />
+        <Form.Item
+          name="name"
+          label={intl.formatMessage({ id: "common.groupName" })}
+          rules={[{ required: true, message: intl.formatMessage({ id: "groups.enterName" }) }]}
+        >
+          <Input placeholder={intl.formatMessage({ id: "groups.enterName" })} />
         </Form.Item>
       </Form>
     </Modal>
@@ -74,6 +79,7 @@ const CreateGroupPopup = ({ onClose, onCreateSuccess }: { onClose: () => void; o
 };
 
 const EditGroupPopup = ({ groupId, onClose, onUpdateSuccess }: { groupId: bigint; onClose: () => void; onUpdateSuccess?: () => void }) => {
+  const intl = useIntl();
   const { data, loading } = useFetchData<FindEnabledServerGroupResponse>(`/api/server/group/${groupId}`);
 
   const [form] = Form.useForm();
@@ -95,7 +101,7 @@ const EditGroupPopup = ({ groupId, onClose, onUpdateSuccess }: { groupId: bigint
   const onError = (error?: unknown) => {
     setConfirmLoading(false);
     if (error) {
-      message.error(formatErrorMessage("更新分组失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "groups.updateFailed" }), error));
     }
   };
 
@@ -111,7 +117,7 @@ const EditGroupPopup = ({ groupId, onClose, onUpdateSuccess }: { groupId: bigint
 
   return (
     <Modal
-      title="编辑网站分组"
+      title={intl.formatMessage({ id: "groups.editWebsiteGroup" })}
       open={true}
       onCancel={onClose}
       afterClose={onClose}
@@ -131,8 +137,12 @@ const EditGroupPopup = ({ groupId, onClose, onUpdateSuccess }: { groupId: bigint
         <Form.Item name="id" hidden>
           <Input />
         </Form.Item>
-        <Form.Item name="name" label="分组名称" rules={[{ required: true, message: "请输入分组名称" }]}>
-          <Input placeholder="请输入分组名称" />
+        <Form.Item
+          name="name"
+          label={intl.formatMessage({ id: "common.groupName" })}
+          rules={[{ required: true, message: intl.formatMessage({ id: "groups.enterName" }) }]}
+        >
+          <Input placeholder={intl.formatMessage({ id: "groups.enterName" })} />
         </Form.Item>
       </Form>
     </Modal>
@@ -140,6 +150,7 @@ const EditGroupPopup = ({ groupId, onClose, onUpdateSuccess }: { groupId: bigint
 };
 
 function Groups() {
+  const intl = useIntl();
   const queryClient = useQueryClient();
   const query = useQuery<FindAllEnabledServerGroupsResponse>({
     queryKey: serverQueryKeys.groupsBase(),
@@ -161,7 +172,7 @@ function Groups() {
       })
       .catch((error) => {
         console.error("删除分组失败:", error);
-        message.error(formatErrorMessage("删除分组失败", error));
+        message.error(formatErrorMessage(intl.formatMessage({ id: "groups.deleteFailed" }), error));
       });
   };
 
@@ -170,7 +181,7 @@ function Groups() {
 
   const columns: ProColumns<ServerGroup>[] = [
     {
-      title: "排序",
+      title: intl.formatMessage({ id: "common.sort" }),
       dataIndex: "sort",
       fixed: "left",
       width: 60,
@@ -185,24 +196,24 @@ function Groups() {
       search: false,
     },
     {
-      title: "分组名称",
+      title: intl.formatMessage({ id: "common.groupName" }),
       dataIndex: "name",
       search: false,
     },
     {
-      title: "网站数量",
+      title: intl.formatMessage({ id: "groups.websiteCount" }),
       dataIndex: "countServers",
       search: false,
       render: (_, group) => <Link to={`/servers?serverGroupId=${group.id}`}>{String(group.countServers ?? 0)}</Link>,
     },
     {
-      title: "状态",
+      title: intl.formatMessage({ id: "common.status" }),
       dataIndex: "isOn",
       search: false,
       render: (_, group) => (group.isOn ? <CheckOutlined style={{ color: "green" }} /> : <CloseOutlined style={{ color: "red" }} />),
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       valueType: "option",
       key: "option",
       fixed: "right",
@@ -212,9 +223,14 @@ function Groups() {
         const groupId = group.id;
         if (groupId == null) return [];
         return [
-          <TableActionIcon key="edit" tooltip="编辑" icon={<EditOutlined />} onClick={() => setEditGroupId(groupId)} />,
-          <Popconfirm key="delete" title="确定删除吗？" onConfirm={() => onDelete(groupId)}>
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+          <TableActionIcon
+            key="edit"
+            tooltip={intl.formatMessage({ id: "common.edit" })}
+            icon={<EditOutlined />}
+            onClick={() => setEditGroupId(groupId)}
+          />,
+          <Popconfirm key="delete" title={intl.formatMessage({ id: "groups.confirmDelete" })} onConfirm={() => onDelete(groupId)}>
+            <TableActionIcon tooltip={intl.formatMessage({ id: "common.delete" })} icon={<DeleteOutlined />} danger />
           </Popconfirm>,
         ];
       },
@@ -224,10 +240,10 @@ function Groups() {
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
-      header={{ title: "网站分组" }}
+      header={{ title: intl.formatMessage({ id: "menu.servers.groups" }) }}
       extra={[
         <Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => setCreateGroupPopup(true)}>
-          创建分组
+          {intl.formatMessage({ id: "groups.create" })}
         </Button>,
       ]}
     >
@@ -249,7 +265,7 @@ function Groups() {
             reload();
           } catch (error) {
             console.error("更新排序失败:", error);
-            message.error(formatErrorMessage("更新排序失败", error));
+            message.error(formatErrorMessage(intl.formatMessage({ id: "groups.sortFailed" }), error));
           }
         }}
         scroll={{ x: "max-content" }}

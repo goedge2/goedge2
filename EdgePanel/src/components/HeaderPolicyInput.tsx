@@ -2,6 +2,7 @@ import { Button, Form, InputNumber, Modal, Popconfirm, Space, Switch, Table, Tab
 import type { HTTPHeader, HTTPHeaderPolicy } from "../pb/models/model_http_web_pb";
 import { CustomFormItemProps } from "../utils";
 import { useState } from "react";
+import { useIntl } from "@umijs/max";
 import { HttpHeaderForm } from "./form/HttpHeaderForm";
 import { MultiTagsInput } from "./MultiListenPortInput";
 import { CompactField } from "./SharedInput";
@@ -14,32 +15,33 @@ type HeaderPolicyInputProps = {
 
 // HTTP 报头，Request Header 与 ResponseHeader
 export const HeaderPolicyInput = ({ value: headerPolicy, onChange, isResponse }: HeaderPolicyInputProps & CustomFormItemProps<HTTPHeaderPolicy>) => {
+  const intl = useIntl();
   const [popupForm] = Form.useForm();
   const [showPopup, setShowPopup] = useState(false);
 
   const headerColumns: TableProps<HTTPHeader>["columns"] = [
     {
-      title: "名称",
+      title: intl.formatMessage({ id: "common.name" }),
       dataIndex: "name",
     },
     {
-      title: "值",
+      title: intl.formatMessage({ id: "common.value" }),
       dataIndex: "value",
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       key: "action",
       render: (_, header) => (
         <Space size="middle">
-          <a onClick={() => createPopup(header)}>修改</a>
+          <a onClick={() => createPopup(header)}>{intl.formatMessage({ id: "common.edit" })}</a>
           <Popconfirm
-            title="确定删除吗？"
+            title={intl.formatMessage({ id: "common.confirmDelete" })}
             onConfirm={() => {
               const newHeaders = headerPolicy?.setHeaders.filter((r) => r.id !== header.id) ?? [];
               onChange?.({ ...headerPolicy, setHeaders: newHeaders } as HTTPHeaderPolicy);
             }}
           >
-            <a>删除</a>
+            <a>{intl.formatMessage({ id: "common.delete" })}</a>
           </Popconfirm>
         </Space>
       ),
@@ -102,20 +104,30 @@ export const HeaderPolicyInput = ({ value: headerPolicy, onChange, isResponse }:
   return (
     <>
       <Space style={{ marginBottom: 10 }}>
-        <Button onClick={() => createPopup()}>添加</Button>
+        <Button onClick={() => createPopup()}>{intl.formatMessage({ id: "common.add" })}</Button>
       </Space>
 
       <Table<HTTPHeader> columns={headerColumns} dataSource={headerPolicy?.setHeaders} size="small" rowKey="id" pagination={false} />
-      <Form.Item label="删除报头" help="可以通过此功能删除报文中不需要的报头">
-        <MultiTagsInput value={headerPolicy?.deleteHeaders} onChange={handleDeleteHeader} addTag="添加" splitTags={/[, ]+/} />
+      <Form.Item label={intl.formatMessage({ id: "header.delete" })} help={intl.formatMessage({ id: "header.deleteHelp" })}>
+        <MultiTagsInput
+          value={headerPolicy?.deleteHeaders}
+          onChange={handleDeleteHeader}
+          addTag={intl.formatMessage({ id: "common.add" })}
+          splitTags={/[, ]+/}
+        />
       </Form.Item>
-      <Form.Item label="非标报头" help="可以通过此功能设置响应报文中非标准的报头，比如hello_world ">
-        <MultiTagsInput value={headerPolicy?.nonStandardHeaders} onChange={handleNonStanderHeader} addTag="添加" splitTags={/[, ]+/} />
+      <Form.Item label={intl.formatMessage({ id: "header.nonStandard" })} help={intl.formatMessage({ id: "header.nonStandardHelp" })}>
+        <MultiTagsInput
+          value={headerPolicy?.nonStandardHeaders}
+          onChange={handleNonStanderHeader}
+          addTag={intl.formatMessage({ id: "common.add" })}
+          splitTags={/[, ]+/}
+        />
       </Form.Item>
 
       {isResponse && (
         <>
-          <Form.Item label="CORS跨域" help="启用后，自动在响应报头中增加对应的Access-Control-*相关内容。">
+          <Form.Item label={intl.formatMessage({ id: "header.cors" })} help={intl.formatMessage({ id: "header.corsHelp" })}>
             <Switch
               value={headerPolicy?.cors?.isOn}
               onChange={(checked) => {
@@ -126,12 +138,12 @@ export const HeaderPolicyInput = ({ value: headerPolicy, onChange, isResponse }:
             />
           </Form.Item>
           <Form.Item
-            label="允许的请求方法"
-            help="Access-Control-Allow-Methods值设置。所访问资源允许使用的方法列表，不设置则表示默认为PUT、GET、POST、DELETE、HEAD、OPTIONS、PATCH。"
+            label={intl.formatMessage({ id: "header.allowMethods" })}
+            help={intl.formatMessage({ id: "header.allowMethodsHelp" })}
             hidden={!headerPolicy?.cors?.isOn}
           >
             <MultiTagsInput
-              addTag="添加"
+              addTag={intl.formatMessage({ id: "common.add" })}
               splitTags={/[, ]+/}
               value={headerPolicy?.cors?.allowMethods}
               onChange={(value) => {
@@ -142,11 +154,11 @@ export const HeaderPolicyInput = ({ value: headerPolicy, onChange, isResponse }:
             />
           </Form.Item>
           <Form.Item
-            label="预检结果缓存时间"
-            help="Access-Control-Max-Age值设置。预检结果缓存时间，0或者不填表示使用浏览器默认设置。注意每个浏览器有不同的缓存时间上限。"
+            label={intl.formatMessage({ id: "header.maxAge" })}
+            help={intl.formatMessage({ id: "header.maxAgeHelp" })}
             hidden={!headerPolicy?.cors?.isOn}
           >
-            <CompactField addonAfter="秒">
+            <CompactField addonAfter={intl.formatMessage({ id: "shared.seconds" })}>
               <InputNumber
                 value={headerPolicy?.cors?.maxAge}
                 onChange={(value) => {
@@ -158,12 +170,12 @@ export const HeaderPolicyInput = ({ value: headerPolicy, onChange, isResponse }:
             </CompactField>
           </Form.Item>
           <Form.Item
-            label="允许服务器暴露的报头"
-            help="Access-Control-Expose-Headers值设置。允许服务器暴露的报头，请注意报头的大小写。"
+            label={intl.formatMessage({ id: "header.exposeHeaders" })}
+            help={intl.formatMessage({ id: "header.exposeHeadersHelp" })}
             hidden={!headerPolicy?.cors?.isOn}
           >
             <MultiTagsInput
-              addTag="添加"
+              addTag={intl.formatMessage({ id: "common.add" })}
               splitTags={/[, ]+/}
               value={headerPolicy?.cors?.exposeHeaders}
               onChange={(value) => {
@@ -178,7 +190,7 @@ export const HeaderPolicyInput = ({ value: headerPolicy, onChange, isResponse }:
 
       {showPopup && (
         <Modal
-          title="设置 Header"
+          title={intl.formatMessage({ id: "header.title" })}
           open={true}
           onCancel={() => setShowPopup(false)}
           onOk={handleHeaderSave}

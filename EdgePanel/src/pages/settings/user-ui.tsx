@@ -2,12 +2,12 @@ import { useState, useEffect } from "react";
 import { Card, Form, Input, Select, Switch, Button, message } from "antd";
 import { FooterToolbar, PageContainer } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
-import { request, useLocation, useNavigate } from "@umijs/max";
+import { request, useIntl, useLocation, useNavigate } from "@umijs/max";
 import { TimeZoneSelector } from "@/components/SharedInput";
 import FileUploadInput from "@/components/FileUploadInput";
 import { settingQueryKeys } from "@/queries/keys";
 import { readUserUIConfig } from "@/services/settings";
-import { settingTabList } from "./_shared/settingTabList";
+import { useSettingTabs } from "./_shared/useSettingTabs";
 import { formatErrorMessage } from "@/utils";
 import { buildPageBreadcrumb } from "@/runtime/breadcrumbs";
 
@@ -44,6 +44,8 @@ interface UserUIConfigData {
 }
 
 const UserUIConfig = () => {
+  const intl = useIntl();
+  const settingTabList = useSettingTabs();
   const [form] = Form.useForm<UserUIConfigData>();
   const [submitting, setSubmitting] = useState(false);
   const location = useLocation();
@@ -75,7 +77,7 @@ const UserUIConfig = () => {
           valueJSON: JSON.stringify(values),
         },
       });
-      message.success("保存成功，修改在3分钟内生效。");
+      message.success(intl.formatMessage({ id: "settings.userSaveSucceeded" }));
     } catch (err) {
       console.error("保存失败:", err);
       message.error(formatErrorMessage("保存失败", err));
@@ -90,7 +92,7 @@ const UserUIConfig = () => {
         pathname: location.pathname,
         tabList: settingTabList,
       })}
-      header={{ title: "系统设置" }}
+      header={{ title: intl.formatMessage({ id: "settings.system" }) }}
       loading={pageContainerLoading}
       tabList={settingTabList}
       tabActiveKey={location.pathname}
@@ -98,21 +100,21 @@ const UserUIConfig = () => {
     >
       <Form form={form} layout="vertical" onFinish={onFinish}>
         {/* 用户系统设置 */}
-        <Card title="用户系统设置" style={{ marginBottom: 16 }}>
-          <Form.Item name="productName" label="产品名称">
-            <Input maxLength={100} placeholder="请输入产品名称" />
+        <Card title={intl.formatMessage({ id: "settings.userUi" })} style={{ marginBottom: 16 }}>
+          <Form.Item name="productName" label={intl.formatMessage({ id: "settings.productName" })}>
+            <Input maxLength={100} placeholder={intl.formatMessage({ id: "settings.enterProductName" })} />
           </Form.Item>
 
-          <Form.Item name="userSystemName" label="用户系统名称">
-            <Input maxLength={100} placeholder="请输入用户系统名称" />
+          <Form.Item name="userSystemName" label={intl.formatMessage({ id: "settings.userSystemName" })}>
+            <Input maxLength={100} placeholder={intl.formatMessage({ id: "settings.enterUserSystemName" })} />
           </Form.Item>
 
-          <Form.Item name="faviconFileId" label="浏览器图标">
-            <FileUploadInput accept="image/x-icon,image/png,image/svg+xml,image/ico" hint="上传图标" />
+          <Form.Item name="faviconFileId" label={intl.formatMessage({ id: "settings.favicon" })}>
+            <FileUploadInput accept="image/x-icon,image/png,image/svg+xml,image/ico" hint={intl.formatMessage({ id: "settings.uploadIcon" })} />
           </Form.Item>
 
-          <Form.Item name="logoFileId" label="Logo图">
-            <FileUploadInput accept="image/*" hint="上传Logo" />
+          <Form.Item name="logoFileId" label="Logo">
+            <FileUploadInput accept="image/*" hint={intl.formatMessage({ id: "settings.uploadLogo" })} />
           </Form.Item>
 
           {/*<Form.Item name="showVersion" label="显示版本号" valuePropName="checked" help="选中后，表示在系统名称后面加入版本号。">
@@ -158,72 +160,76 @@ const UserUIConfig = () => {
         </Card>
 
         {/* 网站相关设置 */}
-        <Card title="网站相关设置" style={{ marginBottom: 16, display: "none" }}>
+        <Card title={intl.formatMessage({ id: "settings.siteSettings" })} style={{ marginBottom: 16, display: "none" }}>
           <Form.Item
             name={["server", "checkCNAME"]}
-            label="自动检查CNAME"
+            label={intl.formatMessage({ id: "settings.checkCname" })}
             valuePropName="checked"
-            help="选中后，表示自动在网站列表中检查网站域名是否已正确解析到对应的CNAME。"
+            help={intl.formatMessage({ id: "settings.checkCnameHelp" })}
           >
             <Switch />
           </Form.Item>
         </Card>
 
         {/* 数据看板设置 */}
-        <Card title="数据看板设置" style={{ marginBottom: 16, display: "none" }}>
-          <Form.Item name="showTrafficCharts" label="显示流量相关数据和图表" valuePropName="checked">
+        <Card title={intl.formatMessage({ id: "settings.dashboardSettings" })} style={{ marginBottom: 16, display: "none" }}>
+          <Form.Item name="showTrafficCharts" label={intl.formatMessage({ id: "settings.showTrafficCharts" })} valuePropName="checked">
             <Switch />
           </Form.Item>
 
           <Form.Item
             name="showCacheInfoInTrafficCharts"
-            label="在流量图表中显示缓存相关信息"
+            label={intl.formatMessage({ id: "settings.showCacheInfo" })}
             valuePropName="checked"
-            help="选中后，表示在流量图表中显示缓存流量、缓存命中率等信息。"
+            help={intl.formatMessage({ id: "settings.showCacheInfoHelp" })}
           >
             <Switch />
           </Form.Item>
 
-          <Form.Item name="showBandwidthCharts" label="显示带宽相关数据和图表" valuePropName="checked">
+          <Form.Item name="showBandwidthCharts" label={intl.formatMessage({ id: "settings.showBandwidthCharts" })} valuePropName="checked">
             <Switch />
           </Form.Item>
         </Card>
 
         {/* 其他设置 */}
-        <Card title="其他设置" style={{ marginBottom: 16 }}>
-          <Form.Item name="timeZone" label="时区" help="用户系统显示时间使用的时区。">
+        <Card title={intl.formatMessage({ id: "settings.other" })} style={{ marginBottom: 16 }}>
+          <Form.Item
+            name="timeZone"
+            label={intl.formatMessage({ id: "settings.timeZone" })}
+            help={intl.formatMessage({ id: "settings.userTimeZoneHelp" })}
+          >
             <TimeZoneSelector />
           </Form.Item>
 
           <Form.Item
             name={["dnsResolver", "type"]}
-            label="使用的DNS解析库"
-            help="用户系统使用的DNS解析库；修改此项配置后，需要重启用户系统进程才会生效；通常不需要修改；如要修改，请在专家指导下进行。"
+            label={intl.formatMessage({ id: "settings.dnsResolver" })}
+            help={intl.formatMessage({ id: "settings.userDnsHelp" })}
           >
             <Select
               style={{ width: 160 }}
               options={[
-                { label: "默认", value: "default" },
+                { label: intl.formatMessage({ id: "common.default" }), value: "default" },
                 { label: "CGO", value: "cgo" },
-                { label: "Go原生", value: "goNative" },
+                { label: intl.formatMessage({ id: "settings.goNative" }), value: "goNative" },
               ]}
             />
           </Form.Item>
 
           <Form.Item
             name="clientIPHeaderNames"
-            label="自定义客户端IP报头"
-            help="可以通过此报头获取客户端IP，类似于 X-Forwarded-For X-Real-IP True-Client-IP Client-IP，用于使用反向代理访问用户系统的情形；如果有多个报头可以使用空格隔开。"
+            label={intl.formatMessage({ id: "settings.clientIPHeaders" })}
+            help={intl.formatMessage({ id: "settings.clientIPHeadersUserHelp" })}
           >
-            <Input placeholder="例如：X-Forwarded-For X-Real-IP" />
+            <Input placeholder={intl.formatMessage({ id: "settings.clientIPHeadersShortPlaceholder" })} />
           </Form.Item>
 
           {clientIPHeaderNames && (
             <Form.Item
               name="clientIPHeaderOnly"
-              label="仅从自定义报头中获取IP"
+              label={intl.formatMessage({ id: "settings.clientIPHeadersOnly" })}
               valuePropName="checked"
-              help="选中后，表示仅从自定义报头中获取IP，意味着客户端必须使用反向代理访问当前系统，不允许直接访问。"
+              help={intl.formatMessage({ id: "settings.clientIPHeadersOnlyHelp" })}
             >
               <Switch />
             </Form.Item>
@@ -232,7 +238,7 @@ const UserUIConfig = () => {
 
         <FooterToolbar>
           <Button type="primary" onClick={() => form.submit()} loading={submitting}>
-            保存
+            {intl.formatMessage({ id: "common.save" })}
           </Button>
         </FooterToolbar>
       </Form>

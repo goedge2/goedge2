@@ -1,7 +1,7 @@
 import { DeleteOutlined, EditOutlined, MinusCircleOutlined, PlusOutlined, RedoOutlined, SendOutlined } from "@ant-design/icons";
 import { PageContainer, ProTable, type ProColumns } from "@ant-design/pro-components";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Outlet, useLocation, useNavigate, useSearchParams } from "@umijs/max";
+import { Outlet, useIntl, useLocation, useNavigate, useSearchParams } from "@umijs/max";
 import {
   Button,
   Form,
@@ -219,8 +219,12 @@ function stringifyId(value: IdValue | undefined): string {
   return value == null ? "" : String(value);
 }
 
-function boolStatusTag(isOn: boolean) {
-  return isOn ? <Tag color="success">启用</Tag> : <Tag color="default">禁用</Tag>;
+function boolStatusTag(isOn: boolean, intl: ReturnType<typeof useIntl>) {
+  return isOn ? (
+    <Tag color="success">{intl.formatMessage({ id: "common.enable" })}</Tag>
+  ) : (
+    <Tag color="default">{intl.formatMessage({ id: "common.disable" })}</Tag>
+  );
 }
 
 function formatUnix(value?: IdValue): string {
@@ -232,14 +236,14 @@ function formatUnix(value?: IdValue): string {
   return dayjs.unix(numeric).format("YYYY-MM-DD HH:mm:ss");
 }
 
-function formatRate(rate?: { minutes?: number; count?: number }): string {
+function formatRate(rate: { minutes?: number; count?: number } | undefined, intl: ReturnType<typeof useIntl>): string {
   const minutes = Number(rate?.minutes ?? 0);
   const count = Number(rate?.count ?? 0);
   if (minutes <= 0 || count <= 0) {
     return "-";
   }
 
-  return `${minutes} 分钟 / ${count} 次`;
+  return intl.formatMessage({ id: "notifications.rateValue" }, { minutes, count });
 }
 
 function renderText(value?: string, placeholder = "-") {
@@ -251,22 +255,23 @@ function renderText(value?: string, placeholder = "-") {
   return <Typography.Text ellipsis={{ tooltip: text }}>{text}</Typography.Text>;
 }
 
-function getStatusTag(status: number) {
+function getStatusTag(status: number, intl: ReturnType<typeof useIntl>) {
   switch (status) {
     case 1:
-      return <Tag color="processing">发送中</Tag>;
+      return <Tag color="processing">{intl.formatMessage({ id: "notifications.sending" })}</Tag>;
     case 2:
-      return <Tag color="success">成功</Tag>;
+      return <Tag color="success">{intl.formatMessage({ id: "status.success" })}</Tag>;
     case 3:
-      return <Tag color="error">失败</Tag>;
+      return <Tag color="error">{intl.formatMessage({ id: "status.failed" })}</Tag>;
     default:
-      return <Tag>未知</Tag>;
+      return <Tag>{intl.formatMessage({ id: "common.unknown" })}</Tag>;
   }
 }
 
-function buildAdminOptions(admins?: AdminOptionRecord[]): SelectOption[] {
+function buildAdminOptions(admins: AdminOptionRecord[] | undefined, intl: ReturnType<typeof useIntl>): SelectOption[] {
   return (admins ?? []).map((admin) => ({
-    label: admin.fullname?.trim() || admin.username?.trim() || `管理员 ${admin.id}`,
+    label:
+      admin.fullname?.trim() || admin.username?.trim() || intl.formatMessage({ id: "notifications.adminFallback" }, { id: stringifyId(admin.id) }),
     value: stringifyId(admin.id),
   }));
 }
@@ -278,16 +283,20 @@ function buildGroupOptions(groups?: RecipientGroupRecord[]): SelectOption[] {
   }));
 }
 
-function buildMediaInstanceOptions(instances?: MessageMediaInstanceRecord[]): SelectOption[] {
+function buildMediaInstanceOptions(instances: MessageMediaInstanceRecord[] | undefined, intl: ReturnType<typeof useIntl>): SelectOption[] {
   return (instances ?? [])
     .filter((instance) => instance.isOn)
     .map((instance) => ({
-      label: instance.messageMedia?.name ? `${instance.name} (${instance.messageMedia.name})` : instance.name,
+      label: instance.messageMedia?.type
+        ? `${instance.name} (${intl.formatMessage({ id: `notifications.media.${instance.messageMedia.type}`, defaultMessage: instance.messageMedia.name || instance.messageMedia.type })})`
+        : instance.messageMedia?.name
+          ? `${instance.name} (${instance.messageMedia.name})`
+          : instance.name,
       value: stringifyId(instance.id),
     }));
 }
 
-function buildMediaTypeOptions(medias?: MessageMediaRecord[]): SelectOption[] {
+function buildMediaTypeOptions(medias: MessageMediaRecord[] | undefined, intl: ReturnType<typeof useIntl>): SelectOption[] {
   const enabledTypes = new Map<string, string>();
   for (const media of medias ?? []) {
     enabledTypes.set(media.type, media.name || mediaTypeLabels[media.type]);
@@ -296,7 +305,7 @@ function buildMediaTypeOptions(medias?: MessageMediaRecord[]): SelectOption[] {
   return (Object.keys(mediaTypeLabels) as MessageMediaType[])
     .filter((type) => enabledTypes.has(type))
     .map((type) => ({
-      label: enabledTypes.get(type) || mediaTypeLabels[type],
+      label: intl.formatMessage({ id: `notifications.media.${type}`, defaultMessage: enabledTypes.get(type) || mediaTypeLabels[type] }),
       value: type,
     }));
 }
@@ -337,6 +346,9 @@ function VariableListFields({
 }
 
 function MediaConfigFields({ mediaType, form }: { mediaType?: MessageMediaType; form: FormInstance<MediaFormValues> }) {
+  const intl = useIntl();
+  const text = (id: string, values?: Record<string, string>) => intl.formatMessage({ id }, values);
+  const variableValues = { user: "${MessageUser}", subject: "${MessageSubject}", body: "${MessageBody}" };
   const scriptType = (Form.useWatch(["configDrafts", "script", "scriptType"], form) as string | undefined) || "path";
 
   if (!mediaType) {
@@ -350,39 +362,44 @@ function MediaConfigFields({ mediaType, form }: { mediaType?: MessageMediaType; 
           <Form.Item
             name={["configDrafts", "email", "smtp"]}
             label="SMTP"
-            extra="只支持SSL（或TLS）连接，端口通常为：465或587。"
-            rules={[{ required: true, message: "请输入 SMTP 地址" }]}
+            extra={text("notifications.emailSslHelp")}
+            rules={[{ required: true, message: text("notifications.smtpRequired") }]}
           >
             <Input placeholder="smtp.example.com:465" />
           </Form.Item>
           <Form.Item
             name={["configDrafts", "email", "username"]}
-            label="账号"
-            extra="邮箱账号，比如 123456@qq.com。"
-            rules={[{ required: true, message: "请输入账号" }]}
+            label={text("notifications.account")}
+            extra={text("notifications.emailAccountHelp")}
+            rules={[{ required: true, message: text("notifications.accountRequired") }]}
           >
-            <Input placeholder="请输入 SMTP 账号" />
+            <Input placeholder={text("notifications.smtpAccount")} />
           </Form.Item>
           <Form.Item
             name={["configDrafts", "email", "password"]}
-            label="密码"
-            extra="账号对应的密码或者授权码（比如QQ邮箱就需要授权码）。"
-            rules={[{ required: true, message: "请输入密码" }]}
+            label={text("login.password")}
+            extra={text("notifications.emailPasswordHelp")}
+            rules={[{ required: true, message: text("login.passwordRequired") }]}
           >
-            <PasswordInput placeholder="请输入 SMTP 密码" />
+            <PasswordInput placeholder={text("notifications.smtpPassword")} />
           </Form.Item>
           <Form.Item
             name={["configDrafts", "email", "from"]}
-            label="发送者Email"
-            extra="默认和账号一致"
-            rules={[{ required: true, message: "请输入发件人地址" }]}
+            label={text("notifications.senderEmail")}
+            extra={text("notifications.senderDefault")}
+            rules={[{ required: true, message: text("notifications.senderAddress") }]}
           >
             <Input placeholder="ops@example.com" />
           </Form.Item>
-          <Form.Item name={["configDrafts", "email", "fromName"]} label="发送者名称">
+          <Form.Item name={["configDrafts", "email", "fromName"]} label={text("notifications.senderName")}>
             <Input placeholder="GoEdge" />
           </Form.Item>
-          <Form.Item name={["configDrafts", "email", "protocol"]} label="协议" rules={[{ required: true, message: "请选择协议" }]} initialValue="tls">
+          <Form.Item
+            name={["configDrafts", "email", "protocol"]}
+            label={text("notifications.protocol")}
+            rules={[{ required: true, message: text("notifications.selectProtocol") }]}
+            initialValue="tls"
+          >
             <Select
               options={[
                 { label: "TLS", value: "tls" },
@@ -399,20 +416,15 @@ function MediaConfigFields({ mediaType, form }: { mediaType?: MessageMediaType; 
           <Form.Item
             name={["configDrafts", "webHook", "url"]}
             label="URL"
-            extra={
-              <>
-                可以在URL中使用 <code>${"{MessageUser}"}</code>、<code>${"{MessageSubject}"}</code> 和 <code>${"{MessageBody}"}</code>{" "}
-                来代表接收人标识、标题和内容。
-              </>
-            }
-            rules={[{ required: true, message: "请输入 WebHook URL" }]}
+            extra={text("notifications.urlVariables", variableValues)}
+            rules={[{ required: true, message: text("notifications.webhookUrl") }]}
           >
             <Input placeholder="https://example.com/hook" />
           </Form.Item>
           <Form.Item
             name={["configDrafts", "webHook", "method"]}
-            label="请求方法"
-            extra="POST方式下会发送接收人标识、标题和内容。"
+            label={text("notifications.requestMethod")}
+            extra={text("notifications.postHelp")}
             initialValue="POST"
           >
             <Select
@@ -423,34 +435,34 @@ function MediaConfigFields({ mediaType, form }: { mediaType?: MessageMediaType; 
               ]}
             />
           </Form.Item>
-          <Form.Item name={["configDrafts", "webHook", "contentType"]} label="自定义内容" initialValue="params">
+          <Form.Item name={["configDrafts", "webHook", "contentType"]} label={text("notifications.customContent")} initialValue="params">
             <Select
               options={[
-                { label: "参数对", value: "params" },
-                { label: "文本内容", value: "body" },
+                { label: text("notifications.parameterPairs"), value: "params" },
+                { label: text("notifications.textContent"), value: "body" },
               ]}
             />
           </Form.Item>
-          <Form.Item label="自定义报头">
+          <Form.Item label={text("notifications.customHeaders")}>
             <VariableListFields
               name={["configDrafts", "webHook", "headers"]}
-              addLabel="添加 Header"
-              keyPlaceholder="Header 名称"
-              valuePlaceholder="Header 值"
+              addLabel={text("notifications.addHeader")}
+              keyPlaceholder={text("notifications.headerName")}
+              valuePlaceholder={text("notifications.headerValue")}
             />
           </Form.Item>
-          <Form.Item label="参数对">
-            <VariableListFields name={["configDrafts", "webHook", "params"]} addLabel="添加参数" keyPlaceholder="参数名" valuePlaceholder="参数值" />
+          <Form.Item label={text("notifications.parameterPairs")}>
+            <VariableListFields
+              name={["configDrafts", "webHook", "params"]}
+              addLabel={text("notifications.addParameter")}
+              keyPlaceholder={text("notifications.parameterName")}
+              valuePlaceholder={text("notifications.parameterValue")}
+            />
           </Form.Item>
           <Form.Item
             name={["configDrafts", "webHook", "body"]}
-            label="文本内容"
-            extra={
-              <>
-                内容中可以使用三个变量：<code>${"{MessageUser}"}</code>、<code>${"{MessageSubject}"}</code> 和 <code>${"{MessageBody}"}</code>
-                ，分别代表接收人标识、标题和内容。
-              </>
-            }
+            label={text("notifications.textContent")}
+            extra={text("notifications.bodyVariables", variableValues)}
           >
             <Input.TextArea rows={4} placeholder='{"subject":"${MessageSubject}","body":"${MessageBody}"}' />
           </Form.Item>
@@ -459,53 +471,46 @@ function MediaConfigFields({ mediaType, form }: { mediaType?: MessageMediaType; 
     case "script": {
       return (
         <>
-          <Form.Item name={["configDrafts", "script", "scriptType"]} label="脚本" initialValue="path">
+          <Form.Item name={["configDrafts", "script", "scriptType"]} label={text("notifications.script")} initialValue="path">
             <Select
               options={[
-                { label: "脚本文件", value: "path" },
-                { label: "脚本代码", value: "code" },
+                { label: text("notifications.scriptFile"), value: "path" },
+                { label: text("notifications.scriptCode"), value: "code" },
               ]}
             />
           </Form.Item>
-          <Form.Item name={["configDrafts", "script", "scriptLang"]} label="脚本语言">
+          <Form.Item name={["configDrafts", "script", "scriptLang"]} label={text("notifications.scriptLanguage")}>
             <Input placeholder="shell / python / powershell" />
           </Form.Item>
           {scriptType === "code" ? (
             <Form.Item
               name={["configDrafts", "script", "script"]}
-              label="脚本代码"
-              extra={
-                <>
-                  如果是Shell脚本，请不要忘记在头部添加 <em>#!脚本解释工具</em>，比如 <em>#!/bin/bash</em>。执行此脚本时，在脚本中可以使用
-                  <code>${"{MessageUser}"}</code>、<code>${"{MessageSubject}"}</code>、<code>${"{MessageBody}"}</code>{" "}
-                  三个环境变量分别代表通知的接收人标识、标题和内容。
-                </>
-              }
-              rules={[{ required: true, message: "请输入脚本代码" }]}
+              label={text("notifications.scriptCode")}
+              extra={text("notifications.scriptHelp", { ...variableValues, shebang: "#!/bin/bash" })}
+              rules={[{ required: true, message: text("notifications.scriptCodeRequired") }]}
             >
               <Input.TextArea rows={8} placeholder="#!/bin/sh" />
             </Form.Item>
           ) : (
             <Form.Item
               name={["configDrafts", "script", "path"]}
-              label="脚本文件"
-              extra={
-                <>
-                  如果是Shell脚本，请不要忘记在头部添加 <em>#!脚本解释工具</em>，比如 <em>#!/bin/bash</em>。执行此脚本时，在脚本中可以使用
-                  <code>${"{MessageUser}"}</code>、<code>${"{MessageSubject}"}</code>、<code>${"{MessageBody}"}</code>{" "}
-                  三个环境变量分别代表通知的接收人标识、标题和内容。
-                </>
-              }
-              rules={[{ required: true, message: "请输入脚本路径" }]}
+              label={text("notifications.scriptFile")}
+              extra={text("notifications.scriptHelp", { ...variableValues, shebang: "#!/bin/bash" })}
+              rules={[{ required: true, message: text("notifications.scriptPathRequired") }]}
             >
               <Input placeholder="/usr/local/bin/send-message.sh" />
             </Form.Item>
           )}
-          <Form.Item name={["configDrafts", "script", "cwd"]} label="当前工作目录（CWD）">
+          <Form.Item name={["configDrafts", "script", "cwd"]} label={text("notifications.workingDirectory")}>
             <Input placeholder="/tmp" />
           </Form.Item>
-          <Form.Item label="环境变量（ENV）">
-            <VariableListFields name={["configDrafts", "script", "env"]} addLabel="添加环境变量" keyPlaceholder="变量名" valuePlaceholder="变量值" />
+          <Form.Item label={text("notifications.environment")}>
+            <VariableListFields
+              name={["configDrafts", "script", "env"]}
+              addLabel={text("notifications.addEnvironment")}
+              keyPlaceholder={text("notifications.parameterName")}
+              valuePlaceholder={text("notifications.parameterValue")}
+            />
           </Form.Item>
         </>
       );
@@ -514,17 +519,16 @@ function MediaConfigFields({ mediaType, form }: { mediaType?: MessageMediaType; 
       return (
         <Form.Item
           name={["configDrafts", "dingTalk", "webHookURL"]}
-          label="Hook地址"
+          label={text("notifications.hookAddress")}
           extra={
             <>
-              填入自定义群机器人的Hook地址，
+              {text("notifications.customRobotHelp")}{" "}
               <a href="https://open.dingtalk.com/document/orgapp/custom-robot-access" target="_blank" rel="noreferrer">
-                获取方法
+                {text("notifications.getMethod")}
               </a>
-              。
             </>
           }
-          rules={[{ required: true, message: "请输入 Webhook" }]}
+          rules={[{ required: true, message: text("notifications.webhookRequired") }]}
         >
           <Input placeholder="https://oapi.dingtalk.com/robot/send?access_token=..." />
         </Form.Item>
@@ -532,36 +536,47 @@ function MediaConfigFields({ mediaType, form }: { mediaType?: MessageMediaType; 
     case "qyWeixin":
       return (
         <>
-          <Form.Item name={["configDrafts", "qyWeixin", "corporateId"]} label="企业ID" rules={[{ required: true, message: "请输入 CorporateId" }]}>
+          <Form.Item
+            name={["configDrafts", "qyWeixin", "corporateId"]}
+            label={text("notifications.corporateId")}
+            rules={[{ required: true, message: text("notifications.requiredValue", { name: "CorporateId" }) }]}
+          >
             <Input />
           </Form.Item>
-          <Form.Item name={["configDrafts", "qyWeixin", "agentId"]} label="应用AgentId" rules={[{ required: true, message: "请输入 AgentId" }]}>
+          <Form.Item
+            name={["configDrafts", "qyWeixin", "agentId"]}
+            label={text("notifications.agentId")}
+            rules={[{ required: true, message: text("notifications.requiredValue", { name: "AgentId" }) }]}
+          >
             <Input />
           </Form.Item>
-          <Form.Item name={["configDrafts", "qyWeixin", "appSecret"]} label="应用Secret" rules={[{ required: true, message: "请输入 AppSecret" }]}>
+          <Form.Item
+            name={["configDrafts", "qyWeixin", "appSecret"]}
+            label={text("notifications.appSecret")}
+            rules={[{ required: true, message: text("notifications.requiredValue", { name: "AppSecret" }) }]}
+          >
             <PasswordInput />
           </Form.Item>
           <Form.Item
             name={["configDrafts", "qyWeixin", "textFormat"]}
-            label="内容文本格式"
+            label={text("notifications.textFormat")}
             extra={
               <>
-                企业微信目前只支持少数的Markdown语法，
+                {text("notifications.markdownHelp")}{" "}
                 <a
                   href="https://work.weixin.qq.com/api/doc#90000/90135/90236/%E6%94%AF%E6%8C%81%E7%9A%84markdown%E8%AF%AD%E6%B3%95"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  点击这里了解
+                  {text("notifications.learnMore")}
                 </a>
-                。
               </>
             }
             initialValue="text"
           >
             <Select
               options={[
-                { label: "普通文本", value: "text" },
+                { label: text("notifications.plainText"), value: "text" },
                 { label: "Markdown", value: "markdown" },
               ]}
             />
@@ -573,37 +588,35 @@ function MediaConfigFields({ mediaType, form }: { mediaType?: MessageMediaType; 
         <>
           <Form.Item
             name={["configDrafts", "qyWeixinRobot", "webHookURL"]}
-            label="WebHook地址"
+            label={text("notifications.hookAddress")}
             extra={
               <>
-                填入自定义群机器人的WebHook地址，
+                {text("notifications.customRobotHelp")}{" "}
                 <a href="https://open.work.weixin.qq.com/help2/pc/14931" target="_blank" rel="noreferrer">
-                  获取方法
+                  {text("notifications.getMethod")}
                 </a>
-                。
               </>
             }
-            rules={[{ required: true, message: "请输入 Webhook" }]}
+            rules={[{ required: true, message: text("notifications.webhookRequired") }]}
           >
             <Input placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..." />
           </Form.Item>
           <Form.Item
             name={["configDrafts", "qyWeixinRobot", "textFormat"]}
-            label="内容文本格式"
+            label={text("notifications.textFormat")}
             extra={
               <>
-                企业微信目前只支持少数的Markdown语法，
+                {text("notifications.markdownHelp")}{" "}
                 <a href="https://work.weixin.qq.com/api/doc#90000/90135/91760/markdown%E7%B1%BB%E5%9E%8B" target="_blank" rel="noreferrer">
-                  点击这里了解
+                  {text("notifications.learnMore")}
                 </a>
-                。
               </>
             }
             initialValue="text"
           >
             <Select
               options={[
-                { label: "普通文本", value: "text" },
+                { label: text("notifications.plainText"), value: "text" },
                 { label: "Markdown", value: "markdown" },
               ]}
             />
@@ -615,50 +628,42 @@ function MediaConfigFields({ mediaType, form }: { mediaType?: MessageMediaType; 
         <>
           <Form.Item
             name={["configDrafts", "aliyunSms", "sign"]}
-            label="签名名称"
-            extra="已经审核通过的短信签名名称"
-            rules={[{ required: true, message: "请输入短信签名" }]}
+            label={text("notifications.smsSign")}
+            extra={text("notifications.smsSignHelp")}
+            rules={[{ required: true, message: text("notifications.smsSignRequired") }]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name={["configDrafts", "aliyunSms", "templateCode"]}
-            label="模板CODE"
-            extra="已经审核通过的模板CODE"
-            rules={[{ required: true, message: "请输入模板 Code" }]}
+            label={text("notifications.templateCode")}
+            extra={text("notifications.templateHelp")}
+            rules={[{ required: true, message: text("notifications.templateRequired") }]}
           >
-            <Input placeholder="类似于 SMS_12345" />
+            <Input placeholder={text("notifications.exampleTemplate")} />
           </Form.Item>
           <Form.Item
             name={["configDrafts", "aliyunSms", "accessKeyId"]}
             label="AccessKey ID"
-            extra="在阿里云控制台中的访问控制中某个用户的AccessKey ID"
-            rules={[{ required: true, message: "请输入 AccessKeyId" }]}
+            extra={text("notifications.accessIdHelp")}
+            rules={[{ required: true, message: text("notifications.requiredValue", { name: "AccessKeyId" }) }]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name={["configDrafts", "aliyunSms", "accessKeySecret"]}
             label="AccessKey Secret"
-            extra="在阿里云控制台中的访问控制中某个用户的AccessKey Secret，和上面的AccessKey ID匹配"
-            rules={[{ required: true, message: "请输入 AccessKeySecret" }]}
+            extra={text("notifications.accessSecretHelp")}
+            rules={[{ required: true, message: text("notifications.requiredValue", { name: "AccessKeySecret" }) }]}
           >
             <PasswordInput />
           </Form.Item>
-          <Form.Item
-            label="模板变量"
-            extra={
-              <>
-                模板中使用的变量，在变量中可以使用 <code>${"{MessageUser}"}</code>、<code>${"{MessageSubject}"}</code>、
-                <code>${"{MessageBody}"}</code> 来代表接收人标识、标题和内容。
-              </>
-            }
-          >
+          <Form.Item label={text("notifications.templateVariables")} extra={text("notifications.templateVariableHelp", variableValues)}>
             <VariableListFields
               name={["configDrafts", "aliyunSms", "variables"]}
-              addLabel="添加变量"
-              keyPlaceholder="变量名"
-              valuePlaceholder="变量值"
+              addLabel={text("notifications.addVariable")}
+              keyPlaceholder={text("notifications.parameterName")}
+              valuePlaceholder={text("notifications.parameterValue")}
             />
           </Form.Item>
         </>
@@ -668,28 +673,16 @@ function MediaConfigFields({ mediaType, form }: { mediaType?: MessageMediaType; 
         <>
           <Form.Item
             name={["configDrafts", "telegram", "token"]}
-            label="机器人Token"
-            extra={
-              <>
-                在创建机器人的时候可以获得，类似于 <code>123456:AAAA-AAAAAAAAAAAAAAAAAAAA</code>，可以向 <code>@BotFather</code> 发送{" "}
-                <code>/newbot</code> 指令创建新的机器人。
-              </>
-            }
-            rules={[{ required: true, message: "请输入 Telegram Token" }]}
+            label={text("notifications.botToken")}
+            extra={text("notifications.botTokenHelp", { example: "123456:AAAA-AAAAAAAAAAAAAAAAAAAA" })}
+            rules={[{ required: true, message: text("notifications.telegramTokenRequired") }]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name={["configDrafts", "telegram", "proxyUrl"]}
-            label="代理服务"
-            extra={
-              <>
-                可选项，仅当API节点所在服务器无法直接连接Telegram API时填写；测试是否能够连接Telegram API的方法：
-                <code>curl https://api.telegram.org</code>
-                出现2XX、3XX、4XX之类提示时说明能够直接连接；如果你设置了代理，请使用 <code>curl -x "你的代理服务地址" https://api.telegram.org</code>{" "}
-                来测试你的代理是否可用。
-              </>
-            }
+            label={text("notifications.proxy")}
+            extra={`${text("notifications.proxyHelp")} ${text("notifications.proxyTestHelp", { direct: "curl https://api.telegram.org", proxy: 'curl -x "<proxy>" https://api.telegram.org' })}`}
           >
             <Input placeholder="socks5://127.0.0.1:7890" />
           </Form.Item>
@@ -717,6 +710,8 @@ function RecipientModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const [form] = Form.useForm<RecipientFormValues>();
   const [submitting, setSubmitting] = useState(false);
   const [removingReceiverId, setRemovingReceiverId] = useState<string>();
@@ -776,7 +771,7 @@ function RecipientModal({
       }
       onSuccess();
     } catch (error) {
-      message.error(formatErrorMessage(record ? "修改接收人失败" : "创建接收人失败", error));
+      message.error(formatErrorMessage(text(record ? "notifications.editRecipientFailed" : "notifications.createRecipientFailed"), error));
     } finally {
       setSubmitting(false);
     }
@@ -792,9 +787,9 @@ function RecipientModal({
       setRemovingReceiverId(key);
       await deleteMessageReceiver({ messageReceiverId: key });
       await queryClient.invalidateQueries({ queryKey: messageQueryKeys.recipientReceivers(stringifyId(record.id)) });
-      message.success("已取消关联");
+      message.success(text("notifications.unlinked"));
     } catch (error) {
-      message.error(formatErrorMessage("取消关联失败", error));
+      message.error(formatErrorMessage(text("notifications.unlinkFailed"), error));
     } finally {
       setRemovingReceiverId(undefined);
     }
@@ -802,7 +797,7 @@ function RecipientModal({
 
   return (
     <Modal
-      title={record ? "修改接收人" : "创建接收人"}
+      title={text(record ? "notifications.editRecipient" : "notifications.createRecipient")}
       open
       onCancel={onClose}
       onOk={() => form.submit()}
@@ -811,47 +806,52 @@ function RecipientModal({
       width={modalWidth}
     >
       <Form form={form} layout="vertical" initialValues={initialValues} onFinish={onFinish}>
-        <Form.Item name="adminId" label="系统用户" extra="选择关联的系统用户。" rules={[{ required: true, message: "请选择管理员" }]}>
-          <Select showSearch optionFilterProp="label" options={adminOptions} placeholder="请选择管理员" />
+        <Form.Item
+          name="adminId"
+          label={text("notifications.systemUser")}
+          extra={text("notifications.chooseSystemUser")}
+          rules={[{ required: true, message: text("notifications.selectAdmin") }]}
+        >
+          <Select showSearch optionFilterProp="label" options={adminOptions} placeholder={text("notifications.selectAdmin")} />
         </Form.Item>
-        <Form.Item name="messageMediaInstanceId" label="媒介" rules={[{ required: true, message: "请选择媒介实例" }]}>
-          <Select showSearch optionFilterProp="label" options={mediaInstanceOptions} placeholder="请选择媒介实例" />
+        <Form.Item name="messageMediaInstanceId" label={text("page.media")} rules={[{ required: true, message: text("notifications.selectMedia") }]}>
+          <Select showSearch optionFilterProp="label" options={mediaInstanceOptions} placeholder={text("notifications.selectMedia")} />
         </Form.Item>
-        <Form.Item name="messageRecipientGroupIds" label="分组" extra="选择当前接收人所属分组。">
-          <Select mode="multiple" options={groupOptions} placeholder="请选择分组" />
+        <Form.Item name="messageRecipientGroupIds" label={text("notifications.group")} extra={text("notifications.chooseGroups")}>
+          <Select mode="multiple" options={groupOptions} placeholder={text("notifications.selectGroup")} />
         </Form.Item>
-        <Form.Item name="user" label="接收人标识" extra={userDescription || undefined} rules={[{ required: true, message: "请输入接收人标识" }]}>
-          <Input placeholder="邮箱 / 手机号 / Telegram Chat ID" />
+        <Form.Item
+          name="user"
+          label={text("notifications.recipientId")}
+          extra={userDescription || undefined}
+          rules={[{ required: true, message: text("notifications.enterRecipient") }]}
+        >
+          <Input placeholder={text("notifications.recipientPlaceholder")} />
         </Form.Item>
         <Space style={{ display: "flex" }} size={16}>
-          <Form.Item name="timeFrom" label="开始时间" style={{ flex: 1 }} extra=" ">
+          <Form.Item name="timeFrom" label={text("notifications.startTime")} style={{ flex: 1 }} extra=" ">
             <Input placeholder="09:00" />
           </Form.Item>
-          <Form.Item
-            name="timeTo"
-            label="结束时间"
-            extra="24小时制，即小时从0到23。如果填写了发送时间，系统只会在这个时间段内给当前接收人发送消息。"
-            style={{ flex: 1 }}
-          >
+          <Form.Item name="timeTo" label={text("notifications.endTime")} extra={text("notifications.timeHelp")} style={{ flex: 1 }}>
             <Input placeholder="18:00" />
           </Form.Item>
         </Space>
-        <Form.Item name="description" label="备注">
-          <Input.TextArea rows={3} placeholder="备注信息" />
+        <Form.Item name="description" label={text("notifications.note")}>
+          <Input.TextArea rows={3} placeholder={text("notifications.notePlaceholder")} />
         </Form.Item>
-        <Form.Item name="isOn" label="启用当前接收人" valuePropName="checked">
+        <Form.Item name="isOn" label={text("notifications.enableRecipient")} valuePropName="checked">
           <Switch />
         </Form.Item>
 
         {record?.id ? (
           <div style={{ marginTop: 8 }}>
             <Typography.Title level={5} style={{ marginBottom: 8 }}>
-              关联的 CDN 集群
+              {text("notifications.linkedClusters")}
             </Typography.Title>
             {receiversQuery.isPending || receiversQuery.isFetching ? (
-              <Typography.Text type="secondary">加载中...</Typography.Text>
+              <Typography.Text type="secondary">{text("common.loading")}</Typography.Text>
             ) : clusterReceivers.length === 0 ? (
-              <Typography.Text type="secondary">暂时还没有关联的 CDN 集群。</Typography.Text>
+              <Typography.Text type="secondary">{text("notifications.noClusters")}</Typography.Text>
             ) : (
               <div style={{ maxHeight: 240, overflowY: "auto", paddingRight: 4 }}>
                 <Space direction="vertical" size={8} style={{ width: "100%" }}>
@@ -871,10 +871,12 @@ function RecipientModal({
                           padding: "8px 12px",
                         }}
                       >
-                        <a href={`#/clusters/${clusterId}/settings`}>{receiver.clusterName || `集群 #${clusterId}`}</a>
-                        <Popconfirm title="确定取消当前接收人和集群的关联吗？" onConfirm={() => handleDeleteReceiver(receiver.id)}>
+                        <a href={`#/clusters/${clusterId}/settings`}>
+                          {receiver.clusterName || intl.formatMessage({ id: "notifications.clusterFallback" }, { id: clusterId })}
+                        </a>
+                        <Popconfirm title={text("notifications.unlinkConfirm")} onConfirm={() => handleDeleteReceiver(receiver.id)}>
                           <Button type="link" danger loading={removingReceiverId === receiverId} style={{ paddingInline: 0 }}>
-                            取消
+                            {text("common.cancel")}
                           </Button>
                         </Popconfirm>
                       </Space>
@@ -891,6 +893,9 @@ function RecipientModal({
 }
 
 function RecipientTestModal({ record, onClose }: { record: RecipientRecord; onClose: () => void }) {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
+  const [initialValues] = useState(() => ({ subject: text("notifications.testSubject"), body: text("notifications.testBody") }));
   const [form] = Form.useForm<TestSendValues>();
   const [submitting, setSubmitting] = useState(false);
 
@@ -903,28 +908,40 @@ function RecipientTestModal({ record, onClose }: { record: RecipientRecord; onCl
         body: values.body || "",
       });
       if (result?.isOk === false) {
-        Modal.error({ title: "测试发送失败", content: result.error || "发送失败" });
+        Modal.error({ title: text("notifications.testFailed"), content: result.error || text("common.sendFailed") });
         return;
       }
-      Modal.success({ title: "测试发送成功", content: result?.response || "已发送测试消息" });
+      Modal.success({ title: text("notifications.testSuccess"), content: result?.response || text("notifications.testSent") });
       onClose();
     } catch (error) {
-      message.error(formatErrorMessage("测试发送失败", error));
+      message.error(formatErrorMessage(text("notifications.testFailed"), error));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <Modal title="测试发送" open onCancel={onClose} onOk={() => form.submit()} confirmLoading={submitting} destroyOnHidden width={modalWidth}>
-      <Form form={form} layout="vertical" initialValues={{ subject: "测试消息", body: "这是一条测试消息。" }} onFinish={onFinish}>
-        <Form.Item label="接收人标识" extra={record.messageMediaInstance?.messageMedia?.userDescription || undefined}>
+    <Modal
+      title={text("notifications.testSend")}
+      open
+      onCancel={onClose}
+      onOk={() => form.submit()}
+      confirmLoading={submitting}
+      destroyOnHidden
+      width={modalWidth}
+    >
+      <Form form={form} layout="vertical" initialValues={initialValues} onFinish={onFinish}>
+        <Form.Item label={text("notifications.recipientId")} extra={record.messageMediaInstance?.messageMedia?.userDescription || undefined}>
           <Input value={record.user} disabled />
         </Form.Item>
-        <Form.Item name="subject" label="通知标题" rules={[{ required: true, message: "请输入主题" }]}>
+        <Form.Item
+          name="subject"
+          label={text("notifications.notificationSubject")}
+          rules={[{ required: true, message: text("notifications.enterSubject") }]}
+        >
           <Input />
         </Form.Item>
-        <Form.Item name="body" label="通知内容" rules={[{ required: true, message: "请输入内容" }]}>
+        <Form.Item name="body" label={text("notifications.notificationBody")} rules={[{ required: true, message: text("notifications.enterBody") }]}>
           <Input.TextArea rows={4} />
         </Form.Item>
       </Form>
@@ -933,6 +950,8 @@ function RecipientTestModal({ record, onClose }: { record: RecipientRecord; onCl
 }
 
 function RecipientGroupModal({ record, onClose, onSuccess }: { record?: RecipientGroupRecord; onClose: () => void; onSuccess: () => void }) {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const [form] = Form.useForm<{ name?: string; isOn?: boolean }>();
   const [submitting, setSubmitting] = useState(false);
 
@@ -952,7 +971,7 @@ function RecipientGroupModal({ record, onClose, onSuccess }: { record?: Recipien
       }
       onSuccess();
     } catch (error) {
-      message.error(formatErrorMessage(record ? "修改接收人分组失败" : "创建接收人分组失败", error));
+      message.error(formatErrorMessage(text(record ? "notifications.editGroupFailed" : "notifications.createGroupFailed"), error));
     } finally {
       setSubmitting(false);
     }
@@ -960,7 +979,7 @@ function RecipientGroupModal({ record, onClose, onSuccess }: { record?: Recipien
 
   return (
     <Modal
-      title={record ? "修改接收人分组" : "创建接收人分组"}
+      title={text(record ? "notifications.editGroup" : "notifications.createGroupTitle")}
       open
       onCancel={onClose}
       onOk={() => form.submit()}
@@ -969,11 +988,11 @@ function RecipientGroupModal({ record, onClose, onSuccess }: { record?: Recipien
       width={modalWidth}
     >
       <Form form={form} layout="vertical" initialValues={{ name: record?.name || "", isOn: record?.isOn ?? true }} onFinish={onFinish}>
-        <Form.Item name="name" label="分组名称" rules={[{ required: true, message: "请输入分组名称" }]}>
+        <Form.Item name="name" label={text("common.groupName")} rules={[{ required: true, message: text("notifications.enterGroup") }]}>
           <Input />
         </Form.Item>
         {record ? (
-          <Form.Item name="isOn" label="启用当前分组" valuePropName="checked">
+          <Form.Item name="isOn" label={text("notifications.enableGroup")} valuePropName="checked">
             <Switch />
           </Form.Item>
         ) : null}
@@ -993,6 +1012,8 @@ function MediaInstanceModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const [form] = Form.useForm<MediaFormValues>();
   const [submitting, setSubmitting] = useState(false);
   const activeMediaType =
@@ -1016,7 +1037,7 @@ function MediaInstanceModal({
     try {
       const mediaType = values.mediaType;
       if (!mediaType) {
-        message.error("请选择媒介类型");
+        message.error(text("notifications.selectMediaType"));
         return;
       }
 
@@ -1038,7 +1059,7 @@ function MediaInstanceModal({
       }
       onSuccess();
     } catch (error) {
-      message.error(formatErrorMessage(record ? "修改媒介实例失败" : "创建媒介实例失败", error));
+      message.error(formatErrorMessage(text(record ? "notifications.editMediaFailed" : "notifications.createMediaFailed"), error));
     } finally {
       setSubmitting(false);
     }
@@ -1046,7 +1067,7 @@ function MediaInstanceModal({
 
   return (
     <Modal
-      title={record ? "修改媒介实例" : "创建媒介实例"}
+      title={text(record ? "notifications.editMedia" : "notifications.createMediaTitle")}
       open
       onCancel={onClose}
       onOk={() => form.submit()}
@@ -1055,31 +1076,36 @@ function MediaInstanceModal({
       width={modalWidth}
     >
       <Form form={form} layout="vertical" initialValues={initialValues} onFinish={onFinish}>
-        <Form.Item name="name" label="媒介名称" extra="给当前媒介填写一个容易识别的名称。" rules={[{ required: true, message: "请输入名称" }]}>
-          <Input placeholder="告警邮件" />
+        <Form.Item
+          name="name"
+          label={text("notifications.mediaName")}
+          extra={text("notifications.mediaNameHelp")}
+          rules={[{ required: true, message: text("cluster.enterName") }]}
+        >
+          <Input placeholder={text("notifications.mediaNameExample")} />
         </Form.Item>
-        <Form.Item name="mediaType" label="媒介类型" rules={[{ required: true, message: "请选择媒介类型" }]}>
+        <Form.Item
+          name="mediaType"
+          label={text("notifications.mediaType")}
+          rules={[{ required: true, message: text("notifications.selectMediaType") }]}
+        >
           <Select options={mediaTypeOptions} />
         </Form.Item>
-        <Form.Item name="description" label="备注">
-          <Input.TextArea rows={3} placeholder="媒介说明" />
+        <Form.Item name="description" label={text("notifications.note")}>
+          <Input.TextArea rows={3} placeholder={text("notifications.mediaDescription")} />
         </Form.Item>
         <Space style={{ display: "flex" }} size={16}>
-          <Form.Item name="rateCount" label="发送频率（次）" extra="用来限制此媒介在统计周期内最多可发送的次数。" style={{ flex: 1 }}>
+          <Form.Item name="rateCount" label={text("notifications.rateCount")} extra={text("notifications.rateCountHelp")} style={{ flex: 1 }}>
             <InputNumber min={0} style={{ width: "100%" }} placeholder="3" />
           </Form.Item>
-          <Form.Item name="rateMinutes" label="发送频率（分钟）" extra="用来限制此媒介的发送频率，防止短时间内消息数量过载。" style={{ flex: 1 }}>
+          <Form.Item name="rateMinutes" label={text("notifications.rateMinutes")} extra={text("notifications.rateMinutesHelp")} style={{ flex: 1 }}>
             <InputNumber min={0} style={{ width: "100%" }} placeholder="15" />
           </Form.Item>
         </Space>
-        <Form.Item
-          name="hashLife"
-          label="忽略相似消息周期"
-          extra="可以在这个时间内忽略相似消息，防止短时间内消息数量过载。不填或者为0，表示默认为60秒。"
-        >
+        <Form.Item name="hashLife" label={text("notifications.hashLife")} extra={text("notifications.hashLifeHelp")}>
           <InputNumber min={0} style={{ width: "100%" }} />
         </Form.Item>
-        <Form.Item name="isOn" label="启用当前媒介" valuePropName="checked">
+        <Form.Item name="isOn" label={text("notifications.enableMedia")} valuePropName="checked">
           <Switch />
         </Form.Item>
         <MediaConfigFields mediaType={activeMediaType} form={form} />
@@ -1089,6 +1115,9 @@ function MediaInstanceModal({
 }
 
 function MediaTestModal({ record, onClose }: { record: MessageMediaInstanceRecord; onClose: () => void }) {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
+  const [initialValues] = useState(() => ({ subject: text("notifications.testSubject"), body: text("notifications.testBody") }));
   const [form] = Form.useForm<TestSendValues>();
   const [submitting, setSubmitting] = useState(false);
 
@@ -1096,7 +1125,7 @@ function MediaTestModal({ record, onClose }: { record: MessageMediaInstanceRecor
     try {
       const mediaType = record.messageMedia?.type;
       if (!mediaType) {
-        message.error("媒介类型不存在");
+        message.error(text("notifications.mediaTypeMissing"));
         return;
       }
 
@@ -1109,31 +1138,43 @@ function MediaTestModal({ record, onClose }: { record: MessageMediaInstanceRecor
         body: values.body || "",
       });
       if (result?.isOk === false) {
-        Modal.error({ title: "测试发送失败", content: result.error || "发送失败" });
+        Modal.error({ title: text("notifications.testFailed"), content: result.error || text("common.sendFailed") });
         return;
       }
-      Modal.success({ title: "测试发送成功", content: result?.response || "已发送测试消息" });
+      Modal.success({ title: text("notifications.testSuccess"), content: result?.response || text("notifications.testSent") });
       onClose();
     } catch (error) {
-      message.error(formatErrorMessage("测试发送失败", error));
+      message.error(formatErrorMessage(text("notifications.testFailed"), error));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <Modal title="测试发送" open onCancel={onClose} onOk={() => form.submit()} confirmLoading={submitting} destroyOnHidden width={modalWidth}>
-      <Form form={form} layout="vertical" initialValues={{ subject: "测试消息", body: "这是一条测试消息。" }} onFinish={onFinish}>
-        <Form.Item label="媒介实例">
+    <Modal
+      title={text("notifications.testSend")}
+      open
+      onCancel={onClose}
+      onOk={() => form.submit()}
+      confirmLoading={submitting}
+      destroyOnHidden
+      width={modalWidth}
+    >
+      <Form form={form} layout="vertical" initialValues={initialValues} onFinish={onFinish}>
+        <Form.Item label={text("notifications.mediaInstance")}>
           <Input value={record.name} disabled />
         </Form.Item>
-        <Form.Item name="user" label="接收人标识" extra={record.messageMedia?.userDescription || undefined}>
-          <Input placeholder="邮箱 / 手机号 / Telegram Chat ID" />
+        <Form.Item name="user" label={text("notifications.recipientId")} extra={record.messageMedia?.userDescription || undefined}>
+          <Input placeholder={text("notifications.recipientPlaceholder")} />
         </Form.Item>
-        <Form.Item name="subject" label="通知标题" rules={[{ required: true, message: "请输入主题" }]}>
+        <Form.Item
+          name="subject"
+          label={text("notifications.notificationSubject")}
+          rules={[{ required: true, message: text("notifications.enterSubject") }]}
+        >
           <Input />
         </Form.Item>
-        <Form.Item name="body" label="通知内容" rules={[{ required: true, message: "请输入内容" }]}>
+        <Form.Item name="body" label={text("notifications.notificationBody")} rules={[{ required: true, message: text("notifications.enterBody") }]}>
           <Input.TextArea rows={4} />
         </Form.Item>
       </Form>
@@ -1152,6 +1193,8 @@ function DirectSendTaskModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const [form] = Form.useForm<DirectSendValues>();
   const [submitting, setSubmitting] = useState(false);
 
@@ -1165,31 +1208,47 @@ function DirectSendTaskModal({
         body: values.body || "",
       });
       if (result?.isOk === false) {
-        Modal.error({ title: "发送失败", content: result.error || "发送失败" });
+        Modal.error({ title: text("common.sendFailed"), content: result.error || text("common.sendFailed") });
         return;
       }
-      Modal.success({ title: "发送成功", content: result?.response || "消息已发送" });
+      Modal.success({ title: text("notifications.sendSuccess"), content: result?.response || text("notifications.messageSent") });
       onSuccess();
     } catch (error) {
-      message.error(formatErrorMessage("发送消息失败", error));
+      message.error(formatErrorMessage(text("notifications.sendMessageFailed"), error));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <Modal title="直接发送消息" open onCancel={onClose} onOk={() => form.submit()} confirmLoading={submitting} destroyOnHidden width={modalWidth}>
+    <Modal
+      title={text("notifications.directSendTitle")}
+      open
+      onCancel={onClose}
+      onOk={() => form.submit()}
+      confirmLoading={submitting}
+      destroyOnHidden
+      width={modalWidth}
+    >
       <Form form={form} layout="vertical" initialValues={initialValues} onFinish={onFinish}>
-        <Form.Item name="messageMediaInstanceId" label="媒介实例" rules={[{ required: true, message: "请选择媒介实例" }]}>
-          <Select showSearch optionFilterProp="label" options={mediaInstanceOptions} placeholder="请选择媒介实例" />
+        <Form.Item
+          name="messageMediaInstanceId"
+          label={text("notifications.mediaInstance")}
+          rules={[{ required: true, message: text("notifications.selectMedia") }]}
+        >
+          <Select showSearch optionFilterProp="label" options={mediaInstanceOptions} placeholder={text("notifications.selectMedia")} />
         </Form.Item>
-        <Form.Item name="user" label="接收人标识">
-          <Input placeholder="邮箱 / 手机号 / Telegram Chat ID" />
+        <Form.Item name="user" label={text("notifications.recipientId")}>
+          <Input placeholder={text("notifications.recipientPlaceholder")} />
         </Form.Item>
-        <Form.Item name="subject" label="通知标题" rules={[{ required: true, message: "请输入主题" }]}>
+        <Form.Item
+          name="subject"
+          label={text("notifications.notificationSubject")}
+          rules={[{ required: true, message: text("notifications.enterSubject") }]}
+        >
           <Input />
         </Form.Item>
-        <Form.Item name="body" label="通知内容" rules={[{ required: true, message: "请输入内容" }]}>
+        <Form.Item name="body" label={text("notifications.notificationBody")} rules={[{ required: true, message: text("notifications.enterBody") }]}>
           <Input.TextArea rows={4} />
         </Form.Item>
       </Form>
@@ -1198,6 +1257,7 @@ function DirectSendTaskModal({
 }
 
 export function NotificationRecipientsLayout() {
+  const intl = useIntl();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -1206,14 +1266,18 @@ export function NotificationRecipientsLayout() {
     recipientTabList.find((item) => location.pathname.startsWith(`${item.key}/`))?.key ||
     "/admins/recipients";
 
+  const localizedTabs = recipientTabList.map((item, index) => ({
+    ...item,
+    tab: intl.formatMessage({ id: ["page.recipients", "page.recipientGroups", "page.media", "page.sendLogs", "page.taskQueue"][index] }),
+  }));
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({
         pathname: location.pathname,
-        tabList: recipientTabList,
+        tabList: localizedTabs,
       })}
-      header={{ title: "通知媒介" }}
-      tabList={recipientTabList as unknown as { key: string; tab: string }[]}
+      header={{ title: intl.formatMessage({ id: "notifications.title" }) }}
+      tabList={localizedTabs}
       tabActiveKey={activeKey}
       onTabChange={(key) => navigate(key)}
     >
@@ -1223,6 +1287,8 @@ export function NotificationRecipientsLayout() {
 }
 
 export function NotificationRecipientsPage() {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const [searchParams, setSearchParams] = useSearchParams();
   const defaultPageSize = useDefaultPageSize();
   const effectiveSearchParams = withDefaultPageSize(searchParams, defaultPageSize);
@@ -1271,14 +1337,14 @@ export function NotificationRecipientsPage() {
       ),
   });
 
-  const adminOptions = useMemo(() => buildAdminOptions(adminsQuery.data?.admins as AdminOptionRecord[] | undefined), [adminsQuery.data]);
+  const adminOptions = useMemo(() => buildAdminOptions(adminsQuery.data?.admins as AdminOptionRecord[] | undefined, intl), [adminsQuery.data, intl]);
   const groupOptions = useMemo(
     () => buildGroupOptions(groupsQuery.data?.messageRecipientGroups as RecipientGroupRecord[] | undefined),
     [groupsQuery.data],
   );
   const mediaInstanceOptions = useMemo(
-    () => buildMediaInstanceOptions(mediaInstancesQuery.data?.messageMediaInstances as MessageMediaInstanceRecord[] | undefined),
-    [mediaInstancesQuery.data],
+    () => buildMediaInstanceOptions(mediaInstancesQuery.data?.messageMediaInstances as MessageMediaInstanceRecord[] | undefined, intl),
+    [mediaInstancesQuery.data, intl],
   );
 
   const reload = () => void queryClient.invalidateQueries({ queryKey: messageQueryKeys.recipientsBase() });
@@ -1292,13 +1358,13 @@ export function NotificationRecipientsPage() {
 
   const columns: ProColumns<RecipientRecord>[] = [
     {
-      title: "关键词",
+      title: text("common.keyword"),
       dataIndex: "keyword",
       hideInTable: true,
-      fieldProps: { placeholder: "搜索接收人或备注" },
+      fieldProps: { placeholder: text("notifications.searchRecipient") },
     },
     {
-      title: "管理员",
+      title: text("notifications.admin"),
       dataIndex: "adminId",
       hideInTable: true,
       valueType: "select",
@@ -1307,81 +1373,81 @@ export function NotificationRecipientsPage() {
         showSearch: true,
         optionFilterProp: "label",
         options: adminOptions,
-        placeholder: "筛选管理员",
+        placeholder: text("notifications.filterAdmin"),
       },
     },
     {
-      title: "分组",
+      title: text("notifications.group"),
       dataIndex: "messageRecipientGroupId",
       hideInTable: true,
       valueType: "select",
       fieldProps: {
         allowClear: true,
         options: groupOptions,
-        placeholder: "筛选分组",
+        placeholder: text("notifications.filterGroup"),
       },
     },
     {
-      title: "管理员",
+      title: text("notifications.admin"),
       key: "admin",
       search: false,
       render: (_, record) => record.admin?.fullname || record.admin?.username || "-",
     },
     {
-      title: "媒介实例",
+      title: text("notifications.mediaInstance"),
       key: "messageMediaInstance",
       search: false,
       render: (_, record) => record.messageMediaInstance?.name || "-",
     },
     {
-      title: "接收人标识",
+      title: text("notifications.recipientId"),
       dataIndex: "user",
       search: false,
       render: (_, record) => renderText(record.user),
     },
     {
-      title: "分组",
+      title: text("notifications.group"),
       key: "groups",
       search: false,
       render: (_, record) => (record.messageRecipientGroups?.length ? record.messageRecipientGroups.map((group) => group.name).join(", ") : "-"),
     },
     {
-      title: "时间范围",
+      title: text("common.timeRange"),
       key: "timeRange",
       search: false,
       render: (_, record) => (record.timeFrom || record.timeTo ? `${record.timeFrom || "--"} ~ ${record.timeTo || "--"}` : "-"),
     },
     {
-      title: "备注",
+      title: text("notifications.note"),
       dataIndex: "description",
       search: false,
       render: (_, record) => renderText(record.description),
     },
     {
-      title: "状态",
+      title: text("common.status"),
       dataIndex: "isOn",
       search: false,
-      render: (_, record) => boolStatusTag(record.isOn),
+      render: (_, record) => boolStatusTag(record.isOn, intl),
     },
     {
-      title: "操作",
+      title: text("common.actions"),
       key: "action",
       valueType: "option",
       fixed: "right",
       width: 140,
       render: (_, record) => (
         <Space size="small">
-          <TableActionIcon tooltip="修改" icon={<EditOutlined />} onClick={() => setEditingRecord(record)} />
-          <TableActionIcon tooltip="测试发送" icon={<SendOutlined />} onClick={() => setTestingRecord(record)} />
+          <TableActionIcon tooltip={text("common.edit")} icon={<EditOutlined />} onClick={() => setEditingRecord(record)} />
+          <TableActionIcon tooltip={text("notifications.testSend")} icon={<SendOutlined />} onClick={() => setTestingRecord(record)} />
           <Popconfirm
-            title="确定删除这个接收人吗？"
+            title={text("notifications.deleteRecipient")}
             onConfirm={() =>
               deleteMessageRecipient(record.id)
                 .then(reload)
-                .catch((error) => message.error(formatErrorMessage("删除接收人失败", error)))
+                .catch((error) => message.error(formatErrorMessage(text("notifications.deleteRecipientFailed"), error)))
             }
           >
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+            <TableActionIcon tooltip={text("common.delete")} icon={<DeleteOutlined />} danger />
           </Popconfirm>
         </Space>
       ),
@@ -1400,10 +1466,10 @@ export function NotificationRecipientsPage() {
         options={{ reload, density: true, setting: true }}
         onChange={onTableChange}
         scroll={{ x: "max-content" }}
-        headerTitle="接收人"
+        headerTitle={text("page.recipients")}
         toolBarRender={() => [
           <Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => setEditingRecord({} as RecipientRecord)}>
-            创建接收人
+            {text("notifications.createRecipient")}
           </Button>,
         ]}
         form={{
@@ -1461,6 +1527,8 @@ export function NotificationRecipientsPage() {
 }
 
 export function NotificationRecipientGroupsPage() {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const queryClient = useQueryClient();
   const [editingRecord, setEditingRecord] = useState<RecipientGroupRecord | undefined>();
 
@@ -1473,25 +1541,25 @@ export function NotificationRecipientGroupsPage() {
 
   const columns: ProColumns<RecipientGroupRecord>[] = [
     { title: "ID", dataIndex: "id", width: 90, search: false, render: (_, record) => stringifyId(record.id) },
-    { title: "分组名称", dataIndex: "name", search: false },
-    { title: "状态", dataIndex: "isOn", search: false, render: (_, record) => boolStatusTag(record.isOn) },
+    { title: text("common.groupName"), dataIndex: "name", search: false },
+    { title: text("common.status"), dataIndex: "isOn", search: false, render: (_, record) => boolStatusTag(record.isOn, intl) },
     {
-      title: "操作",
+      title: text("common.actions"),
       key: "action",
       search: false,
       width: 130,
       render: (_, record) => (
         <Space size="small">
-          <TableActionIcon tooltip="修改" icon={<EditOutlined />} onClick={() => setEditingRecord(record)} />
+          <TableActionIcon tooltip={text("common.edit")} icon={<EditOutlined />} onClick={() => setEditingRecord(record)} />
           <Popconfirm
-            title="确定删除这个分组吗？"
+            title={text("notifications.deleteGroup")}
             onConfirm={() =>
               deleteMessageRecipientGroup(record.id)
                 .then(reload)
-                .catch((error) => message.error(formatErrorMessage("删除接收人分组失败", error)))
+                .catch((error) => message.error(formatErrorMessage(text("notifications.deleteGroupFailed"), error)))
             }
           >
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+            <TableActionIcon tooltip={text("common.delete")} icon={<DeleteOutlined />} danger />
           </Popconfirm>
         </Space>
       ),
@@ -1504,10 +1572,10 @@ export function NotificationRecipientGroupsPage() {
         cardBordered
         search={false}
         options={{ reload, density: true, setting: true }}
-        headerTitle="接收人分组"
+        headerTitle={text("page.recipientGroups")}
         toolBarRender={() => [
           <Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => setEditingRecord({} as RecipientGroupRecord)}>
-            创建分组
+            {text("notifications.createGroup")}
           </Button>,
         ]}
         rowKey={(record) => stringifyId(record.id)}
@@ -1531,6 +1599,8 @@ export function NotificationRecipientGroupsPage() {
 }
 
 export function NotificationMediaInstancesPage() {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const [searchParams, setSearchParams] = useSearchParams();
   const defaultPageSize = useDefaultPageSize();
   const effectiveSearchParams = withDefaultPageSize(searchParams, defaultPageSize);
@@ -1550,8 +1620,8 @@ export function NotificationMediaInstancesPage() {
   });
 
   const mediaTypeOptions = useMemo(
-    () => buildMediaTypeOptions(mediasQuery.data?.messageMedias as MessageMediaRecord[] | undefined),
-    [mediasQuery.data],
+    () => buildMediaTypeOptions(mediasQuery.data?.messageMedias as MessageMediaRecord[] | undefined, intl),
+    [mediasQuery.data, intl],
   );
   const reload = () => void queryClient.invalidateQueries({ queryKey: messageQueryKeys.mediaInstancesBase() });
 
@@ -1564,65 +1634,71 @@ export function NotificationMediaInstancesPage() {
 
   const columns: ProColumns<MessageMediaInstanceRecord>[] = [
     {
-      title: "关键词",
+      title: text("common.keyword"),
       dataIndex: "keyword",
       hideInTable: true,
-      fieldProps: { placeholder: "搜索名称或说明" },
+      fieldProps: { placeholder: text("notifications.searchMedia") },
     },
     {
-      title: "媒介类型",
+      title: text("notifications.mediaType"),
       dataIndex: "mediaType",
       hideInTable: true,
       valueType: "select",
       fieldProps: {
         allowClear: true,
         options: mediaTypeOptions,
-        placeholder: "筛选媒介类型",
+        placeholder: text("notifications.filterMedia"),
       },
     },
-    { title: "名称", dataIndex: "name", search: false },
+    { title: text("common.name"), dataIndex: "name", search: false },
     {
-      title: "媒介",
+      title: text("page.media"),
       key: "media",
       search: false,
-      render: (_, record) => mediaTypeLabels[record.messageMedia?.type || "email"] || record.messageMedia?.name || "-",
+      render: (_, record) =>
+        record.messageMedia?.type
+          ? intl.formatMessage({
+              id: `notifications.media.${record.messageMedia.type}`,
+              defaultMessage: record.messageMedia.name || record.messageMedia.type,
+            })
+          : record.messageMedia?.name || "-",
     },
     {
-      title: "说明",
+      title: text("common.description"),
       dataIndex: "description",
       search: false,
       render: (_, record) => renderText(record.description),
     },
     {
-      title: "频率限制",
+      title: text("notifications.rate"),
       key: "rate",
       search: false,
-      render: (_, record) => formatRate(record.rate),
+      render: (_, record) => formatRate(record.rate, intl),
     },
     {
-      title: "状态",
+      title: text("common.status"),
       dataIndex: "isOn",
       search: false,
-      render: (_, record) => boolStatusTag(record.isOn),
+      render: (_, record) => boolStatusTag(record.isOn, intl),
     },
     {
-      title: "操作",
+      title: text("common.actions"),
       key: "action",
       width: 140,
       search: false,
       render: (_, record) => (
         <Space size="small">
-          <TableActionIcon tooltip="修改" icon={<EditOutlined />} onClick={() => setEditingRecord(record)} />
-          <TableActionIcon tooltip="测试发送" icon={<SendOutlined />} onClick={() => setTestingRecord(record)} />
+          <TableActionIcon tooltip={text("common.edit")} icon={<EditOutlined />} onClick={() => setEditingRecord(record)} />
+          <TableActionIcon tooltip={text("notifications.testSend")} icon={<SendOutlined />} onClick={() => setTestingRecord(record)} />
           <Popconfirm
-            title="确定删除这个媒介实例吗？"
+            title={text("notifications.deleteMedia")}
             onConfirm={() =>
               deleteMessageMediaInstance(record.id)
                 .then(reload)
-                .catch((error) => message.error(formatErrorMessage("删除媒介实例失败", error)))
+                .catch((error) => message.error(formatErrorMessage(text("notifications.deleteMediaFailed"), error)))
             }
           >
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+            <TableActionIcon tooltip={text("common.delete")} icon={<DeleteOutlined />} danger />
           </Popconfirm>
         </Space>
       ),
@@ -1641,10 +1717,10 @@ export function NotificationMediaInstancesPage() {
         options={{ reload, density: true, setting: true }}
         onChange={onTableChange}
         scroll={{ x: "max-content" }}
-        headerTitle="媒介"
+        headerTitle={text("page.media")}
         toolBarRender={() => [
           <Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => setEditingRecord({} as MessageMediaInstanceRecord)}>
-            创建媒介
+            {text("notifications.createMedia")}
           </Button>,
         ]}
         form={{
@@ -1696,6 +1772,8 @@ export function NotificationMediaInstancesPage() {
 }
 
 export function NotificationTaskLogsPage() {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const [searchParams, setSearchParams] = useSearchParams();
   const defaultPageSize = useDefaultPageSize();
   const effectiveSearchParams = withDefaultPageSize(searchParams, defaultPageSize);
@@ -1714,23 +1792,23 @@ export function NotificationTaskLogsPage() {
   };
 
   const columns: ProColumns<TaskLogRecord>[] = [
-    { title: "时间", key: "createdAt", search: false, render: (_, record) => formatUnix(record.createdAt) },
+    { title: text("common.time"), key: "createdAt", search: false, render: (_, record) => formatUnix(record.createdAt) },
     {
-      title: "结果",
+      title: text("notifications.result"),
       key: "isOk",
       search: false,
-      render: (_, record) => (record.isOk ? <Tag color="success">成功</Tag> : <Tag color="error">失败</Tag>),
+      render: (_, record) => (record.isOk ? <Tag color="success">{text("status.success")}</Tag> : <Tag color="error">{text("status.failed")}</Tag>),
     },
-    { title: "媒介", key: "media", search: false, render: (_, record) => record.messageTask?.messageMediaInstance?.name || "-" },
+    { title: text("page.media"), key: "media", search: false, render: (_, record) => record.messageTask?.messageMediaInstance?.name || "-" },
     {
-      title: "接收人",
+      title: text("page.recipients"),
       key: "user",
       search: false,
       render: (_, record) => record.messageTask?.user || record.messageTask?.messageRecipient?.user || "-",
     },
-    { title: "主题", key: "subject", search: false, render: (_, record) => renderText(record.messageTask?.subject) },
-    { title: "错误", key: "error", search: false, render: (_, record) => renderText(record.error) },
-    { title: "响应", key: "response", search: false, render: (_, record) => renderText(record.response) },
+    { title: text("notifications.subject"), key: "subject", search: false, render: (_, record) => renderText(record.messageTask?.subject) },
+    { title: text("status.error"), key: "error", search: false, render: (_, record) => renderText(record.error) },
+    { title: text("notifications.response"), key: "response", search: false, render: (_, record) => renderText(record.response) },
   ];
 
   return (
@@ -1738,7 +1816,7 @@ export function NotificationTaskLogsPage() {
       cardBordered
       search={false}
       options={{ density: true, setting: true, reload: () => logsQuery.refetch() }}
-      headerTitle="发送记录"
+      headerTitle={text("page.sendLogs")}
       columns={columns}
       rowKey={(record) => stringifyId(record.id)}
       dataSource={logsQuery.data?.messageTaskLogs as TaskLogRecord[] | undefined}
@@ -1757,6 +1835,8 @@ export function NotificationTaskLogsPage() {
 }
 
 export function NotificationTasksPage() {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const [searchParams, setSearchParams] = useSearchParams();
   const defaultPageSize = useDefaultPageSize();
   const effectiveSearchParams = withDefaultPageSize(searchParams, defaultPageSize);
@@ -1785,8 +1865,8 @@ export function NotificationTasksPage() {
       ),
   });
   const mediaInstanceOptions = useMemo(
-    () => buildMediaInstanceOptions(mediaInstancesQuery.data?.messageMediaInstances as MessageMediaInstanceRecord[] | undefined),
-    [mediaInstancesQuery.data],
+    () => buildMediaInstanceOptions(mediaInstancesQuery.data?.messageMediaInstances as MessageMediaInstanceRecord[] | undefined, intl),
+    [mediaInstancesQuery.data, intl],
   );
 
   const reload = () => void queryClient.invalidateQueries({ queryKey: messageQueryKeys.tasksBase() });
@@ -1800,14 +1880,14 @@ export function NotificationTasksPage() {
   };
 
   const columns: ProColumns<TaskRecord>[] = [
-    { title: "状态", key: "statusText", search: false, render: (_, record) => getStatusTag(Number(record.status)) },
-    { title: "创建时间", key: "createdAt", search: false, render: (_, record) => formatUnix(record.createdAt) },
-    { title: "发送时间", key: "sentAt", search: false, render: (_, record) => formatUnix(record.sentAt) },
-    { title: "媒介", key: "media", search: false, render: (_, record) => record.messageMediaInstance?.name || "-" },
-    { title: "接收人", key: "user", search: false, render: (_, record) => renderText(record.user || record.messageRecipient?.user) },
-    { title: "主题", key: "subject", search: false, render: (_, record) => renderText(record.subject) },
+    { title: text("common.status"), key: "statusText", search: false, render: (_, record) => getStatusTag(Number(record.status), intl) },
+    { title: text("common.createdAt"), key: "createdAt", search: false, render: (_, record) => formatUnix(record.createdAt) },
+    { title: text("notifications.sentAt"), key: "sentAt", search: false, render: (_, record) => formatUnix(record.sentAt) },
+    { title: text("page.media"), key: "media", search: false, render: (_, record) => record.messageMediaInstance?.name || "-" },
+    { title: text("page.recipients"), key: "user", search: false, render: (_, record) => renderText(record.user || record.messageRecipient?.user) },
+    { title: text("notifications.subject"), key: "subject", search: false, render: (_, record) => renderText(record.subject) },
     {
-      title: "结果",
+      title: text("notifications.result"),
       key: "result",
       search: false,
       render: (_, record) => {
@@ -1816,21 +1896,21 @@ export function NotificationTasksPage() {
         }
 
         if (record.result.isOk) {
-          return <Tag color="success">成功</Tag>;
+          return <Tag color="success">{text("status.success")}</Tag>;
         }
 
         return renderText(record.result.error || record.result.response);
       },
     },
     {
-      title: "操作",
+      title: text("common.actions"),
       key: "action",
       search: false,
       width: 140,
       render: (_, record) => (
         <Space size="small">
           <TableActionIcon
-            tooltip="重发"
+            tooltip={text("notifications.resend")}
             icon={<RedoOutlined />}
             onClick={() =>
               setSendingTask({
@@ -1842,14 +1922,14 @@ export function NotificationTasksPage() {
             }
           />
           <Popconfirm
-            title="确定删除这个任务吗？"
+            title={text("notifications.deleteTask")}
             onConfirm={() =>
               deleteMessageTask(record.id)
                 .then(reload)
-                .catch((error) => message.error(formatErrorMessage("删除任务失败", error)))
+                .catch((error) => message.error(formatErrorMessage(text("notifications.deleteTaskFailed"), error)))
             }
           >
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+            <TableActionIcon tooltip={text("common.delete")} icon={<DeleteOutlined />} danger />
           </Popconfirm>
         </Space>
       ),
@@ -1868,11 +1948,21 @@ export function NotificationTasksPage() {
         options={{ reload, density: true, setting: true }}
         onChange={onTableChange}
         scroll={{ x: "max-content" }}
-        headerTitle="任务队列"
+        headerTitle={text("page.taskQueue")}
         toolBarRender={() => [
           <Segmented
             key="status"
-            options={taskStatusOptions.map((option) => ({ label: option.label, value: option.value }))}
+            options={taskStatusOptions.map((option) => ({
+              label: text(
+                (
+                  { "0": "notifications.pending", "1": "notifications.sending", "2": "status.success", "3": "status.failed" } as Record<
+                    string,
+                    string
+                  >
+                )[option.value],
+              ),
+              value: option.value,
+            }))}
             value={activeStatus}
             onChange={(value) => {
               const next = new URLSearchParams(searchParams);
@@ -1887,7 +1977,7 @@ export function NotificationTasksPage() {
             icon={<SendOutlined />}
             onClick={() => setSendingTask({ messageMediaInstanceId: mediaInstanceOptions[0]?.value })}
           >
-            直接发送
+            {text("notifications.directSend")}
           </Button>,
         ]}
         pagination={{

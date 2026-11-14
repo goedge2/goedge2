@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { useIntl } from "@umijs/max";
 import { Chart } from "../Chart";
 import { EChartsOption } from "echarts";
 import { formatBytesSimple } from "../../utils";
@@ -12,6 +13,7 @@ export interface BandwidthChartProps {
 }
 
 export const BandwidthChart: React.FC<BandwidthChartProps> = ({ bandwidthStats, nthBandwidthStat, percentile = 95 }) => {
+  const intl = useIntl();
   const option = useMemo<EChartsOption>(() => {
     if (!bandwidthStats || bandwidthStats.length === 0) {
       return {};
@@ -63,7 +65,7 @@ export const BandwidthChart: React.FC<BandwidthChartProps> = ({ bandwidthStats, 
       },
       series: [
         {
-          name: "峰值带宽",
+          name: intl.formatMessage({ id: "dashboard.peakBandwidth" }),
           type: "line",
           smooth: true,
           areaStyle: { opacity: 0.1 },
@@ -73,7 +75,7 @@ export const BandwidthChart: React.FC<BandwidthChartProps> = ({ bandwidthStats, 
               ? {
                   symbol: "none",
                   label: {
-                    formatter: `${percentile}% 百分位: ${formatBytesSimple(percentileValue)}`,
+                    formatter: `${intl.formatMessage({ id: "dashboard.percentile" }, { percent: percentile })}: ${formatBytesSimple(percentileValue)}`,
                     position: "insideEndTop",
                   },
                   lineStyle: {
@@ -83,7 +85,7 @@ export const BandwidthChart: React.FC<BandwidthChartProps> = ({ bandwidthStats, 
                   data: [
                     {
                       yAxis: percentileValue,
-                      name: `${percentile}% 百分位`,
+                      name: intl.formatMessage({ id: "dashboard.percentile" }, { percent: percentile }),
                     },
                   ],
                 }
@@ -91,10 +93,10 @@ export const BandwidthChart: React.FC<BandwidthChartProps> = ({ bandwidthStats, 
         },
       ],
     };
-  }, [bandwidthStats, nthBandwidthStat, percentile]);
+  }, [bandwidthStats, nthBandwidthStat, percentile, intl]);
 
   return (
-    <DashboardChartCard title="带宽趋势">
+    <DashboardChartCard title={intl.formatMessage({ id: "dashboard.bandwidthTrend" })}>
       <Chart option={option} style={{ height: dashboardChartHeight }} />
     </DashboardChartCard>
   );

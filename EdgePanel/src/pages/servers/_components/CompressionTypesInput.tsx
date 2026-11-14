@@ -3,6 +3,7 @@ import { closestCenter, DndContext, type DragEndEvent, KeyboardSensor, PointerSe
 import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button, Checkbox } from "antd";
+import { useIntl } from "@umijs/max";
 import { useState } from "react";
 import type { CustomFormItemProps } from "@/utils";
 import { type CompressionType, getCompressionTypeOrder } from "../_shared/contentOptimization";
@@ -10,6 +11,7 @@ import { type CompressionType, getCompressionTypeOrder } from "../_shared/conten
 const typeLabels: Record<CompressionType, string> = { brotli: "Brotli", gzip: "Gzip", zstd: "ZSTD", deflate: "Deflate" };
 
 function CompressionTypeOption({ type, checked, onChange }: { type: CompressionType; checked: boolean; onChange: (checked: boolean) => void }) {
+  const intl = useIntl();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: type });
   return (
     <div
@@ -39,7 +41,7 @@ function CompressionTypeOption({ type, checked, onChange }: { type: CompressionT
         style={{ cursor: isDragging ? "grabbing" : "grab", touchAction: "none" }}
         {...attributes}
         {...listeners}
-        aria-label={`拖动排序 ${typeLabels[type]}`}
+        aria-label={intl.formatMessage({ id: "content.drag" }, { name: typeLabels[type] })}
       />
     </div>
   );

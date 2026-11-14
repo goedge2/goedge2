@@ -1,7 +1,7 @@
 import { Button, Card, Form, FormInstance, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, TableProps, message } from "antd";
 import { PageContainer, ProTable, ProColumns } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
-import { Link, request, useNavigate, useParams, useSearchParams } from "@umijs/max";
+import { Link, request, useIntl, useNavigate, useParams, useSearchParams } from "@umijs/max";
 import { serverQueryKeys } from "@/queries/keys";
 import { getCachePolicyDetail, listCachePolicies } from "@/services/servers";
 import type { HTTPCachePolicy } from "@/pb/models/model_http_cache_policy_pb";
@@ -34,45 +34,59 @@ const policyTypeOptions = [
 
 const CachePolicyFormItems = ({ form }: { form: FormInstance<HTTPCachePolicy> }) => {
   const policyType = Form.useWatch("type", form);
+  const intl = useIntl();
 
   return (
     <>
-      <Form.Item name="name" label="策略名称" rules={[{ required: true, message: "请输入策略名称" }]}>
-        <Input placeholder="请输入缓存策略名称" />
+      <Form.Item
+        name="name"
+        label={intl.formatMessage({ id: "legacy.policyName" })}
+        rules={[{ required: true, message: intl.formatMessage({ id: "cachePolicy.enterName" }) }]}
+      >
+        <Input placeholder={intl.formatMessage({ id: "cachePolicy.enterName" })} />
       </Form.Item>
 
-      <Form.Item name="description" label="描述">
-        <Input.TextArea placeholder="请输入策略描述" rows={3} />
+      <Form.Item name="description" label={intl.formatMessage({ id: "common.description" })}>
+        <Input.TextArea placeholder={intl.formatMessage({ id: "cachePolicy.enterDescription" })} rows={3} />
       </Form.Item>
 
-      <Form.Item name="type" label="策略类型" rules={[{ required: true, message: "请选择策略类型" }]}>
-        <Select options={policyTypeOptions} />
+      <Form.Item
+        name="type"
+        label={intl.formatMessage({ id: "legacy.policyType" })}
+        rules={[{ required: true, message: intl.formatMessage({ id: "cachePolicy.chooseType" }) }]}
+      >
+        <Select
+          options={policyTypeOptions.map((option) => ({
+            ...option,
+            label: intl.formatMessage({ id: option.value === "file" ? "legacy.fileCache" : "legacy.memoryCache" }),
+          }))}
+        />
       </Form.Item>
 
       {policyType === "file" && (
         <>
           <Form.Item
             name={["options", "dir"]}
-            label="缓存目录"
-            rules={[{ required: true, message: "请输入缓存目录" }]}
-            help="缓存文件存放的目录，必须是绝对路径"
+            label={intl.formatMessage({ id: "legacy.cacheDirectory" })}
+            rules={[{ required: true, message: intl.formatMessage({ id: "cachePolicy.enterDirectory" }) }]}
+            help={intl.formatMessage({ id: "cachePolicy.directoryHelp" })}
           >
             <Input placeholder="/var/cache" />
           </Form.Item>
 
           <Form.Item
             name={["options", "openFileCache"]}
-            label="缓存文件句柄缓存"
-            help="保持在内存中的缓存文件句柄的数量，提升缓存文件打开速度，同时也会占用系统更多的内存，建议数量不超过缓存文件数量的百分之一；0表示不启用。"
+            label={intl.formatMessage({ id: "legacy.cacheFileHandle" })}
+            help={intl.formatMessage({ id: "cachePolicy.fileHandleHelp" })}
           >
             <InputNumber min={0} placeholder="0" />
           </Form.Item>
 
           <Form.Item
             name={["options", "enableSendfile"]}
-            label="开启 sendfile 选项"
+            label={intl.formatMessage({ id: "cachePolicy.sendfile" })}
             valuePropName="checked"
-            help="使用sendfile提升发送缓存文件的效率。"
+            help={intl.formatMessage({ id: "cachePolicy.sendfileHelp" })}
           >
             <Switch />
           </Form.Item>
@@ -80,32 +94,36 @@ const CachePolicyFormItems = ({ form }: { form: FormInstance<HTTPCachePolicy> })
       )}
 
       {policyType === "memory" && (
-        <Form.Item name={["options", "capacity"]} label="内存最大容量" help="单个节点上允许缓存的最大容量，如果为0表示没有限制。">
+        <Form.Item
+          name={["options", "capacity"]}
+          label={intl.formatMessage({ id: "legacy.memoryCapacity" })}
+          help={intl.formatMessage({ id: "cachePolicy.memoryHelp" })}
+        >
           <SizeCapacityInput />
         </Form.Item>
       )}
 
-      <Form.Item name="isOn" label="启用" valuePropName="checked">
+      <Form.Item name="isOn" label={intl.formatMessage({ id: "legacy.enable" })} valuePropName="checked">
         <Switch />
       </Form.Item>
 
-      <Form.Item
-        name="capacity"
-        label="缓存硬盘最大用量"
-        help="单个节点上缓存所在硬盘的最大用量，超出此用量或硬盘接近用尽时，将会自动尝试清理旧数据，如果为0表示没有限制。"
-      >
+      <Form.Item name="capacity" label={intl.formatMessage({ id: "legacy.diskCapacity" })} help={intl.formatMessage({ id: "cachePolicy.diskHelp" })}>
         <SizeCapacityInput />
       </Form.Item>
 
-      <Form.Item name="fetchTimeout" label="预热超时时间" help="预热读取源站的超时时间，默认20分钟。">
+      <Form.Item
+        name="fetchTimeout"
+        label={intl.formatMessage({ id: "legacy.warmupTimeout" })}
+        help={intl.formatMessage({ id: "cachePolicy.warmupHelp" })}
+      >
         <TimeDurationInput minUnit="second" />
       </Form.Item>
 
       <Form.Item
         name="syncCompressionCache"
-        label="同步写入压缩缓存"
+        label={intl.formatMessage({ id: "legacy.syncCompression" })}
         valuePropName="checked"
-        help="选中后，在压缩设置开启的情况下，在缓存源站内容的同时，也会同步写入压缩缓存；不选中，表示在源站内容缓存后，下一次调用才会缓存压缩内容，防止同一时间内硬盘IO负载过高。"
+        help={intl.formatMessage({ id: "cachePolicy.syncCompressionHelp" })}
       >
         <Switch />
       </Form.Item>
@@ -114,6 +132,7 @@ const CachePolicyFormItems = ({ form }: { form: FormInstance<HTTPCachePolicy> })
 };
 
 const CreateCachePolicyPopup = ({ onClose, onCreateSuccess }: { onClose: () => void; onCreateSuccess?: () => void }) => {
+  const intl = useIntl();
   const [form] = Form.useForm<HTTPCachePolicy>();
   const [confirmLoading, setConfirmLoading] = useState(false);
 
@@ -132,7 +151,7 @@ const CreateCachePolicyPopup = ({ onClose, onCreateSuccess }: { onClose: () => v
   const onError = (error?: unknown) => {
     setConfirmLoading(false);
     if (error) {
-      message.error(formatErrorMessage("创建缓存策略失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "cachePolicy.createFailed" }), error));
     }
   };
 
@@ -163,7 +182,7 @@ const CreateCachePolicyPopup = ({ onClose, onCreateSuccess }: { onClose: () => v
 
   return (
     <Modal
-      title="创建缓存策略"
+      title={intl.formatMessage({ id: "legacy.createCachePolicy" })}
       open={true}
       onCancel={onClose}
       afterClose={onClose}
@@ -186,6 +205,7 @@ const CreateCachePolicyPopup = ({ onClose, onCreateSuccess }: { onClose: () => v
 };
 
 export const EditCachePolicyPage = () => {
+  const intl = useIntl();
   const { id } = useParams();
   const navigate = useNavigate();
   const [form] = Form.useForm<HTTPCachePolicy>();
@@ -224,7 +244,7 @@ export const EditCachePolicyPage = () => {
       navigate("/servers/cache-policies");
     } catch (error) {
       console.error("更新缓存策略失败:", error);
-      message.error(formatErrorMessage("更新缓存策略失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "cachePolicy.updateFailed" }), error));
     } finally {
       setConfirmLoading(false);
     }
@@ -235,9 +255,9 @@ export const EditCachePolicyPage = () => {
       breadcrumb={buildPageBreadcrumb({
         pathname: getCurrentBreadcrumbPathname(),
         entityName: data?.httpCachePolicy?.name,
-        fallbackEntityLabel: "缓存策略",
+        fallbackEntityLabel: intl.formatMessage({ id: "legacy.cachePolicy" }),
       })}
-      header={{ title: data?.httpCachePolicy?.name || "编辑缓存策略" }}
+      header={{ title: data?.httpCachePolicy?.name || intl.formatMessage({ id: "legacy.editCachePolicy" }) }}
       loading={pageContainerLoading}
     >
       <Form
@@ -259,7 +279,7 @@ export const EditCachePolicyPage = () => {
             <CachePolicyFormItems form={form} />
           </Card>
 
-          <Card title="默认缓存条件">
+          <Card title={intl.formatMessage({ id: "legacy.defaultCacheCondition" })}>
             <Form.Item name="cacheRefs">
               <CacheRefsInput />
             </Form.Item>
@@ -267,7 +287,7 @@ export const EditCachePolicyPage = () => {
 
           <Form.Item>
             <Button type="primary" htmlType="submit" loading={confirmLoading}>
-              保存
+              {intl.formatMessage({ id: "common.save" })}
             </Button>
           </Form.Item>
         </Space>
@@ -277,6 +297,7 @@ export const EditCachePolicyPage = () => {
 };
 
 function CachePolicies() {
+  const intl = useIntl();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const defaultPageSize = useDefaultPageSize();
@@ -322,16 +343,16 @@ function CachePolicies() {
       void query.refetch();
     } catch (error) {
       console.error("Delete error: ", error);
-      message.error(formatErrorMessage("删除缓存策略失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "cachePolicy.deleteFailed" }), error));
     }
   };
 
   const renderPolicyType = (type: string): string => {
     switch (type) {
       case "file":
-        return "文件缓存";
+        return intl.formatMessage({ id: "legacy.fileCache" });
       case "memory":
-        return "内存缓存";
+        return intl.formatMessage({ id: "legacy.memoryCache" });
       default:
         return type;
     }
@@ -346,7 +367,7 @@ function CachePolicies() {
 
   const columns: ProColumns<HTTPCachePolicy>[] = [
     {
-      title: "关键词",
+      title: intl.formatMessage({ id: "common.keyword" }),
       dataIndex: "keyword",
       hideInTable: true,
     },
@@ -357,50 +378,54 @@ function CachePolicies() {
       search: false,
     },
     {
-      title: "策略名称",
+      title: intl.formatMessage({ id: "legacy.policyName" }),
       dataIndex: "name",
       render: (dom, entity) => <Link to={`/servers/cache-policies/${entity.id}`}>{dom}</Link>,
       search: false,
     },
     {
-      title: "策略类型",
+      title: intl.formatMessage({ id: "legacy.policyType" }),
       dataIndex: "type",
       width: 100,
       render: (_, entity) => renderPolicyType(entity.type),
       search: false,
     },
     {
-      title: "集群数量",
+      title: intl.formatMessage({ id: "cachePolicy.clusterCount" }),
       dataIndex: "countClusters",
       width: 100,
       render: (_, entity) => <Link to={`/clusters?httpCachePolicyId=${entity.id}`}>{entity.countClusters ?? 0}</Link>,
       search: false,
     },
     {
-      title: "总容量限制",
+      title: intl.formatMessage({ id: "cachePolicy.capacityLimit" }),
       dataIndex: "capacity",
       width: 120,
       render: (_, entity) => renderCapacity(entity.capacity),
       search: false,
     },
     {
-      title: "状态",
+      title: intl.formatMessage({ id: "common.status" }),
       dataIndex: "isOn",
       width: 80,
       render: (_, entity) => (entity.isOn ? <CheckOutlined style={{ color: "green" }} /> : <CloseOutlined style={{ color: "red" }} />),
       search: false,
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       valueType: "option",
       width: 130,
       fixed: "right",
       align: "center",
       render: (_, entity) => (
         <Space size="small">
-          <TableActionIcon tooltip="编辑" icon={<EditOutlined />} onClick={() => navigate(`/servers/cache-policies/${entity.id}`)} />
-          <Popconfirm title="确定删除吗？" onConfirm={() => onDelete(entity.id)}>
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+          <TableActionIcon
+            tooltip={intl.formatMessage({ id: "common.edit" })}
+            icon={<EditOutlined />}
+            onClick={() => navigate(`/servers/cache-policies/${entity.id}`)}
+          />
+          <Popconfirm title={intl.formatMessage({ id: "common.confirmDelete" })} onConfirm={() => onDelete(entity.id)}>
+            <TableActionIcon tooltip={intl.formatMessage({ id: "common.delete" })} icon={<DeleteOutlined />} danger />
           </Popconfirm>
         </Space>
       ),
@@ -410,15 +435,15 @@ function CachePolicies() {
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
-      header={{ title: "缓存策略" }}
+      header={{ title: intl.formatMessage({ id: "legacy.cachePolicy" }) }}
       extra={[
         <Button key="create" type="primary" onClick={() => setCreatePopup(true)}>
-          创建策略
+          {intl.formatMessage({ id: "legacy.createPolicy" })}
         </Button>,
       ]}
     >
       <ProTable<HTTPCachePolicy>
-        headerTitle="策略列表"
+        headerTitle={intl.formatMessage({ id: "legacy.policyList" })}
         columns={columns}
         rowKey="id"
         onChange={onTableChange}

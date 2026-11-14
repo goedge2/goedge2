@@ -30,7 +30,7 @@ export default defineConfig({
   layout: {},
   reactQuery: {},
   locale: {
-    default: "zh-CN",
+    default: "en-US",
     antd: true,
     baseNavigator: false,
   },

@@ -1,14 +1,17 @@
 import { Form, Input, type DescriptionsProps } from "antd";
+import { useIntl } from "@umijs/max";
+import { formatPanelMessage } from "@/runtime/i18n";
 import type { ProviderApiParams } from "./types";
 
 export const AliDNSForm = () => {
+  const intl = useIntl();
   return (
     <>
       <Form.Item
         name={["apiParams", "accessKeyId"]}
         label="AccessKey ID"
         rules={[{ required: true, max: 100 }]}
-        extra="登录阿里云控制台 -- 在“访问控制”中创建和获取。"
+        extra={intl.formatMessage({ id: "dns.aliHelp" })}
       >
         <Input />
       </Form.Item>
@@ -16,11 +19,16 @@ export const AliDNSForm = () => {
         name={["apiParams", "accessKeySecret"]}
         label="AccessKey Secret"
         rules={[{ required: true, max: 100 }]}
-        extra="登录阿里云控制台 -- 在“访问控制”中创建和获取。"
+        extra={intl.formatMessage({ id: "dns.aliHelp" })}
       >
         <Input />
       </Form.Item>
-      <Form.Item name={["apiParams", "regionId"]} label="区域ID" rules={[{ max: 100 }]} extra="阿里云产品所在区域代号，通常不需要填写。">
+      <Form.Item
+        name={["apiParams", "regionId"]}
+        label={intl.formatMessage({ id: "dns.regionId" })}
+        rules={[{ max: 100 }]}
+        extra={intl.formatMessage({ id: "dns.aliRegionHelp" })}
+      >
         <Input />
       </Form.Item>
     </>
@@ -31,6 +39,6 @@ export const getAliDNSDescriptionItems = (apiParams: ProviderApiParams): Descrip
   return [
     { key: "accessKeyId", label: "AccessKeyId", children: apiParams.accessKeyId },
     { key: "accessKeySecret", label: "AccessKeySecret", children: apiParams.accessKeySecret },
-    apiParams.regionId ? { key: "regionId", label: "区域ID", children: apiParams.regionId } : null,
+    apiParams.regionId ? { key: "regionId", label: formatPanelMessage("dns.regionId"), children: apiParams.regionId } : null,
   ].filter(Boolean) as DescriptionsProps["items"];
 };

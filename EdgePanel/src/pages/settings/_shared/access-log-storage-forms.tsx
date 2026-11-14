@@ -1,4 +1,5 @@
 import { Form, Input, InputNumber, Select, Switch } from "antd";
+import { useIntl } from "@umijs/max";
 import type { SearchAccessLogStorageSettings } from "@/pb/service_sys_setting_pb";
 import type { SearchLogStorageInput } from "@/services/settings";
 import PasswordInput from "@/components/PasswordInput";
@@ -21,15 +22,16 @@ export function searchStorageFormValues(settings?: SearchAccessLogStorageSetting
 }
 
 export function BleveStorageFields() {
+  const intl = useIntl();
   return (
     <Form.Item
       name="bleveDirectory"
-      label="索引目录"
+      label={intl.formatMessage({ id: "storage.indexDirectory" })}
       rules={[
-        { required: true, message: "请输入绝对路径" },
-        { pattern: /^\//, message: "请输入绝对路径" },
+        { required: true, message: intl.formatMessage({ id: "storage.absolutePath" }) },
+        { pattern: /^\//, message: intl.formatMessage({ id: "storage.absolutePath" }) },
       ]}
-      extra="目录位于主 API 所在机器，需要持久化保存。"
+      extra={intl.formatMessage({ id: "storage.directoryHelp" })}
     >
       <Input />
     </Form.Item>
@@ -37,6 +39,7 @@ export function BleveStorageFields() {
 }
 
 export function SearchStorageFields({ settings }: { settings?: SearchAccessLogStorageSettings }) {
+  const intl = useIntl();
   const form = Form.useFormInstance();
   const authType = Form.useWatch("authType", form);
   const clearPassword = Form.useWatch("clearPassword", form);
@@ -45,10 +48,10 @@ export function SearchStorageFields({ settings }: { settings?: SearchAccessLogSt
     <>
       <Form.Item
         name="endpointsText"
-        label="连接地址"
-        extra="每行一个 HTTP(S) 地址，例如 https://search.example.com:9200"
+        label={intl.formatMessage({ id: "advanced.connectAddress" })}
+        extra={intl.formatMessage({ id: "storage.endpointsHelp" })}
         rules={[
-          { required: true, message: "请输入连接地址" },
+          { required: true, message: intl.formatMessage({ id: "storage.enterAddress" }) },
           {
             validator: async (_, value: string) => {
               const endpoints = (value || "").split(/\s+/).filter(Boolean);
@@ -57,10 +60,10 @@ export function SearchStorageFields({ settings }: { settings?: SearchAccessLogSt
                 try {
                   parsed = new URL(endpoint);
                 } catch {
-                  throw new Error("请输入有效的 HTTP(S) 地址");
+                  throw new Error(intl.formatMessage({ id: "storage.invalidAddress" }));
                 }
                 if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || parsed.search || parsed.hash)
-                  throw new Error("连接地址需使用 HTTP(S)，认证信息请填写在专用字段中");
+                  throw new Error(intl.formatMessage({ id: "storage.noCredentials" }));
               }
             },
           },
@@ -70,35 +73,39 @@ export function SearchStorageFields({ settings }: { settings?: SearchAccessLogSt
       </Form.Item>
       <Form.Item
         name="indexPrefix"
-        label="索引前缀"
-        rules={[{ required: true }, { pattern: /^[a-z0-9][a-z0-9_-]{0,99}$/, message: "使用小写字母、数字、下划线或连字符，以字母或数字开头" }]}
+        label={intl.formatMessage({ id: "storage.indexPrefix" })}
+        rules={[{ required: true }, { pattern: /^[a-z0-9][a-z0-9_-]{0,99}$/, message: intl.formatMessage({ id: "storage.prefixRule" }) }]}
       >
         <Input />
       </Form.Item>
-      <Form.Item name="timeoutSeconds" label="请求超时（秒）" rules={[{ required: true }]}>
+      <Form.Item name="timeoutSeconds" label={intl.formatMessage({ id: "storage.timeout" })} rules={[{ required: true }]}>
         <InputNumber min={1} max={120} />
       </Form.Item>
-      <Form.Item name="authType" label="认证方式">
+      <Form.Item name="authType" label={intl.formatMessage({ id: "storage.auth" })}>
         <Select
           options={[
-            { label: "无认证", value: "none" },
-            { label: "用户名和密码", value: "basic" },
+            { label: intl.formatMessage({ id: "storage.noAuth" }), value: "none" },
+            { label: intl.formatMessage({ id: "storage.basicAuth" }), value: "basic" },
             { label: "API Key", value: "apiKey" },
           ]}
         />
       </Form.Item>
       {authType === "basic" && (
         <>
-          <Form.Item name="username" label="用户名" rules={[{ required: true, message: "请输入用户名" }]}>
+          <Form.Item
+            name="username"
+            label={intl.formatMessage({ id: "advanced.username" })}
+            rules={[{ required: true, message: intl.formatMessage({ id: "advanced.enterUsername" }) }]}
+          >
             <Input autoComplete="off" />
           </Form.Item>
           <Form.Item
             name="password"
-            label="密码"
-            rules={[{ required: !settings?.hasPassword || clearPassword, message: "请输入密码" }]}
-            extra={settings?.hasPassword ? "已配置密码，留空保留原密码。" : undefined}
+            label={intl.formatMessage({ id: "advanced.password" })}
+            rules={[{ required: !settings?.hasPassword || clearPassword, message: intl.formatMessage({ id: "advanced.enterPassword" }) }]}
+            extra={settings?.hasPassword ? intl.formatMessage({ id: "storage.passwordSaved" }) : undefined}
           >
-            <PasswordInput placeholder={settings?.hasPassword ? "不修改请留空" : "请输入密码"} />
+            <PasswordInput placeholder={intl.formatMessage({ id: settings?.hasPassword ? "advanced.keepPassword" : "advanced.enterPassword" })} />
           </Form.Item>
         </>
       )}
@@ -106,23 +113,23 @@ export function SearchStorageFields({ settings }: { settings?: SearchAccessLogSt
         <Form.Item
           name="apiKey"
           label="API Key"
-          rules={[{ required: !settings?.hasApiKey || clearApiKey, message: "请输入 API Key" }]}
-          extra="填写目标服务接受的完整 token；服务版本不支持时测试将失败。"
+          rules={[{ required: !settings?.hasApiKey || clearApiKey, message: intl.formatMessage({ id: "storage.enterApiKey" }) }]}
+          extra={intl.formatMessage({ id: "storage.apiKeyHelp" })}
         >
-          <PasswordInput placeholder={settings?.hasApiKey ? "已配置，不修改请留空" : "请输入 API Key"} />
+          <PasswordInput placeholder={intl.formatMessage({ id: settings?.hasApiKey ? "storage.apiKeySaved" : "storage.enterApiKey" })} />
         </Form.Item>
       )}
       {settings?.hasPassword && authType !== "basic" && (
-        <Form.Item name="clearPassword" label="清除已保存密码" valuePropName="checked">
+        <Form.Item name="clearPassword" label={intl.formatMessage({ id: "storage.clearPassword" })} valuePropName="checked">
           <Switch />
         </Form.Item>
       )}
       {settings?.hasApiKey && authType !== "apiKey" && (
-        <Form.Item name="clearApiKey" label="清除已保存 API Key" valuePropName="checked">
+        <Form.Item name="clearApiKey" label={intl.formatMessage({ id: "storage.clearApiKey" })} valuePropName="checked">
           <Switch />
         </Form.Item>
       )}
-      <Form.Item name="caPEM" label="自定义 CA 证书（PEM）" extra="HTTPS 默认验证服务器证书。使用系统信任的证书时可留空。">
+      <Form.Item name="caPEM" label={intl.formatMessage({ id: "storage.ca" })} extra={intl.formatMessage({ id: "storage.caHelp" })}>
         <Input.TextArea rows={4} placeholder="-----BEGIN CERTIFICATE-----" />
       </Form.Item>
     </>

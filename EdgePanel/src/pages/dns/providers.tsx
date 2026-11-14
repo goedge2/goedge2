@@ -2,7 +2,7 @@ import { Space, Button, TableProps, Popconfirm, message } from "antd";
 import { PageContainer, ProTable, ProColumns } from "@ant-design/pro-components";
 import { formatErrorMessage } from "@/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, request, useSearchParams } from "@umijs/max";
+import { Link, request, useIntl, useSearchParams } from "@umijs/max";
 import { useState } from "react";
 import { DeleteOutlined, EyeOutlined, FormOutlined } from "@ant-design/icons";
 import { buildPageBreadcrumb, getCurrentBreadcrumbPathname } from "@/runtime/breadcrumbs";
@@ -11,6 +11,7 @@ import { useDefaultPageSize } from "@/runtime/shellQueries";
 import type { ListEnabledDNSProvidersResponse } from "@/pb/service_dns_provider_pb";
 import type { DNSProvider } from "@/pb/models/model_dns_provider_pb";
 import { ProviderForm } from "./_components/ProviderForm";
+import { hasPanelMessage } from "@/runtime/i18n";
 import TableActionIcon from "@/components/TableActionIcon";
 import { dnsQueryKeys } from "@/queries/keys";
 import { listDNSProviders } from "@/services/dns";
@@ -18,6 +19,7 @@ import { withDefaultPageSize } from "@/services/pagination";
 
 // DNS 服务商列表
 export default function DnsProviders() {
+  const intl = useIntl();
   const [searchParams, setSearchParams] = useSearchParams();
   const defaultPageSize = useDefaultPageSize();
   const effectiveSearchParams = withDefaultPageSize(searchParams, defaultPageSize);
@@ -62,17 +64,17 @@ export default function DnsProviders() {
   const onDelete = async (providerId: string) => {
     try {
       await request(`/api/dns/provider?dnsProviderId=${providerId}`, { method: "DELETE" });
-      message.success("删除成功");
+      message.success(intl.formatMessage({ id: "common.deleteSucceeded" }));
       void queryClient.invalidateQueries({ queryKey: dnsQueryKeys.providersBase() });
     } catch (error) {
       console.error("删除DNS服务商失败:", error);
-      message.error(formatErrorMessage("删除失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "common.deleteFailed" }), error));
     }
   };
 
   const columns: ProColumns<DNSProvider>[] = [
     {
-      title: "关键词",
+      title: intl.formatMessage({ id: "common.keyword" }),
       dataIndex: "keyword",
       hideInTable: true,
     },
@@ -84,33 +86,35 @@ export default function DnsProviders() {
       search: false,
     },
     {
-      title: "账号说明",
+      title: intl.formatMessage({ id: "dns.accountDescription" }),
       dataIndex: "name",
       render: (_, provider) => <Link to={`/dns/provider/${provider.id}/domains`}>{provider.name}</Link>,
       search: false,
     },
     {
-      title: "服务商",
+      title: intl.formatMessage({ id: "dns.provider" }),
       dataIndex: "typeName",
+      render: (_, provider) =>
+        hasPanelMessage(`dnsProviderType.${provider.type}`) ? intl.formatMessage({ id: `dnsProviderType.${provider.type}` }) : provider.typeName,
       search: false,
     },
     {
-      title: "域名数量",
+      title: intl.formatMessage({ id: "dns.domainCount" }),
       dataIndex: "countDomains",
       search: false,
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       valueType: "option",
       fixed: "right",
       width: 180,
       render: (_, provider) => (
         <Space size="small">
           <Link to={`/dns/provider/${provider.id}/domains`}>
-            <TableActionIcon tooltip="详情" icon={<EyeOutlined />} />
+            <TableActionIcon tooltip={intl.formatMessage({ id: "common.details" })} icon={<EyeOutlined />} />
           </Link>
           <TableActionIcon
-            tooltip="修改"
+            tooltip={intl.formatMessage({ id: "common.edit" })}
             icon={<FormOutlined />}
             onClick={() => {
               setCurrentProvider(provider);
@@ -118,13 +122,13 @@ export default function DnsProviders() {
             }}
           />
           <Popconfirm
-            title="确定删除此DNS服务商?"
-            description="删除后该服务商下的域名将无法管理"
+            title={intl.formatMessage({ id: "dns.deleteConfirm" })}
+            description={intl.formatMessage({ id: "dns.deleteDescription" })}
             onConfirm={() => onDelete(provider.id)}
-            okText="确定"
-            cancelText="取消"
+            okText={intl.formatMessage({ id: "common.confirm" })}
+            cancelText={intl.formatMessage({ id: "common.cancel" })}
           >
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+            <TableActionIcon tooltip={intl.formatMessage({ id: "common.delete" })} icon={<DeleteOutlined />} danger />
           </Popconfirm>
         </Space>
       ),
@@ -134,7 +138,7 @@ export default function DnsProviders() {
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
-      header={{ title: "DNS服务商" }}
+      header={{ title: intl.formatMessage({ id: "entity.dnsProvider" }) }}
       extra={[
         <Button
           key="create"
@@ -144,12 +148,12 @@ export default function DnsProviders() {
             setShowProviderForm(true);
           }}
         >
-          添加服务商
+          {intl.formatMessage({ id: "dns.addProvider" })}
         </Button>,
       ]}
     >
       <ProTable<DNSProvider>
-        headerTitle="服务商列表"
+        headerTitle={intl.formatMessage({ id: "dns.providerList" })}
         columns={columns}
         rowKey="id"
         onChange={onTableChange}

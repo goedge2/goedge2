@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Upload, message } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import type { UploadFile, UploadProps } from "antd";
+import { useIntl } from "@umijs/max";
 import { getAccessToken, getAuthorizationHeaders } from "../runtime/auth";
 import type { CustomFormItemProps } from "../utils";
 
@@ -11,6 +12,7 @@ interface FileUploadInputProps extends CustomFormItemProps<number> {
 }
 
 const FileUploadInput: React.FC<FileUploadInputProps> = ({ value, onChange, accept = "image/*", hint }) => {
+  const intl = useIntl();
   const [fileList, setFileList] = useState<UploadFile[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const externalFileList = useMemo<UploadFile[]>(() => {
@@ -21,12 +23,12 @@ const FileUploadInput: React.FC<FileUploadInputProps> = ({ value, onChange, acce
     return [
       {
         uid: String(value),
-        name: "已上传文件",
+        name: intl.formatMessage({ id: "upload.uploaded" }),
         status: "done",
         url: `/file/${value}`,
       },
     ];
-  }, [value]);
+  }, [value, intl]);
   const displayFileList = isUploading ? fileList : externalFileList;
 
   const handleChange: UploadProps["onChange"] = ({ fileList: newFileList, file }) => {
@@ -42,7 +44,7 @@ const FileUploadInput: React.FC<FileUploadInputProps> = ({ value, onChange, acce
       }
     } else if (file.status === "error") {
       setIsUploading(false);
-      message.error("上传失败");
+      message.error(intl.formatMessage({ id: "upload.failed" }));
     } else if (file.status === "removed") {
       setIsUploading(false);
     }
@@ -69,7 +71,7 @@ const FileUploadInput: React.FC<FileUploadInputProps> = ({ value, onChange, acce
       {displayFileList.length === 0 && (
         <div>
           <PlusOutlined />
-          <div style={{ marginTop: 8 }}>{hint || "上传文件"}</div>
+          <div style={{ marginTop: 8 }}>{hint || intl.formatMessage({ id: "upload.file" })}</div>
         </div>
       )}
     </Upload>

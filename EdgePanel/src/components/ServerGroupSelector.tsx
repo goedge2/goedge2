@@ -3,6 +3,7 @@ import { Select, type SelectProps } from "antd";
 import type { FindAllEnabledServerGroupsResponse } from "@/pb/service_server_group_pb";
 import { serverQueryKeys } from "@/queries/keys";
 import { listServerGroups } from "@/services/servers";
+import { useIntl } from "@umijs/max";
 
 type ServerGroupSelectorProps = Pick<SelectProps, "value" | "onChange" | "mode" | "placeholder"> & {
   userId?: string;
@@ -10,6 +11,7 @@ type ServerGroupSelectorProps = Pick<SelectProps, "value" | "onChange" | "mode" 
 };
 
 export function ServerGroupSelector({ userId = "0", includeUngrouped = false, ...props }: ServerGroupSelectorProps) {
+  const intl = useIntl();
   const params = new URLSearchParams({ userId });
   const query = useQuery<FindAllEnabledServerGroupsResponse>({
     queryKey: userId === "0" ? serverQueryKeys.groupsBase() : serverQueryKeys.groups(params),
@@ -17,17 +19,17 @@ export function ServerGroupSelector({ userId = "0", includeUngrouped = false, ..
   });
   const options = (query.data?.serverGroups ?? []).map((group) => ({ label: group.name, value: String(group.id) }));
   if (includeUngrouped) {
-    options.unshift({ label: "未分组", value: "-1" });
+    options.unshift({ label: intl.formatMessage({ id: "selector.ungrouped" }), value: "-1" });
   }
 
   return (
     <Select
       allowClear
       showSearch={{ optionFilterProp: "label" }}
-      placeholder="选择网站分组"
+      placeholder={intl.formatMessage({ id: "selector.serverGroup" })}
       loading={query.isFetching}
       status={query.isError ? "error" : undefined}
-      notFoundContent={query.isError ? "加载网站分组失败，请重新打开重试" : undefined}
+      notFoundContent={query.isError ? intl.formatMessage({ id: "selector.serverGroupError" }) : undefined}
       onOpenChange={(open) => {
         if (open && query.isError) void query.refetch();
       }}

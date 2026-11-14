@@ -1,7 +1,7 @@
 import { Button, Modal, Space, Tag, message, TableProps } from "antd";
 import { PageContainer, ProTable, ProColumns } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
-import { request, useLocation, useNavigate, useParams, useSearchParams } from "@umijs/max";
+import { request, useIntl, useLocation, useNavigate, useParams, useSearchParams } from "@umijs/max";
 import type { NodeLog } from "@/pb/models/model_node_log_pb";
 import type { ListNodeLogsResponse } from "@/pb/service_node_log_pb";
 import { clusterQueryKeys } from "@/queries/keys";
@@ -29,6 +29,7 @@ const defaultPageParams = {
 
 // 节点日志列表组件
 const NodeLogs = () => {
+  const intl = useIntl();
   const { nodeId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -90,21 +91,27 @@ const NodeLogs = () => {
           nodeId: nodeId,
         },
       });
-      message.success("标记已读成功");
+      message.success(intl.formatMessage({ id: "logs.readSuccess" }));
       refreshPage();
       setSelectedRowKeys([]);
     } catch (error) {
-      Modal.error({ title: "错误", content: formatErrorMessage("标记已读失败", error) });
+      Modal.error({
+        title: intl.formatMessage({ id: "status.error" }),
+        content: formatErrorMessage(intl.formatMessage({ id: "logs.readFailed" }), error),
+      });
     }
   };
 
   const onMarkAllAsRead = async () => {
     try {
       await request("/api/node-logs/read-all", { method: "POST", data: { nodeId } });
-      message.success("全部标记已读成功");
+      message.success(intl.formatMessage({ id: "logs.allReadSuccess" }));
       refreshPage();
     } catch (error) {
-      Modal.error({ title: "错误", content: formatErrorMessage("标记全部已读失败", error) });
+      Modal.error({
+        title: intl.formatMessage({ id: "status.error" }),
+        content: formatErrorMessage(intl.formatMessage({ id: "logs.allReadFailed" }), error),
+      });
     }
   };
 
@@ -121,12 +128,12 @@ const NodeLogs = () => {
 
   const columns: ProColumns<NodeLog>[] = [
     {
-      title: "关键字",
+      title: intl.formatMessage({ id: "common.keyword" }),
       dataIndex: "keyword",
       hideInTable: true,
     },
     {
-      title: "级别",
+      title: intl.formatMessage({ id: "common.level" }),
       dataIndex: "level",
       valueType: "select",
       valueEnum: {
@@ -140,7 +147,7 @@ const NodeLogs = () => {
       render: (_, record) => renderLevel(record.level),
     },
     {
-      title: "时间范围",
+      title: intl.formatMessage({ id: "common.timeRange" }),
       dataIndex: "dayRange",
       valueType: "dateRange",
       hideInTable: true,
@@ -154,45 +161,49 @@ const NodeLogs = () => {
       },
     },
     {
-      title: "读取状态",
+      title: intl.formatMessage({ id: "logs.readStatus" }),
       dataIndex: "isUnread",
       valueType: "select",
       valueEnum: {
-        true: { text: "未读" },
-        false: { text: "已读" },
+        true: { text: intl.formatMessage({ id: "common.unread" }) },
+        false: { text: intl.formatMessage({ id: "common.read" }) },
       },
       hideInTable: true,
     },
     {
-      title: "时间",
+      title: intl.formatMessage({ id: "common.time" }),
       dataIndex: "createdAt",
       width: 160,
       render: (createdAt) => dayjs.unix(Number(createdAt)).format("YYYY-MM-DD HH:mm:ss"),
       search: false,
     },
     {
-      title: "标签",
+      title: intl.formatMessage({ id: "logs.tag" }),
       dataIndex: "tag",
       width: 100,
       search: false,
     },
     {
-      title: "描述",
+      title: intl.formatMessage({ id: "common.description" }),
       dataIndex: "description",
       ellipsis: true,
       search: false,
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       valueType: "option",
       width: 130,
       fixed: "right",
       render: (_, record) => (
         <Space size="small">
           {record.isRead ? (
-            <TableActionIcon tooltip="已读" icon={<CheckOutlined />} disabled />
+            <TableActionIcon tooltip={intl.formatMessage({ id: "common.read" })} icon={<CheckOutlined />} disabled />
           ) : (
-            <TableActionIcon tooltip="标记已读" icon={<CheckOutlined />} onClick={() => onMarkAsRead([String(record.id)])} />
+            <TableActionIcon
+              tooltip={intl.formatMessage({ id: "logs.markRead" })}
+              icon={<CheckOutlined />}
+              onClick={() => onMarkAsRead([String(record.id)])}
+            />
           )}
         </Space>
       ),
@@ -203,21 +214,21 @@ const NodeLogs = () => {
     <PageContainer
       breadcrumb={buildPageBreadcrumb({
         pathname: location.pathname,
-        fallbackEntityLabel: "节点",
+        fallbackEntityLabel: intl.formatMessage({ id: "entity.node" }),
         tabList: getNodeTabList(nodeId!),
       })}
-      header={{ title: "节点日志" }}
+      header={{ title: intl.formatMessage({ id: "logs.node" }) }}
       tabList={getNodeTabList(nodeId!)}
       tabActiveKey={location.pathname}
       onTabChange={(key) => navigate(key)}
       extra={[
         <Button key="markAllRead" onClick={onMarkAllAsRead} disabled={logs.filter((log) => !log.isRead).length === 0}>
-          全部标记已读
+          {intl.formatMessage({ id: "logs.markAllRead" })}
         </Button>,
       ]}
     >
       <ProTable<NodeLog>
-        headerTitle="日志列表"
+        headerTitle={intl.formatMessage({ id: "logs.list" })}
         rowKey="id"
         onChange={onTableChange}
         options={{
@@ -235,12 +246,14 @@ const NodeLogs = () => {
         tableAlertRender={({ selectedRowKeys, onCleanSelected }) => (
           <Space size={24}>
             <span>
-              已选 {selectedRowKeys.length} 项
+              {intl.formatMessage({ id: "logs.selected" }, { count: selectedRowKeys.length })}
               <a style={{ marginLeft: 8 }} onClick={onCleanSelected}>
-                取消选择
+                {intl.formatMessage({ id: "logs.clearSelection" })}
               </a>
             </span>
-            {selectedRowKeys.length > 0 && <a onClick={() => onMarkAsRead(selectedRowKeys.map((key) => key as string))}>批量标记已读</a>}
+            {selectedRowKeys.length > 0 && (
+              <a onClick={() => onMarkAsRead(selectedRowKeys.map((key) => key as string))}>{intl.formatMessage({ id: "logs.batchRead" })}</a>
+            )}
           </Space>
         )}
         tableAlertOptionRender={() => null}
@@ -286,7 +299,7 @@ const NodeLogs = () => {
           total: Number(total),
           showSizeChanger: true,
           showQuickJumper: true,
-          showTotal: (total, range) => `第 ${range[0]}-${range[1]} 条，共 ${total} 条`,
+          showTotal: (total, range) => intl.formatMessage({ id: "logs.total" }, { start: range[0], end: range[1], total }),
         }}
       />
     </PageContainer>

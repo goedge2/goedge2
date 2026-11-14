@@ -1,6 +1,7 @@
 import { request } from "@umijs/max";
 
 import { getAccessToken } from "@/runtime/auth";
+import { formatPanelMessage } from "@/runtime/i18n";
 import type { AIAgentAction, AIAgentConfigInput, AIAgentStoredAction, AIAgentStoredMessage, AIAgentStreamEvent } from "@/components/AIAgent/model";
 import { AIAgentSSEDecoder, decodeStoredActions } from "@/components/AIAgent/model";
 
@@ -143,7 +144,7 @@ async function* streamAIAgentResponse(url: string, body: Record<string, string>,
   });
   if (!response.ok || !response.body) {
     const detail = await response.text();
-    throw new Error(detail || `请求失败（${response.status}）`);
+    throw new Error(detail || `${formatPanelMessage("common.requestFailed")} (${response.status})`);
   }
   const reader = response.body.getReader();
   const textDecoder = new TextDecoder();
@@ -155,7 +156,7 @@ async function* streamAIAgentResponse(url: string, body: Record<string, string>,
     }
     for (const event of sseDecoder.push(textDecoder.decode(value, { stream: true }))) {
       if (event.type === "error") {
-        throw new Error(event.error || "AI Agent 请求失败");
+        throw new Error(event.error || formatPanelMessage("aiAgent.requestFailed"));
       }
       yield event;
     }

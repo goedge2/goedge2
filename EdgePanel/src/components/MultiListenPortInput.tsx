@@ -1,4 +1,5 @@
 import { PlusOutlined } from "@ant-design/icons";
+import { useIntl } from "@umijs/max";
 import { Input, type InputProps, InputRef, Tag } from "antd";
 import type { ChangeEvent, ClipboardEvent, FocusEvent, KeyboardEvent } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -27,14 +28,14 @@ const { CheckableTag } = Tag;
 
 const joinClassNames = (...classNames: Array<string | false | null | undefined>) => classNames.filter(Boolean).join(" ");
 
-const buildDefaultPlaceholder = (protocol?: string) => {
+const getPortExamples = (protocol?: string) => {
   switch (protocol?.toLowerCase()) {
     case "http":
-      return "输入端口后按回车添加，如 80、8080、8000";
+      return "80, 8080, 8000";
     case "https":
-      return "输入端口后按回车添加，如 443、8443、9443";
+      return "443, 8443, 9443";
     default:
-      return "输入端口后按回车添加，如 80、443、8080";
+      return "80, 443, 8080";
   }
 };
 
@@ -76,6 +77,7 @@ export const MultiListenPortInput = ({
   onPaste,
   ...props
 }: MultiListenPortInputProps) => {
+  const intl = useIntl();
   const inputRef = useRef<InputRef>(null);
 
   const [draftValue, setDraftValue] = useState("");
@@ -89,9 +91,20 @@ export const MultiListenPortInput = ({
     : [];
   const currentPortRanges = currentValue.map((listen) => listen.portRange.trim());
   const invalidExistingPortRange = findFirstInvalidListenPortRange(currentPortRanges);
-  const errorMessage =
-    localError ??
-    (invalidExistingPortRange ? `存在无效端口配置“${invalidExistingPortRange.portRange}”：${invalidExistingPortRange.error}` : undefined);
+  const errorIds: Record<string, string> = {
+    请输入有效的端口或端口范围: "inputs.portInvalid",
+    "端口必须在 1~65535 范围内": "inputs.portBounds",
+    范围起始端口不能大于结束端口: "inputs.portOrder",
+  };
+  const translateError = (error: string) => (errorIds[error] ? intl.formatMessage({ id: errorIds[error] }) : error);
+  const errorMessage = localError
+    ? translateError(localError)
+    : invalidExistingPortRange
+      ? intl.formatMessage(
+          { id: "inputs.existingPortError" },
+          { port: invalidExistingPortRange.portRange, error: translateError(invalidExistingPortRange.error) },
+        )
+      : undefined;
   const mergedStatus = errorMessage ? "error" : status;
   const resolvedSuggestedPortRanges = showSuggestedPortRanges ? getSuggestedListenPortRanges(protocol, suggestedPortRanges) : [];
 
@@ -237,7 +250,7 @@ export const MultiListenPortInput = ({
           {...props}
           ref={inputRef}
           value={draftValue}
-          placeholder={placeholder ?? buildDefaultPlaceholder(protocol)}
+          placeholder={placeholder ?? intl.formatMessage({ id: "inputs.portPlaceholder" }, { examples: getPortExamples(protocol) })}
           disabled={disabled}
           variant="borderless"
           className="min-w-[180px] flex-1 !bg-transparent"
@@ -259,7 +272,7 @@ export const MultiListenPortInput = ({
 
       {resolvedSuggestedPortRanges.length > 0 ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-[var(--ant-color-text-description)]">常用端口</span>
+          <span className="text-xs text-[var(--ant-color-text-description)]">{intl.formatMessage({ id: "inputs.commonPorts" })}</span>
           {resolvedSuggestedPortRanges.map((portRange) => {
             const suggestedKey = getListenPortDedupeKey(portRange);
             const active =

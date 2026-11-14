@@ -1,5 +1,6 @@
 import { FullscreenOutlined } from "@ant-design/icons";
 import { Button, Input, Modal, Space, Tooltip, Typography } from "antd";
+import { useIntl } from "@umijs/max";
 import { useMemo, useState } from "react";
 
 import { getDomainPreviewState } from "./domainPreview";
@@ -21,7 +22,8 @@ const modalWidth = {
   xxl: "50%",
 } as const;
 
-export const DomainPreviewCell = ({ domains, previewCount, modalTitle = "全部域名" }: DomainPreviewCellProps) => {
+export const DomainPreviewCell = ({ domains, previewCount, modalTitle }: DomainPreviewCellProps) => {
+  const intl = useIntl();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const previewState = useMemo(() => getDomainPreviewState(domains, previewCount), [domains, previewCount]);
 
@@ -39,8 +41,8 @@ export const DomainPreviewCell = ({ domains, previewCount, modalTitle = "全部�
         </Space>
         {previewState.hasOverflow && (
           <Space size={4} align="center" wrap>
-            <Text type="secondary">等{previewState.totalDomains}个域名</Text>
-            <Tooltip title={`查看全部域名（等${previewState.totalDomains}个域名）`}>
+            <Text type="secondary">{intl.formatMessage({ id: "cert.domainCount" }, { count: previewState.totalDomains })}</Text>
+            <Tooltip title={intl.formatMessage({ id: "cert.viewDomains" }, { count: previewState.totalDomains })}>
               <Button
                 type="link"
                 size="small"
@@ -55,7 +57,10 @@ export const DomainPreviewCell = ({ domains, previewCount, modalTitle = "全部�
 
       <Modal
         open={isModalOpen}
-        title={`${modalTitle}（共${previewState.totalDomains}个域名）`}
+        title={intl.formatMessage(
+          { id: "cert.domainsTitle" },
+          { title: modalTitle ?? intl.formatMessage({ id: "cert.allDomains" }), count: previewState.totalDomains },
+        )}
         footer={null}
         onCancel={() => setIsModalOpen(false)}
         destroyOnHidden

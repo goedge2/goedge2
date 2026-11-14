@@ -1,6 +1,6 @@
 import { App as AntApp, Button, Form, Input, Modal, Switch, Typography } from "antd";
-import { request } from "@umijs/max";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { request, useIntl } from "@umijs/max";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PasswordInput from "@/components/PasswordInput";
 import { formatErrorMessage, getErrorMessage } from "@/utils";
 
@@ -70,25 +70,28 @@ const getProfileDisplayName = (profile: AdminProfile | null): string => {
   return "Profile";
 };
 
-const getOTPSuccessMessage = (profile: AdminProfile | null, values: ProfileFormValues, resetOTP: boolean): string => {
+const getOTPSuccessMessageId = (profile: AdminProfile | null, values: ProfileFormValues, resetOTP: boolean): string => {
   if (resetOTP) {
-    return "OTP 已重置，请在下次登录时重新绑定";
+    return "profile.otpReset";
   }
 
   if (profile && profile.otpOn && !values.otpOn) {
-    return "OTP 已关闭";
+    return "profile.otpOff";
   }
 
   if (profile && !profile.otpOn && values.otpOn) {
-    return "OTP 已开启，请在下次登录时完成绑定";
+    return "profile.otpOn";
   }
 
-  return "个人资料已更新";
+  return "profile.updated";
 };
 
 function Profile(props: ProfileProps) {
   const { open, onClose, onDisplayNameChange } = props;
   const { message, modal } = AntApp.useApp();
+  const intl = useIntl();
+  const intlRef = useRef(intl);
+  intlRef.current = intl;
 
   const [form] = Form.useForm<ProfileFormValues>();
   const [profile, setProfile] = useState<AdminProfile | null>(null);
@@ -101,7 +104,9 @@ function Profile(props: ProfileProps) {
   const currentOTPOff = otpOnValue ?? profile?.otpOn ?? false;
   const willDisableOTP = !!profile?.otpOn && !currentOTPOff;
   const requiresCurrentPassword = Boolean(passwordValue) || willDisableOTP || resetOTPRequested;
-  const otpStatusText = !currentOTPOff ? "未开启" : resetOTPRequested || !profile?.otpBound ? "已开启，未绑定" : "已开启，已绑定";
+  const otpStatusText = intl.formatMessage({
+    id: !currentOTPOff ? "admins.otpDisabled" : resetOTPRequested || !profile?.otpBound ? "profile.otpUnbound" : "profile.otpBound",
+  });
 
   const setProfileFormValues = useCallback(
     (nextProfile: AdminProfile | null) => {
@@ -126,7 +131,7 @@ function Profile(props: ProfileProps) {
       }
     } catch (error) {
       console.error("加载个人资料失败:", error);
-      message.error(formatErrorMessage("加载个人资料失败", error));
+      message.error(formatErrorMessage(intlRef.current.formatMessage({ id: "profile.loadFailed" }), error));
       setProfile(null);
     }
   }, [message, open, setProfileFormValues]);
@@ -156,14 +161,14 @@ function Profile(props: ProfileProps) {
           },
         });
 
-        message.success(getOTPSuccessMessage(profile, values, resetOTPRequested));
+        message.success(intlRef.current.formatMessage({ id: getOTPSuccessMessageId(profile, values, resetOTPRequested) }));
         await fetchProfile();
         setResetOTPRequested(false);
         handleCancel();
       } catch (error) {
         modal.error({
-          title: "更新个人资料失败",
-          content: getErrorMessage(error, "请求出错，请稍后重试"),
+          title: intlRef.current.formatMessage({ id: "profile.updateFailed" }),
+          content: getErrorMessage(error, intlRef.current.formatMessage({ id: "login.requestFailed" })),
         });
       } finally {
         setSaving(false);
@@ -191,7 +196,7 @@ function Profile(props: ProfileProps) {
           return;
         }
         console.error("加载个人资料失败:", error);
-        message.error(formatErrorMessage("加载个人资料失败", error));
+        message.error(formatErrorMessage(intlRef.current.formatMessage({ id: "profile.loadFailed" }), error));
         setProfile(null);
       }
     };
@@ -219,7 +224,7 @@ function Profile(props: ProfileProps) {
   return (
     <Modal
       open={open}
-      title="个人资料"
+      title={intl.formatMessage({ id: "shell.profile" })}
       onCancel={handleCancel}
       onOk={() => form.submit()}
       confirmLoading={saving}
@@ -232,15 +237,15 @@ function Profile(props: ProfileProps) {
       }}
     >
       <Form<ProfileFormValues> form={form} layout="vertical" onFinish={handleSubmit}>
-        <Form.Item label="用户名">
+        <Form.Item label={intl.formatMessage({ id: "login.username" })}>
           <Input value={profile?.username ?? ""} disabled />
         </Form.Item>
-        <Form.Item name="fullname" label="姓名">
-          <Input tabIndex={0} placeholder="请输入姓名，留空则显示用户名" />
+        <Form.Item name="fullname" label={intl.formatMessage({ id: "admins.fullName" })}>
+          <Input tabIndex={0} placeholder={intl.formatMessage({ id: "profile.fullNamePlaceholder" })} />
         </Form.Item>
         <Form.Item
           name="currentPassword"
-          label="当前密码"
+          label={intl.formatMessage({ id: "profile.currentPassword" })}
           dependencies={["password", "otpOn"]}
           hasFeedback
           rules={[
@@ -252,16 +257,16 @@ function Profile(props: ProfileProps) {
                 if (typeof value === "string" && value.length > 0) {
                   return Promise.resolve();
                 }
-                return Promise.reject(new Error("涉及密码、关闭 OTP 或重置 OTP 时必须输入当前密码"));
+                return Promise.reject(new Error(intl.formatMessage({ id: "profile.currentPasswordRequired" })));
               },
             }),
           ]}
         >
-          <PasswordInput tabIndex={0} placeholder="修改密码、关闭 OTP 或重置 OTP 时必填" />
+          <PasswordInput tabIndex={0} placeholder={intl.formatMessage({ id: "profile.currentPasswordPlaceholder" })} />
         </Form.Item>
         <Form.Item
           name="password"
-          label="新密码"
+          label={intl.formatMessage({ id: "profile.newPassword" })}
           hasFeedback
           rules={[
             () => ({
@@ -270,24 +275,24 @@ function Profile(props: ProfileProps) {
                   return Promise.resolve();
                 }
                 if (typeof value !== "string" || value.length === 0) {
-                  return Promise.reject(new Error("请输入新密码"));
+                  return Promise.reject(new Error(intl.formatMessage({ id: "profile.enterNewPassword" })));
                 }
                 if (value.length < 8) {
-                  return Promise.reject(new Error("密码长度至少8位"));
+                  return Promise.reject(new Error(intl.formatMessage({ id: "admins.passwordMin" })));
                 }
                 if (!/(?=.*[A-Za-z])(?=.*\d)/.test(value)) {
-                  return Promise.reject(new Error("密码需包含字母和数字"));
+                  return Promise.reject(new Error(intl.formatMessage({ id: "admins.passwordFormat" })));
                 }
                 return Promise.resolve();
               },
             }),
           ]}
         >
-          <PasswordInput tabIndex={0} placeholder="不修改密码可留空" />
+          <PasswordInput tabIndex={0} placeholder={intl.formatMessage({ id: "admins.keepPassword" })} />
         </Form.Item>
         <Form.Item
           name="confirmPassword"
-          label="确认新密码"
+          label={intl.formatMessage({ id: "profile.confirmNewPassword" })}
           dependencies={["password"]}
           hasFeedback
           rules={[
@@ -300,21 +305,23 @@ function Profile(props: ProfileProps) {
                 if (value === password) {
                   return Promise.resolve();
                 }
-                return Promise.reject(new Error("两次输入的密码不一致"));
+                return Promise.reject(new Error(intl.formatMessage({ id: "admins.passwordMismatch" })));
               },
             }),
           ]}
         >
-          <PasswordInput tabIndex={0} placeholder="请再次输入新密码" />
+          <PasswordInput tabIndex={0} placeholder={intl.formatMessage({ id: "profile.reenterNewPassword" })} />
         </Form.Item>
         <Form.Item label="OTP">
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
-            <Typography.Text type={currentOTPOff ? "success" : "secondary"}>状态：{otpStatusText}</Typography.Text>
+            <Typography.Text type={currentOTPOff ? "success" : "secondary"}>
+              {intl.formatMessage({ id: "profile.otpStatus" }, { status: otpStatusText })}
+            </Typography.Text>
             <Form.Item name="otpOn" valuePropName="checked" noStyle>
               <Switch
                 tabIndex={0}
-                checkedChildren="开启"
-                unCheckedChildren="关闭"
+                checkedChildren={intl.formatMessage({ id: "common.enable" })}
+                unCheckedChildren={intl.formatMessage({ id: "common.close" })}
                 onChange={(checked) => {
                   if (!checked) {
                     setResetOTPRequested(false);
@@ -325,7 +332,7 @@ function Profile(props: ProfileProps) {
           </div>
         </Form.Item>
         {currentOTPOff && profile?.otpBound && (
-          <Form.Item label="OTP 操作">
+          <Form.Item label={intl.formatMessage({ id: "profile.otpActions" })}>
             <Button
               danger={!resetOTPRequested}
               type={resetOTPRequested ? "default" : "primary"}
@@ -333,10 +340,10 @@ function Profile(props: ProfileProps) {
                 setResetOTPRequested((current) => !current);
               }}
             >
-              {resetOTPRequested ? "取消重置 OTP" : "重置 OTP"}
+              {intl.formatMessage({ id: resetOTPRequested ? "profile.cancelReset" : "admins.resetOtp" })}
             </Button>
             <Typography.Text type="secondary" style={{ display: "block", marginTop: 8 }}>
-              {resetOTPRequested ? "已标记重置，保存后下次登录需要重新绑定。" : "重置后会清空当前绑定，保存后下次登录需要重新绑定。"}
+              {intl.formatMessage({ id: resetOTPRequested ? "profile.resetPending" : "profile.resetHelp" })}
             </Typography.Text>
           </Form.Item>
         )}

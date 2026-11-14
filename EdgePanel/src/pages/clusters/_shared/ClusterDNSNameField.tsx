@@ -1,4 +1,5 @@
 import { Button, Form, Input } from "antd";
+import { useIntl } from "@umijs/max";
 import { CompactField } from "@/components/SharedInput";
 
 export const generateClusterDNSName = () => {
@@ -11,15 +12,16 @@ export const generateClusterDNSName = () => {
 };
 
 export const ClusterDNSNameField = ({ domainName, isEditing = false }: { domainName?: string; isEditing?: boolean }) => {
+  const intl = useIntl();
   const form = Form.useFormInstance();
 
   return (
     <Form.Item
-      label="DNS子域名"
+      label={intl.formatMessage({ id: "cluster.subdomain" })}
       name="dnsName"
       help={
         <>
-          当前集群的子域名，和主域名一起组成集群节点的子域名{isEditing ? "，修改后将自动删除旧域名中的相关记录。" : "。"}{" "}
+          {intl.formatMessage({ id: isEditing ? "cluster.subdomainEditHelp" : "cluster.subdomainHelp" })}{" "}
           <Button
             type="link"
             size="small"
@@ -27,13 +29,13 @@ export const ClusterDNSNameField = ({ domainName, isEditing = false }: { domainN
             style={{ padding: 0, height: "auto", fontSize: "inherit", verticalAlign: "baseline" }}
             onClick={() => form.setFieldValue("dnsName", generateClusterDNSName())}
           >
-            随机生成
+            {intl.formatMessage({ id: "cluster.generateRandom" })}
           </Button>
         </>
       }
     >
-      <CompactField addonAfter={`.${domainName || "主域名"}`} style={{ width: 360, maxWidth: "100%" }}>
-        <Input placeholder="如 gfa7469.cdn" maxLength={64} style={{ minWidth: 0 }} />
+      <CompactField addonAfter={`.${domainName || intl.formatMessage({ id: "cluster.primaryDomain" })}`} style={{ width: 360, maxWidth: "100%" }}>
+        <Input placeholder={intl.formatMessage({ id: "cluster.subdomainExample" })} maxLength={64} style={{ minWidth: 0 }} />
       </CompactField>
     </Form.Item>
   );

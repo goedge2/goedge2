@@ -2,7 +2,7 @@ import { Card, Spin, message } from "antd";
 import { PageContainer } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { request, useLocation, useNavigate, useParams, useSearchParams } from "@umijs/max";
+import { request, useIntl, useLocation, useNavigate, useParams, useSearchParams } from "@umijs/max";
 import { serverQueryKeys } from "@/queries/keys";
 import { getServerAccessLogs } from "@/services/servers";
 import type { HTTPAccessLog } from "@/pb/models/model_http_access_log_pb";
@@ -13,6 +13,7 @@ import { formatErrorMessage } from "@/utils";
 import { buildPageBreadcrumb } from "@/runtime/breadcrumbs";
 
 export default function ServerAccessLogs() {
+  const intl = useIntl();
   const { serverId } = useParams<{ serverId: string }>();
   const location = useLocation();
   const navigate = useNavigate();
@@ -68,7 +69,7 @@ export default function ServerAccessLogs() {
       }
     } catch (error) {
       console.error("加载更多失败:", error);
-      message.error(formatErrorMessage("加载更多失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "common.loadMoreFailed" }), error));
     } finally {
       setLoadingMore(false);
     }
@@ -79,10 +80,10 @@ export default function ServerAccessLogs() {
       breadcrumb={buildPageBreadcrumb({
         pathname: location.pathname,
         entityName: data?.server?.name,
-        fallbackEntityLabel: "网站",
+        fallbackEntityLabel: intl.formatMessage({ id: "entity.server" }),
         tabList: getServerTabList(serverId!),
       })}
-      header={{ title: data?.server?.name || "访问日志" }}
+      header={{ title: data?.server?.name || intl.formatMessage({ id: "menu.servers.accessLogs" }) }}
       tabList={getServerTabList(serverId!)}
       tabActiveKey={location.pathname}
       onTabChange={(key) => navigate(key)}

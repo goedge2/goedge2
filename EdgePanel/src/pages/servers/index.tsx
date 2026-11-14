@@ -2,7 +2,7 @@ import { Button, Popconfirm, Space, Spin, TableProps, Tag, Tooltip, message } fr
 import { PageContainer, ProTable } from "@ant-design/pro-components";
 import { ProColumns, ProFormInstance } from "@ant-design/pro-components";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, request, useSearchParams } from "@umijs/max";
+import { Link, request, useIntl, useSearchParams } from "@umijs/max";
 import { serverQueryKeys } from "@/queries/keys";
 import { listServers } from "@/services/servers";
 import type { Server } from "@/pb/models/model_server_pb";
@@ -87,6 +87,7 @@ type ServerSearchFormValues = {
 };
 
 const CNAMECell = ({ cname }: { cname?: string }) => {
+  const intl = useIntl();
   const [hovered, setHovered] = useState(false);
 
   const copyCNAME = async () => {
@@ -96,9 +97,9 @@ const CNAMECell = ({ cname }: { cname?: string }) => {
 
     try {
       await navigator.clipboard.writeText(cname);
-      message.success("CNAME已复制到剪贴板");
+      message.success(intl.formatMessage({ id: "serverList.copiedCname" }));
     } catch (error) {
-      message.error(formatErrorMessage("复制CNAME失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "serverList.copyCnameFailed" }), error));
     }
   };
 
@@ -109,7 +110,7 @@ const CNAMECell = ({ cname }: { cname?: string }) => {
   return (
     <Space size={0} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
       <span>{cname}</span>
-      <Tooltip title="复制CNAME">
+      <Tooltip title={intl.formatMessage({ id: "serverList.copyCname" })}>
         <Button
           icon={<CopyOutlined />}
           type="text"
@@ -123,6 +124,7 @@ const CNAMECell = ({ cname }: { cname?: string }) => {
 };
 
 function Servers() {
+  const intl = useIntl();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const defaultPageSize = useDefaultPageSize();
@@ -197,7 +199,7 @@ function Servers() {
       })
       .catch((error) => {
         console.log("delete error: ", error);
-        message.error(formatErrorMessage("删除网站失败", error));
+        message.error(formatErrorMessage(intl.formatMessage({ id: "serverList.deleteFailed" }), error));
       });
   };
 
@@ -224,7 +226,7 @@ function Servers() {
         console.error(`toggle isOn error for ${serverIds[i]}:`, error);
         failCount++;
         if (firstErrorMessage === "") {
-          firstErrorMessage = getErrorMessage(error, "未知错误");
+          firstErrorMessage = getErrorMessage(error, intl.formatMessage({ id: "common.unknown" }));
         }
       }
       setBatchProgress({ current: i + 1, total });
@@ -236,33 +238,33 @@ function Servers() {
     if (failCount > 0) {
       message.warning(
         firstErrorMessage
-          ? `操作完成: ${successCount} 成功, ${failCount} 失败。首个错误: ${firstErrorMessage}`
-          : `操作完成: ${successCount} 成功, ${failCount} 失败`,
+          ? intl.formatMessage({ id: "serverList.batchResultError" }, { success: successCount, failed: failCount, error: firstErrorMessage })
+          : intl.formatMessage({ id: "serverList.batchResult" }, { success: successCount, failed: failCount }),
       );
     } else {
-      message.success(`已${isOn ? "启用" : "禁用"} ${successCount} 个网站`);
+      message.success(intl.formatMessage({ id: isOn ? "serverList.enabledCount" : "serverList.disabledCount" }, { count: successCount }));
     }
 
     void query.refetch();
   };
   const columns: ProColumns<Server>[] = [
     {
-      title: "关键词",
+      title: intl.formatMessage({ id: "common.keyword" }),
       dataIndex: "keyword",
       hideInTable: true,
       colSize: 2,
       order: 3,
-      fieldProps: { placeholder: "搜索关键词：域名、端口、网站名称等" },
+      fieldProps: { placeholder: intl.formatMessage({ id: "serverList.searchPlaceholder" }) },
     },
     {
-      title: "集群",
+      title: intl.formatMessage({ id: "entity.cluster" }),
       dataIndex: "nodeClusterId",
       hideInTable: true,
       order: 2,
       formItemRender: () => <ClusterSelector />,
     },
     {
-      title: "网站分组",
+      title: intl.formatMessage({ id: "menu.servers.groups" }),
       dataIndex: "serverGroupId",
       hideInTable: true,
       order: 1,
@@ -276,7 +278,7 @@ function Servers() {
       search: false,
     },
     {
-      title: "网站名称",
+      title: intl.formatMessage({ id: "common.websiteName" }),
       dataIndex: "name",
       render: (_, server) => (
         <Space orientation="vertical" size={0}>
@@ -287,25 +289,25 @@ function Servers() {
                 case "httpProxy":
                   return (
                     <Tag variant="filled" style={{ fontSize: "10px", lineHeight: "16px" }}>
-                      CDN加速
+                      {intl.formatMessage({ id: "serverCreate.httpProxy" })}
                     </Tag>
                   );
                 case "tcpProxy":
                   return (
                     <Tag variant="filled" style={{ fontSize: "10px", lineHeight: "16px" }}>
-                      TCP负载均衡
+                      {intl.formatMessage({ id: "serverCreate.tcpProxy" })}
                     </Tag>
                   );
                 case "udpProxy":
                   return (
                     <Tag variant="filled" style={{ fontSize: "10px", lineHeight: "16px" }}>
-                      UDP负载均衡
+                      {intl.formatMessage({ id: "serverCreate.udpProxy" })}
                     </Tag>
                   );
                 default:
                   return (
                     <Tag variant="filled" style={{ fontSize: "10px", lineHeight: "16px" }}>
-                      其他服务
+                      {intl.formatMessage({ id: "serverList.otherService" })}
                     </Tag>
                   );
               }
@@ -316,12 +318,12 @@ function Servers() {
       search: false,
     },
     {
-      title: "部署集群",
+      title: intl.formatMessage({ id: "serverList.deployedCluster" }),
       dataIndex: ["nodeCluster", "name"],
       search: false,
     },
     {
-      title: "域名",
+      title: intl.formatMessage({ id: "entity.domain" }),
       dataIndex: "firstServerName",
       render: (_, server) => <DomainPreviewCell domains={server.serverNames} previewCount={1} />,
       search: false,
@@ -333,7 +335,7 @@ function Servers() {
       search: false,
     },
     {
-      title: "端口",
+      title: intl.formatMessage({ id: "common.port" }),
       key: "listenPorts",
       render: (_, server) => (
         <Space size="small" orientation="vertical">
@@ -347,7 +349,7 @@ function Servers() {
       search: false,
     },
     {
-      title: "下行带宽",
+      title: intl.formatMessage({ id: "serverList.bandwidth" }),
       dataIndex: "bandwidthBytes",
       key: "trafficOut",
       align: "right",
@@ -367,19 +369,19 @@ function Servers() {
       search: false,
     },
     {
-      title: "状态",
+      title: intl.formatMessage({ id: "common.status" }),
       dataIndex: "isOn",
       render: (_, server) => (server.isOn ? <CheckOutlined style={{ color: "green" }} /> : <CloseOutlined style={{ color: "red" }} />),
       search: false,
     },
     {
-      title: "创建时间",
+      title: intl.formatMessage({ id: "common.createdAt" }),
       dataIndex: "createdAt",
       render: (_, server) => dayjs.unix(Number(server.createdAt)).format("YYYY-MM-DD HH:mm:ss"),
       search: false,
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       key: "action",
       fixed: "right",
       align: "center",
@@ -387,13 +389,13 @@ function Servers() {
       render: (_, server) => (
         <Space size="small">
           <Link to={`/servers/${server.id}/dashboard`}>
-            <TableActionIcon tooltip="详情" icon={<EyeOutlined />} />
+            <TableActionIcon tooltip={intl.formatMessage({ id: "common.details" })} icon={<EyeOutlined />} />
           </Link>
           <Link to={`/servers/${server.id}/settings`}>
-            <TableActionIcon tooltip="设置" icon={<SettingOutlined />} />
+            <TableActionIcon tooltip={intl.formatMessage({ id: "serverList.settings" })} icon={<SettingOutlined />} />
           </Link>
-          <Popconfirm title="确定删除吗？" onConfirm={() => onDelete([server.id!])}>
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+          <Popconfirm title={intl.formatMessage({ id: "serverList.deleteConfirm" })} onConfirm={() => onDelete([server.id!])}>
+            <TableActionIcon tooltip={intl.formatMessage({ id: "common.delete" })} icon={<DeleteOutlined />} danger />
           </Popconfirm>
         </Space>
       ),
@@ -405,10 +407,10 @@ function Servers() {
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
       header={{
-        title: "网站列表",
+        title: intl.formatMessage({ id: "menu.servers.list" }),
         extra: [
           <Link key="create" to="/servers/create">
-            <Button type="primary">创建网站</Button>
+            <Button type="primary">{intl.formatMessage({ id: "page.createServer" })}</Button>
           </Link>,
         ],
       }}
@@ -493,14 +495,15 @@ function Servers() {
         toolBarRender={() => [
           selectedRowKeys.length > 0 && (
             <Space key="batch-actions" wrap>
-              <span style={{ marginRight: 8 }}>已选择 {selectedRowKeys.length} 项</span>
+              <span style={{ marginRight: 8 }}>{intl.formatMessage({ id: "serverList.selected" }, { count: selectedRowKeys.length })}</span>
               {batchLoading && (
                 <span style={{ marginRight: 8 }}>
-                  <Spin size="small" /> 处理中 {batchProgress.current}/{batchProgress.total}
+                  <Spin size="small" />{" "}
+                  {intl.formatMessage({ id: "serverList.processing" }, { current: batchProgress.current, total: batchProgress.total })}
                 </span>
               )}
               <Popconfirm
-                title={`确定启用选中的 ${selectedRowKeys.length} 个网站吗？`}
+                title={intl.formatMessage({ id: "serverList.confirmEnable" }, { count: selectedRowKeys.length })}
                 onConfirm={async () => {
                   await onToggleIsOn(selectedRowKeys as string[], true);
                   setSelectedRowKeys([]);
@@ -508,11 +511,11 @@ function Servers() {
                 disabled={batchLoading}
               >
                 <Button type="link" disabled={batchLoading} style={{ padding: "4px 8px" }}>
-                  批量启用
+                  {intl.formatMessage({ id: "serverList.batchEnable" })}
                 </Button>
               </Popconfirm>
               <Popconfirm
-                title={`确定禁用选中的 ${selectedRowKeys.length} 个网站吗？`}
+                title={intl.formatMessage({ id: "serverList.confirmDisable" }, { count: selectedRowKeys.length })}
                 onConfirm={async () => {
                   await onToggleIsOn(selectedRowKeys as string[], false);
                   setSelectedRowKeys([]);
@@ -520,11 +523,11 @@ function Servers() {
                 disabled={batchLoading}
               >
                 <Button type="link" disabled={batchLoading} style={{ padding: "4px 8px" }}>
-                  批量禁用
+                  {intl.formatMessage({ id: "serverList.batchDisable" })}
                 </Button>
               </Popconfirm>
               <Popconfirm
-                title={`确定删除选中的 ${selectedRowKeys.length} 个网站吗？`}
+                title={intl.formatMessage({ id: "serverList.confirmDelete" }, { count: selectedRowKeys.length })}
                 onConfirm={() => {
                   onDelete(selectedRowKeys as string[]);
                   setSelectedRowKeys([]);
@@ -532,11 +535,11 @@ function Servers() {
                 disabled={batchLoading}
               >
                 <Button type="link" danger disabled={batchLoading} style={{ padding: "4px 8px" }}>
-                  批量删除
+                  {intl.formatMessage({ id: "serverList.batchDelete" })}
                 </Button>
               </Popconfirm>
               <Button type="link" onClick={() => setSelectedRowKeys([])} style={{ padding: "4px 8px" }}>
-                取消
+                {intl.formatMessage({ id: "common.cancel" })}
               </Button>
             </Space>
           ),

@@ -3,10 +3,11 @@ import { LoginForm, ProFormCheckbox, ProFormText } from "@ant-design/pro-compone
 import { App as AntApp, Button, Card, ConfigProvider, Flex, Input, Spin, theme, Typography } from "antd";
 import { md5 } from "js-md5";
 import { lazy, Suspense, useRef, useState } from "react";
-import { request, useNavigate } from "@umijs/max";
+import { request, useIntl, useNavigate } from "@umijs/max";
 import loginGlow from "@/assets/layout-bg-1.webp";
 import loginNetwork from "@/assets/login-network.svg";
 import ThemeModeSelector from "@/components/ThemeModeSelector";
+import LocaleSelector from "@/components/LocaleSelector";
 import { shouldAutoVerifyOTP } from "@/runtime/otp";
 import { storeAccessToken } from "@/runtime/auth";
 import { useShellUIConfigQuery } from "@/runtime/shellQueries";
@@ -47,6 +48,7 @@ function Login() {
 
 function LoginContent({ isDarkMode }: { isDarkMode: boolean }) {
   const { modal, message } = AntApp.useApp();
+  const intl = useIntl();
   const navigate = useNavigate();
   const { data: uiConfigData } = useShellUIConfigQuery();
   const uiConfig = uiConfigData?.ui;
@@ -93,12 +95,15 @@ function LoginContent({ isDarkMode }: { isDarkMode: boolean }) {
         setStep("verify");
       } else {
         modal.error({
-          title: "登录失败",
-          content: data.message || "未知错误",
+          title: intl.formatMessage({ id: "login.failed" }),
+          content: data.message || intl.formatMessage({ id: "login.unknownError" }),
         });
       }
     } catch (error) {
-      modal.error({ title: "登录失败", content: getErrorMessage(error, "请求出错，请稍后重试") });
+      modal.error({
+        title: intl.formatMessage({ id: "login.failed" }),
+        content: getErrorMessage(error, intl.formatMessage({ id: "login.requestFailed" })),
+      });
       console.log("login error: ", error);
     }
   };
@@ -128,10 +133,10 @@ function LoginContent({ isDarkMode }: { isDarkMode: boolean }) {
         storeAccessToken(data.token, savedCredentials.rememberMe);
         startConsoleNavigation();
       } else {
-        message.error(data.message || "OTP验证失败");
+        message.error(data.message || intl.formatMessage({ id: "login.otpFailed" }));
       }
     } catch (error) {
-      message.error(formatErrorMessage("OTP验证失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "login.otpFailed" }), error));
       console.log("otp verify error: ", error);
     } finally {
       otpSubmittingRef.current = false;
@@ -162,6 +167,7 @@ function LoginContent({ isDarkMode }: { isDarkMode: boolean }) {
       </div>
       <div className="login-theme-selector">
         <ThemeModeSelector />
+        <LocaleSelector />
       </div>
       <Card
         className="login-card"
@@ -171,20 +177,20 @@ function LoginContent({ isDarkMode }: { isDarkMode: boolean }) {
           <Flex vertical align="center" justify="center" gap={12} style={{ width: "100%", minHeight: 240, padding: "24px 0" }}>
             <Spin size="large" />
             <Typography.Title level={4} style={{ margin: 0 }}>
-              登录成功
+              {intl.formatMessage({ id: "login.success" })}
             </Typography.Title>
-            <Typography.Text type="secondary">正在加载控制台，请稍候...</Typography.Text>
+            <Typography.Text type="secondary">{intl.formatMessage({ id: "login.loadingConsole" })}</Typography.Text>
           </Flex>
         )}
 
         {!showEnteringApp && step === "password" && (
           <LoginForm<FieldType>
             title={uiConfig?.productName || "GoEdge2"}
-            subTitle={uiConfig?.systemName || "CDN管理系统"}
+            subTitle={uiConfig?.systemName || intl.formatMessage({ id: "login.systemName" })}
             contentStyle={{ width: "100%", minWidth: 0 }}
             containerStyle={{ paddingInline: 0 }}
             onFinish={onLogin}
-            submitter={{ submitButtonProps: { tabIndex: 3 } }}
+            submitter={{ submitButtonProps: { tabIndex: 3 }, searchConfig: { submitText: intl.formatMessage({ id: "login.submit" }) } }}
           >
             <ProFormText
               name="username"
@@ -195,8 +201,8 @@ function LoginContent({ isDarkMode }: { isDarkMode: boolean }) {
                 allowClear: true,
                 tabIndex: 1,
               }}
-              placeholder="用户名"
-              rules={[{ required: true, message: "请输入用户名" }]}
+              placeholder={intl.formatMessage({ id: "login.username" })}
+              rules={[{ required: true, message: intl.formatMessage({ id: "login.usernameRequired" }) }]}
             />
             <ProFormText.Password
               name="password"
@@ -207,10 +213,12 @@ function LoginContent({ isDarkMode }: { isDarkMode: boolean }) {
                 visibilityToggle: { tabIndex: -1 },
                 tabIndex: 2,
               }}
-              placeholder="密码"
-              rules={[{ required: true, message: "请输入密码" }]}
+              placeholder={intl.formatMessage({ id: "login.password" })}
+              rules={[{ required: true, message: intl.formatMessage({ id: "login.passwordRequired" }) }]}
             />
-            {uiConfig?.allowRememberLogin ? <ProFormCheckbox name="rememberMe">记住登录</ProFormCheckbox> : null}
+            {uiConfig?.allowRememberLogin ? (
+              <ProFormCheckbox name="rememberMe">{intl.formatMessage({ id: "login.remember" })}</ProFormCheckbox>
+            ) : null}
           </LoginForm>
         )}
 
@@ -218,9 +226,9 @@ function LoginContent({ isDarkMode }: { isDarkMode: boolean }) {
           <div style={{ padding: "24px 0" }}>
             <div style={{ textAlign: "center", marginBottom: 24 }}>
               <div style={{ fontSize: 33, fontWeight: 600, marginBottom: 8 }}>{uiConfig?.productName || "GoEdge2"}</div>
-              <Typography.Text type="secondary">{uiConfig?.systemName || "CDN管理系统"}</Typography.Text>
+              <Typography.Text type="secondary">{uiConfig?.systemName || intl.formatMessage({ id: "login.systemName" })}</Typography.Text>
             </div>
-            <p style={{ textAlign: "center" }}>请使用 Google Authenticator 或其他 OTP 应用扫描二维码</p>
+            <p style={{ textAlign: "center" }}>{intl.formatMessage({ id: "login.scanOtp" })}</p>
             <div style={{ display: "flex", justifyContent: "center", margin: "16px 0" }}>
               <Suspense fallback={<Spin size="large" />}>
                 <OtpQRCode value={otpAuthUrl} size={200} level="M" />
@@ -230,7 +238,7 @@ function LoginContent({ isDarkMode }: { isDarkMode: boolean }) {
               <Input.OTP length={6} autoComplete="one-time-code" value={otpCode} onChange={handleOTPCodeChange} size="large" />
             </Flex>
             <Button type="primary" loading={otpLoading} block size="large" onClick={() => handleOTPVerify(true)}>
-              验证并绑定
+              {intl.formatMessage({ id: "login.verifyAndBind" })}
             </Button>
             <Button
               block
@@ -241,7 +249,7 @@ function LoginContent({ isDarkMode }: { isDarkMode: boolean }) {
                 setOtpCode("");
               }}
             >
-              返回
+              {intl.formatMessage({ id: "common.back" })}
             </Button>
           </div>
         )}
@@ -250,14 +258,14 @@ function LoginContent({ isDarkMode }: { isDarkMode: boolean }) {
           <div style={{ padding: "24px 0" }}>
             <div style={{ textAlign: "center", marginBottom: 24 }}>
               <div style={{ fontSize: 33, fontWeight: 600, marginBottom: 8 }}>{uiConfig?.productName || "GoEdge2"}</div>
-              <Typography.Text type="secondary">{uiConfig?.systemName || "CDN管理系统"}</Typography.Text>
+              <Typography.Text type="secondary">{uiConfig?.systemName || intl.formatMessage({ id: "login.systemName" })}</Typography.Text>
             </div>
-            <p style={{ textAlign: "center", marginBottom: 24 }}>请输入 OTP 验证码</p>
+            <p style={{ textAlign: "center", marginBottom: 24 }}>{intl.formatMessage({ id: "login.enterOtp" })}</p>
             <Flex justify="center" style={{ marginBottom: 12 }}>
               <Input.OTP length={6} autoComplete="one-time-code" value={otpCode} onChange={handleOTPCodeChange} size="large" />
             </Flex>
             <Button type="primary" loading={otpLoading} block size="large" onClick={() => handleOTPVerify(false)}>
-              验证
+              {intl.formatMessage({ id: "login.verify" })}
             </Button>
             <Button
               block
@@ -268,7 +276,7 @@ function LoginContent({ isDarkMode }: { isDarkMode: boolean }) {
                 setOtpCode("");
               }}
             >
-              返回
+              {intl.formatMessage({ id: "common.back" })}
             </Button>
           </div>
         )}

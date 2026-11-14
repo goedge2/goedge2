@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { request } from "@umijs/max";
+import { request, useIntl } from "@umijs/max";
 import { Button, Drawer, Empty, Form, Input, Modal, Space, Table, Tag, Tooltip, Typography, type FormInstance } from "antd";
 import { useState } from "react";
 import type { IPListRef } from "@/pb/models/model_http_firewall_pb";
@@ -23,6 +23,7 @@ function PublicIPListsInput({
   lists: IPList[];
   defaultListId?: string;
 }) {
+  const intl = useIntl();
   const [open, setOpen] = useState(false);
   const [keyword, setKeyword] = useState("");
   const [page, setPage] = useState(1);
@@ -36,28 +37,28 @@ function PublicIPListsInput({
     enabled: open,
   });
   const metadata = new Map([...lists, ...knownLists, ...(query.data?.ipLists ?? [])].map((list) => [String(list.id), list]));
-  const name = type === "white" ? "白名单" : "黑名单";
+  const name = intl.formatMessage({ id: type === "white" ? "waf.allowList" : "waf.denyList" });
 
   return (
     <>
       <Space wrap size={[8, 8]}>
-        <Tooltip title="绑定或解绑后，点击页面底部“保存”生效。">
+        <Tooltip title={intl.formatMessage({ id: "waf.bindingSaveHelp" })}>
           <Button
             size="small"
-            aria-label={`绑定公共${name}`}
+            aria-label={intl.formatMessage({ id: "waf.bindPublicIp" }, { name })}
             onClick={() => {
               setSelectedIds(value.map((ref) => String(ref.listId)));
               setOpen(true);
             }}
           >
-            绑定+
+            {intl.formatMessage({ id: "wafActions.bind" })}
           </Button>
         </Tooltip>
-        {value.length > 0 ? <Text type="secondary">已绑定：</Text> : null}
+        {value.length > 0 ? <Text type="secondary">{intl.formatMessage({ id: "waf.bound" })}</Text> : null}
         {value.map((ref) => {
           const id = String(ref.listId);
           const list = metadata.get(id);
-          const label = list?.name || `名单 #${id}（已删除或不可用）`;
+          const label = list?.name || intl.formatMessage({ id: "wafActions.missingList" }, { id });
           return (
             <Tag
               key={id}
@@ -77,31 +78,31 @@ function PublicIPListsInput({
                 onClick={() => setPreview({ id, name: label })}
               >
                 {label}
-                {ref.isOn ? "" : "（已停用）"}
+                {ref.isOn ? "" : `（${intl.formatMessage({ id: "common.disabled" })}）`}
               </Button>
             </Tag>
           );
         })}
         <Text type="secondary" copyable={defaultListId ? { text: String(defaultListId) } : false}>
-          ID: {defaultListId || "未获取"}
+          ID: {defaultListId || intl.formatMessage({ id: "wafActions.unavailable" })}
         </Text>
       </Space>
       <Modal
-        title={`绑定公共IP${name}`}
+        title={intl.formatMessage({ id: "waf.bindPublicIp" }, { name })}
         open={open}
         onCancel={() => setOpen(false)}
         width={760}
-        okText="确认绑定"
+        okText={intl.formatMessage({ id: "waf.confirmBinding" })}
         onOk={() => {
           onChange?.(selectedIds.map((id) => value.find((ref) => String(ref.listId) === id) ?? ({ listId: id, isOn: true } as IPListRef)));
           setKnownLists([...metadata.values()]);
           setOpen(false);
         }}
       >
-        <Paragraph type="secondary">只显示同类型的公共IP名单，支持跨页多选。系统全局名单无需重复绑定。</Paragraph>
+        <Paragraph type="secondary">{intl.formatMessage({ id: "waf.publicListHelp" })}</Paragraph>
         <Input.Search
           allowClear
-          placeholder="搜索名单名称、代号或描述"
+          placeholder={intl.formatMessage({ id: "waf.searchList" })}
           onSearch={(text) => {
             setKeyword(text);
             setPage(1);
@@ -125,9 +126,9 @@ function PublicIPListsInput({
           pagination={{ current: page, pageSize: 10, total: Number(query.data?.total || 0), showSizeChanger: false, onChange: setPage }}
           columns={[
             { title: "ID", dataIndex: "id", width: 80 },
-            { title: "名称", dataIndex: "name" },
-            { title: "IP数量", dataIndex: "countIPItems", width: 90 },
-            { title: "描述", dataIndex: "description", ellipsis: true },
+            { title: intl.formatMessage({ id: "common.name" }), dataIndex: "name" },
+            { title: intl.formatMessage({ id: "waf.ipCount" }), dataIndex: "countIPItems", width: 90 },
+            { title: intl.formatMessage({ id: "common.description" }), dataIndex: "description", ellipsis: true },
           ]}
         />
       </Modal>
@@ -139,20 +140,25 @@ function PublicIPListsInput({
 }
 
 export default function WafIPListsForm({ type, form, lists }: { type: "white" | "black"; form: FormInstance; lists: IPList[] }) {
+  const intl = useIntl();
   const refName = type === "white" ? "allowListRef" : "denyListRef";
   const listName = type === "white" ? "publicWhiteLists" : "publicBlackLists";
-  const name = type === "white" ? "白名单" : "黑名单";
+  const name = intl.formatMessage({ id: type === "white" ? "waf.allowList" : "waf.denyList" });
   const listId = Form.useWatch(["inbound", refName, "listId"], { form, preserve: true });
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
       <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-        可管理本策略的 IP{name}，也可绑定公共 IP{name}。
+        {intl.formatMessage({ id: "waf.managePublicHelp" }, { name })}
       </Paragraph>
       <Form.Item name={["inbound", listName, "refs"]} noStyle>
         <PublicIPListsInput type={type} lists={lists} defaultListId={listId} />
       </Form.Item>
-      {listId ? <IPItemTable key={String(listId)} listId={Number(listId)} /> : <Empty description={`默认${name}未获取，请重新加载策略`} />}
+      {listId ? (
+        <IPItemTable key={String(listId)} listId={Number(listId)} />
+      ) : (
+        <Empty description={intl.formatMessage({ id: "waf.defaultListMissing" }, { name })} />
+      )}
     </Space>
   );
 }

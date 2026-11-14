@@ -1,9 +1,11 @@
 import type { BreadcrumbProps } from "antd";
 
 import { edgeMenuData, type EdgeMenuItem } from "./menuData.ts";
+import { formatPanelMessage, translatePanelText } from "./i18n.ts";
 
 export type BreadcrumbItemDef = {
   label: string;
+  localeId?: string;
   path?: string;
   clickable?: boolean;
 };
@@ -79,6 +81,7 @@ function getRootMenuPath(key: RootMenuKey): string {
 function rootItem(key: RootMenuKey): BreadcrumbItemDef {
   return {
     label: getRootMenuItem(key).name,
+    localeId: getRootMenuItem(key).locale,
     path: getRootMenuPath(key),
     clickable: true,
   };
@@ -87,6 +90,7 @@ function rootItem(key: RootMenuKey): BreadcrumbItemDef {
 function menuItem(path: string, clickable = false): BreadcrumbItemDef {
   return {
     label: getMenuItemByPath(path).name,
+    localeId: getMenuItemByPath(path).locale,
     path: clickable ? path : undefined,
     clickable,
   };
@@ -95,7 +99,7 @@ function menuItem(path: string, clickable = false): BreadcrumbItemDef {
 const breadcrumbTemplates: BreadcrumbTemplate[] = [
   {
     match: /^\/$/,
-    items: [{ label: getMenuItemByPath("/").name }],
+    items: [{ label: getMenuItemByPath("/").name, localeId: getMenuItemByPath("/").locale }],
   },
   {
     match: /^\/servers$/,
@@ -246,7 +250,7 @@ const breadcrumbTemplates: BreadcrumbTemplate[] = [
   },
   {
     match: /^\/logs$/,
-    items: [{ label: getMenuItemByPath("/logs").name }],
+    items: [{ label: getMenuItemByPath("/logs").name, localeId: getMenuItemByPath("/logs").locale }],
   },
   {
     match: /^\/settings\/(?:ui|user-ui|security|updates)$/,
@@ -325,14 +329,18 @@ export function buildPageBreadcrumb(context: BreadcrumbContext): BreadcrumbProps
   }
 
   const currentLabel = resolveTabBreadcrumbLabel(context.tabList, context.pathname) ?? context.currentLabel ?? template.defaultCurrentLabel;
-  const entityLabel = context.entityName?.trim() || context.fallbackEntityLabel?.trim();
+  const entityLabel =
+    context.entityName?.trim() || (context.fallbackEntityLabel ? translatePanelText(context.fallbackEntityLabel.trim()) : undefined);
 
-  const items = [...template.items];
+  const items = template.items.map((item) => ({
+    ...item,
+    label: item.localeId ? formatPanelMessage(item.localeId, item.label) : translatePanelText(item.label),
+  }));
   if (template.includeEntity && entityLabel) {
     items.push({ label: entityLabel });
   }
   if (currentLabel) {
-    items.push({ label: currentLabel });
+    items.push({ label: translatePanelText(currentLabel) });
   }
 
   return toBreadcrumbProps(compactItems(items));

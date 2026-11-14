@@ -46,7 +46,10 @@ export function getFirewallActionDefaultOptions(code: string): JsonObject {
   }
 }
 
-export function getFirewallActionSummary({ code, options = {} }: HTTPFirewallAction): string {
+export function getFirewallActionSummary(
+  { code, options = {} }: HTTPFirewallAction,
+  translate?: (id: string, values: Record<string, string | number>) => string,
+): string {
   switch (code) {
     case "page":
       return options.status == null ? "" : `HTTP ${options.status}`;
@@ -54,7 +57,8 @@ export function getFirewallActionSummary({ code, options = {} }: HTTPFirewallAct
       const timeout = options.timeout;
       if (typeof timeout !== "number" || timeout <= 0) return "";
       const timeoutMax = options.timeoutMax;
-      return `封禁 ${timeout}${typeof timeoutMax === "number" && timeoutMax > timeout ? `-${timeoutMax}` : ""} 秒`;
+      const duration = `${timeout}${typeof timeoutMax === "number" && timeoutMax > timeout ? `-${timeoutMax}` : ""}`;
+      return translate ? translate("wafRules.summaryBlock", { duration }) : `封禁 ${duration} 秒`;
     }
     case "redirect":
       return [options.status, options.url].filter((value) => value != null && value !== "").join(" · ");
@@ -65,8 +69,16 @@ export function getFirewallActionSummary({ code, options = {} }: HTTPFirewallAct
     case "get_302":
     case "post_307":
       return [
-        typeof options.life === "number" && options.life > 0 ? `有效期 ${options.life} 秒` : "",
-        typeof options.maxFails === "number" && options.maxFails > 0 ? `最多失败 ${options.maxFails} 次` : "",
+        typeof options.life === "number" && options.life > 0
+          ? translate
+            ? translate("wafRules.summaryLife", { seconds: options.life })
+            : `有效期 ${options.life} 秒`
+          : "",
+        typeof options.maxFails === "number" && options.maxFails > 0
+          ? translate
+            ? translate("wafRules.summaryFails", { count: options.maxFails })
+            : `最多失败 ${options.maxFails} 次`
+          : "",
       ]
         .filter(Boolean)
         .join(" · ");

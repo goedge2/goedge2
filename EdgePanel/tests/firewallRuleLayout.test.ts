@@ -20,6 +20,6 @@ test("edit controls use an icon with an accessible name and tooltip, without vis
 
   assert.ok(button);
   assert.match(button, /icon=\{<EditOutlined \/>\}/);
-  assert.match(button, /aria-label=\{`修改\$\{label\}`\}/);
-  assert.match(button, /title="修改"/);
+  assert.match(button, /aria-label=\{`\$\{intl\.formatMessage\(\{ id: "wafRules\.edit" \}\)\} \$\{label\}`\}/);
+  assert.match(button, /title=\{intl\.formatMessage\(\{ id: "wafRules\.edit" \}\)\}/);
 });

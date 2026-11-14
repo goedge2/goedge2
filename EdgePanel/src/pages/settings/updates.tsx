@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App, Button, Card, Descriptions, Popconfirm, Progress, Space, Switch, Typography } from "antd";
 import dayjs from "dayjs";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "@umijs/max";
+import { useIntl, useLocation, useNavigate } from "@umijs/max";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -14,19 +14,19 @@ import { checkSystemUpdate, installSystemUpdate, readSystemUpdate, updateSystemU
 import { formatErrorMessage } from "@/utils";
 import { buildPageBreadcrumb } from "@/runtime/breadcrumbs";
 
-import { settingTabList } from "./_shared/settingTabList";
+import { useSettingTabs } from "./_shared/useSettingTabs";
 
 const releaseNotePlugins = [remarkGfm];
 const pendingUpdateKey = "edgepanel.pending-system-update";
 const updateStages: Record<string, string> = {
-  preparing: "正在准备更新",
-  downloading: "正在下载更新包",
-  verifying: "下载完成，正在校验更新包",
-  extracting: "正在解压更新包",
-  installing: "正在备份并安装更新文件",
-  migrating: "正在升级数据库",
-  restarting: "更新文件安装及数据库迁移成功，准备重启",
-  waiting_for_exit: "下载完成，等待服务退出后安装并重启",
+  preparing: "update.preparing",
+  downloading: "update.downloading",
+  verifying: "update.verifying",
+  extracting: "update.extracting",
+  installing: "update.installing",
+  migrating: "update.migrating",
+  restarting: "update.restarting",
+  waiting_for_exit: "update.waiting",
 };
 const releaseNoteComponents: Components = {
   a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
@@ -41,6 +41,10 @@ const formatSize = (size: bigint) => {
 };
 
 export default function SystemUpdates() {
+  const intl = useIntl();
+  const intlRef = useRef(intl);
+  intlRef.current = intl;
+  const settingTabList = useSettingTabs();
   const { message } = App.useApp();
   const location = useLocation();
   const navigate = useNavigate();
@@ -93,7 +97,7 @@ export default function SystemUpdates() {
         ignoredVersion: query.data?.config?.ignoredVersion ?? "",
       });
       await queryClient.invalidateQueries({ queryKey: settingQueryKeys.updates() });
-      message.success("更新检查设置已保存");
+      message.success(intl.formatMessage({ id: "update.saveCheck" }));
     } catch (error) {
       message.error(formatErrorMessage("保存失败", error));
     } finally {
@@ -109,12 +113,12 @@ export default function SystemUpdates() {
         setCandidate(result.candidate);
         setHasChecked(true);
         if (notify && result.hasUpdate && result.candidate) {
-          message.success(`发现新版本 v${result.candidate.version}`);
+          message.success(intlRef.current.formatMessage({ id: "update.found" }, { version: result.candidate.version }));
         } else if (notify) {
-          message.info("当前已经是最新版本");
+          message.info(intlRef.current.formatMessage({ id: "update.latest" }));
         }
       } catch (error) {
-        message.error(formatErrorMessage("检查更新失败", error));
+        message.error(formatErrorMessage(intlRef.current.formatMessage({ id: "update.checkFailed" }), error));
       } finally {
         setChecking(false);
       }
@@ -144,9 +148,9 @@ export default function SystemUpdates() {
       setPendingVersion(candidate.version);
       setCompletedVersion("");
       await queryClient.invalidateQueries({ queryKey: settingQueryKeys.updates() });
-      message.info("更新任务已启动，可在此查看下载及安装进度");
+      message.info(intl.formatMessage({ id: "update.started" }));
     } catch (error) {
-      message.error(formatErrorMessage("启动更新失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "update.startFailed" }), error));
     } finally {
       setInstalling(false);
     }
@@ -157,25 +161,33 @@ export default function SystemUpdates() {
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: location.pathname, tabList: settingTabList })}
-      header={{ title: "系统设置" }}
+      header={{ title: intl.formatMessage({ id: "settings.system" }) }}
       loading={query.isPending && !query.data}
       tabList={settingTabList}
       tabActiveKey={location.pathname}
       onTabChange={(key) => navigate(key)}
     >
       {query.data?.installError ? (
-        <Alert type="error" showIcon message="上次更新失败" description={query.data.installError} style={{ marginBottom: 16 }} />
+        <Alert
+          type="error"
+          showIcon
+          message={intl.formatMessage({ id: "update.previousFailed" })}
+          description={query.data.installError}
+          style={{ marginBottom: 16 }}
+        />
       ) : null}
-      {completedVersion ? <Alert type="success" showIcon title={`更新成功，服务已运行 v${completedVersion}`} className="mb-4" /> : null}
+      {completedVersion ? (
+        <Alert type="success" showIcon title={intl.formatMessage({ id: "update.success" }, { version: completedVersion })} className="mb-4" />
+      ) : null}
       {updateInProgress ? (
         <Alert
           type="info"
           showIcon
           className="mb-4"
-          title={query.isError ? "暂时无法连接服务，正在尝试重新连接" : (updateStages[progress?.stage ?? ""] ?? "更新任务已启动")}
+          title={intl.formatMessage({ id: query.isError ? "update.unreachable" : (updateStages[progress?.stage ?? ""] ?? "update.startedTitle") })}
           description={
             <div aria-live="polite">
-              <div>目标版本：v{pendingVersion || progress?.version || candidate?.version || "-"}</div>
+              <div>{intl.formatMessage({ id: "update.target" }, { version: pendingVersion || progress?.version || candidate?.version || "-" })}</div>
               {progress?.stage === "downloading" ? (
                 <>
                   {Number(progress.totalBytes) > 0 ? (
@@ -185,65 +197,67 @@ export default function SystemUpdates() {
                     />
                   ) : null}
                   <div>
-                    已下载 {formatSize(progress.downloadedBytes ?? 0n)}
-                    {Number(progress.totalBytes) > 0 ? ` / ${formatSize(progress.totalBytes)}` : "（总大小未知）"}
+                    {intl.formatMessage({ id: "update.downloaded" }, { downloaded: formatSize(progress.downloadedBytes ?? 0n) })}
+                    {Number(progress.totalBytes) > 0 ? ` / ${formatSize(progress.totalBytes)}` : intl.formatMessage({ id: "update.totalUnknown" })}
                   </div>
                 </>
               ) : null}
               {progress?.stage === "restarting" || progress?.stage === "waiting_for_exit" ? (
-                <div>服务重启期间连接可能短暂中断，恢复后将自动确认更新结果。</div>
+                <div>{intl.formatMessage({ id: "update.restartHint" })}</div>
               ) : null}
             </div>
           }
         />
       ) : null}
-      {query.isError && !updateInProgress ? <Alert type="error" showIcon title="读取更新状态失败，正在重试" className="mb-4" /> : null}
+      {query.isError && !updateInProgress ? (
+        <Alert type="error" showIcon title={intl.formatMessage({ id: "update.readFailed" })} className="mb-4" />
+      ) : null}
 
-      <Card title="当前版本" style={{ marginBottom: 16 }}>
+      <Card title={intl.formatMessage({ id: "update.current" })} style={{ marginBottom: 16 }}>
         <Descriptions column={1}>
-          <Descriptions.Item label="EdgeAPI 版本">v{query.data?.currentVersion ?? "-"}</Descriptions.Item>
-          <Descriptions.Item label="自动检查">
+          <Descriptions.Item label={intl.formatMessage({ id: "update.apiVersion" })}>v{query.data?.currentVersion ?? "-"}</Descriptions.Item>
+          <Descriptions.Item label={intl.formatMessage({ id: "update.autoCheck" })}>
             <Switch checked={config?.autoCheck ?? true} loading={saving} onChange={saveAutoCheck} />
           </Descriptions.Item>
         </Descriptions>
       </Card>
 
       <Card
-        title="检查更新"
+        title={intl.formatMessage({ id: "update.check" })}
         extra={
           <Button icon={<ReloadOutlined />} loading={checking} onClick={() => void handleCheck()}>
-            检查更新
+            {intl.formatMessage({ id: "update.check" })}
           </Button>
         }
       >
         {!candidate ? (
           <Typography.Text type="secondary">
-            {checking ? "正在检查更新..." : hasChecked ? "当前已经是最新版本。" : "正在准备检查更新..."}
+            {intl.formatMessage({ id: checking ? "update.checking" : hasChecked ? "update.latest" : "update.preparingCheck" })}
           </Typography.Text>
         ) : null}
         {candidate ? (
           <Space direction="vertical" size="middle" style={{ width: "100%" }}>
             <Descriptions column={{ xs: 1, sm: 2 }}>
-              <Descriptions.Item label="来源">{candidate.source}</Descriptions.Item>
-              <Descriptions.Item label="版本">v{candidate.version}</Descriptions.Item>
-              <Descriptions.Item label="发布日期">
+              <Descriptions.Item label={intl.formatMessage({ id: "update.source" })}>{candidate.source}</Descriptions.Item>
+              <Descriptions.Item label={intl.formatMessage({ id: "update.version" })}>v{candidate.version}</Descriptions.Item>
+              <Descriptions.Item label={intl.formatMessage({ id: "update.published" })}>
                 {candidate.publishedAt ? dayjs(candidate.publishedAt).format("YYYY-MM-DD HH:mm:ss") : "-"}
               </Descriptions.Item>
-              <Descriptions.Item label="更新包">
+              <Descriptions.Item label={intl.formatMessage({ id: "update.asset" })}>
                 {candidate.assetName} ({formatSize(candidate.size)})
               </Descriptions.Item>
               <Descriptions.Item label="SHA-256" span={2}>
-                <Typography.Text code>{candidate.sha256 || "Release 未提供"}</Typography.Text>
+                <Typography.Text code>{candidate.sha256 || intl.formatMessage({ id: "update.releaseMissing" })}</Typography.Text>
               </Descriptions.Item>
             </Descriptions>
             {candidate.releaseURL ? (
               <Typography.Link href={candidate.releaseURL} target="_blank">
-                查看 Release 页面
+                {intl.formatMessage({ id: "update.viewRelease" })}
               </Typography.Link>
             ) : null}
             {candidate.downloadURL ? (
               <Typography.Link href={candidate.downloadURL} target="_blank">
-                下载更新包
+                {intl.formatMessage({ id: "update.download" })}
               </Typography.Link>
             ) : null}
             {candidate.description ? (
@@ -255,18 +269,23 @@ export default function SystemUpdates() {
             ) : null}
             {query.data?.isPrimary ? (
               <Popconfirm
-                title={`确认更新到 v${candidate.version}？`}
-                description="服务会在数据库迁移成功后重启。"
-                okText="开始更新"
-                cancelText="取消"
+                title={intl.formatMessage({ id: "update.confirm" }, { version: candidate.version })}
+                description={intl.formatMessage({ id: "update.restartAfterMigration" })}
+                okText={intl.formatMessage({ id: "update.start" })}
+                cancelText={intl.formatMessage({ id: "common.cancel" })}
                 onConfirm={handleInstall}
               >
                 <Button type="primary" icon={<CloudDownloadOutlined />} loading={updateInProgress}>
-                  一键更新
+                  {intl.formatMessage({ id: "update.oneClick" })}
                 </Button>
               </Popconfirm>
             ) : (
-              <Alert type="info" showIcon message="当前不是主 API 节点" description={<Typography.Text code>goedge2-api update</Typography.Text>} />
+              <Alert
+                type="info"
+                showIcon
+                message={intl.formatMessage({ id: "update.notPrimary" })}
+                description={<Typography.Text code>goedge2-api update</Typography.Text>}
+              />
             )}
           </Space>
         ) : null}

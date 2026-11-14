@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { request, useLocation, useNavigate, useParams, useSearchParams } from "@umijs/max";
+import { request, useIntl, useLocation, useNavigate, useParams, useSearchParams } from "@umijs/max";
 import { Button, Card, Divider, Empty, Form, Input, InputNumber, Radio, Select, Spin, Switch, Tabs, message } from "antd";
 import { FooterToolbar, PageContainer, ProFormDependency } from "@ant-design/pro-components";
 import { FormInstance } from "antd/es/form";
@@ -61,43 +61,54 @@ type NodeSettingsFormValues = Record<string, unknown> & {
 };
 
 const BasicSettings = () => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   return (
-    <Card title="基础设置" variant="borderless" size="small" styles={cardStyles}>
-      <Form.Item label="节点名称" name="name" rules={[{ required: true, message: "请输入节点名称" }]}>
-        <Input placeholder="比如 '节点1'" />
+    <Card title={text("clusterSettings.basic")} variant="borderless" size="small" styles={cardStyles}>
+      <Form.Item label={text("common.nodeName")} name="name" rules={[{ required: true, message: text("nodeSettings.nameRequired") }]}>
+        <Input placeholder={text("nodeSettings.nameExample")} />
       </Form.Item>
 
-      <Form.Item label="所属集群" name="nodeClusterId" rules={[{ required: true, message: "请选择所属集群" }]}>
+      <Form.Item
+        label={text("nodeSettings.cluster")}
+        name="nodeClusterId"
+        rules={[{ required: true, message: text("nodeSettings.clusterRequired") }]}
+      >
         <ClusterSelector />
       </Form.Item>
 
-      <Form.Item label="从集群" name="secondaryNodeClusterIds" help="节点可以属于多个集群，这些集群共享该节点">
+      <Form.Item label={text("nodeSettings.secondaryClusters")} name="secondaryNodeClusterIds" help={text("nodeSettings.secondaryHelp")}>
         <LocalClusterMultiSelect />
       </Form.Item>
 
       <ProFormDependency name={["nodeClusterId"]}>
         {({ nodeClusterId }) => (
-          <Form.Item label="所属分组" name="nodeGroupId" help="用来筛选节点，同时可以在分组中设置二级缓存节点">
+          <Form.Item label={text("nodeSettings.group")} name="nodeGroupId" help={text("nodeSettings.groupHelp")}>
             <NodeGroupSelector nodeClusterId={nodeClusterId} />
           </Form.Item>
         )}
       </ProFormDependency>
 
-      <Form.Item label="所属区域" name="nodeRegionId" help="设置区域后可以根据区域进行流量统计和计费">
+      <Form.Item label={text("nodeSettings.region")} name="nodeRegionId" help={text("nodeSettings.regionHelp")}>
         <NodeRegionSelector />
       </Form.Item>
 
-      <Form.Item label="IP地址" name="ipAddresses" rules={[{ required: true, message: "请填写 IP 地址" }]} help="用于访问节点和域名解析等">
+      <Form.Item
+        label={text("common.ipAddress")}
+        name="ipAddresses"
+        rules={[{ required: true, message: text("nodeSettings.ipRequired") }]}
+        help={text("nodeSettings.ipHelp")}
+      >
         <NodeIPAddressesInput />
       </Form.Item>
 
       <Divider />
 
-      <Form.Item label="节点级别" name="level" initialValue={1} help="边缘节点处理用户请求；L2节点同时负责同组边缘节点的回源">
+      <Form.Item label={text("nodeSettings.level")} name="level" initialValue={1} help={text("nodeSettings.levelHelp")}>
         <Radio.Group
           options={[
-            { label: "边缘节点", value: 1 },
-            { label: "L2节点", value: 2 },
+            { label: text("nodeSettings.edgeNode"), value: 1 },
+            { label: text("nodeSettings.l2Node"), value: 2 },
           ]}
         />
       </Form.Item>
@@ -105,26 +116,21 @@ const BasicSettings = () => {
       <ProFormDependency name={["level"]}>
         {({ level }) => (
           <Form.Item
-            label="L2级别访问地址"
+            label={text("nodeSettings.l2Addresses")}
             name={["lnAddrs", "addrs"]}
             hidden={getNodeLevel(level) <= 1}
-            help="支持多个IP地址。边缘节点访问当前L2节点时优先使用这些地址；留空则使用上方填写的节点IP地址"
+            help={text("nodeSettings.l2Help")}
           >
-            <Select mode="tags" placeholder="输入IP地址，按回车添加" tokenSeparators={[",", " ", "\n", "\r"]} allowClear />
+            <Select mode="tags" placeholder={text("nodeSettings.enterIp")} tokenSeparators={[",", " ", "\n", "\r"]} allowClear />
           </Form.Item>
         )}
       </ProFormDependency>
 
-      <Form.Item
-        label="同步IP名单"
-        name="enableIPLists"
-        valuePropName="checked"
-        help="选中后表示启用IP名单同步，包括来自管理员、用户添加的IP名单，以及其他节点系统自动拦截的IP名单"
-      >
+      <Form.Item label={text("nodeSettings.syncIpLists")} name="enableIPLists" valuePropName="checked" help={text("nodeSettings.syncIpListsHelp")}>
         <Switch />
       </Form.Item>
 
-      <Form.Item label="启用节点" name="isOn" valuePropName="checked" help="如果不启用此节点，此节点上的所有网站将不能访问">
+      <Form.Item label={text("nodeSettings.enable")} name="isOn" valuePropName="checked" help={text("nodeSettings.enableHelp")}>
         <Switch />
       </Form.Item>
     </Card>
@@ -132,6 +138,7 @@ const BasicSettings = () => {
 };
 
 const LocalClusterMultiSelect = ({ value, onChange }: { value?: string[]; onChange?: (val: string[]) => void }) => {
+  const intl = useIntl();
   const [options, setOptions] = useState<{ label: string; value: string }[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -180,31 +187,29 @@ const LocalClusterMultiSelect = ({ value, onChange }: { value?: string[]; onChan
       options={options}
       showSearch={{ onSearch: (val) => loadClusters(val), filterOption: false }}
       allowClear
-      placeholder="选择从集群"
+      placeholder={intl.formatMessage({ id: "nodeSettings.selectSecondary" })}
     />
   );
 };
 
 const CacheSettings = () => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   return (
-    <Card title="缓存设置" variant="borderless" size="small" styles={cardStyles}>
-      <Card title="硬盘缓存" size="small" variant="borderless" styles={cardStyles}>
-        <Form.Item
-          label="缓存硬盘容量"
-          name="maxCacheDiskCapacity"
-          help="缓存所在硬盘的最大用量，超出此用量或硬盘接近用尽时将自动尝试清理旧数据，0表示不限制"
-        >
+    <Card title={text("clusterSettings.cache")} variant="borderless" size="small" styles={cardStyles}>
+      <Card title={text("nodeSettings.diskCache")} size="small" variant="borderless" styles={cardStyles}>
+        <Form.Item label={text("nodeSettings.diskCapacity")} name="maxCacheDiskCapacity" help={text("nodeSettings.diskCapacityHelp")}>
           <SizeCapacityInput />
         </Form.Item>
-        <Form.Item label="硬盘缓存主目录" name="cacheDiskDir" help="存放文件缓存的主目录，通常填写绝对路径。不填则表示使用集群缓存策略中定义的目录">
+        <Form.Item label={text("nodeSettings.diskDirectory")} name="cacheDiskDir" help={text("nodeSettings.diskDirectoryHelp")}>
           <Input placeholder="/opt/cache" />
         </Form.Item>
       </Card>
 
       <Divider />
 
-      <Card title="内存缓存" size="small" variant="borderless" styles={cardStyles}>
-        <Form.Item label="缓存内存容量" name="maxCacheMemoryCapacity" help="缓存能使用的内存的最大容量，0表示不限制">
+      <Card title={text("nodeSettings.memoryCache")} size="small" variant="borderless" styles={cardStyles}>
+        <Form.Item label={text("nodeSettings.memoryCapacity")} name="maxCacheMemoryCapacity" help={text("nodeSettings.memoryCapacityHelp")}>
           <SizeCapacityInput />
         </Form.Item>
       </Card>
@@ -213,6 +218,8 @@ const CacheSettings = () => {
 };
 
 const DDoSSettings = ({ form }: { form: FormInstance }) => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const isOn = Form.useWatch(["ddosProtection", "tcp", "isOn"], form);
   const fieldsetStyle: CSSProperties = {
     opacity: isOn ? 1 : 0.5,
@@ -221,17 +228,25 @@ const DDoSSettings = ({ form }: { form: FormInstance }) => {
   };
 
   return (
-    <Card title="DDoS防护" variant="borderless" size="small" styles={cardStyles}>
-      <Card title="TCP防护" size="small" variant="borderless" styles={cardStyles}>
-        <Form.Item label="启用" name={["ddosProtection", "tcp", "isOn"]} valuePropName="checked">
+    <Card title={text("clusterSettings.ddos")} variant="borderless" size="small" styles={cardStyles}>
+      <Card title={text("nodeSettings.tcpProtection")} size="small" variant="borderless" styles={cardStyles}>
+        <Form.Item label={text("common.enable")} name={["ddosProtection", "tcp", "isOn"]} valuePropName="checked">
           <Switch />
         </Form.Item>
 
         <div aria-disabled={!isOn} style={fieldsetStyle}>
-          <Form.Item label="最大连接数" name={["ddosProtection", "tcp", "maxConnections"]} help="节点允许的TCP最大并发连接数，0表示不限制">
+          <Form.Item
+            label={text("nodeSettings.maxConnections")}
+            name={["ddosProtection", "tcp", "maxConnections"]}
+            help={text("nodeSettings.maxConnectionsHelp")}
+          >
             <InputNumber disabled={!isOn} min={0} style={{ width: 180 }} />
           </Form.Item>
-          <Form.Item label="单IP最大连接数" name={["ddosProtection", "tcp", "maxConnectionsPerIP"]} help="单个IP允许的TCP最大并发连接数，0表示不限制">
+          <Form.Item
+            label={text("nodeSettings.maxIpConnections")}
+            name={["ddosProtection", "tcp", "maxConnectionsPerIP"]}
+            help={text("nodeSettings.maxIpConnectionsHelp")}
+          >
             <InputNumber disabled={!isOn} min={0} style={{ width: 180 }} />
           </Form.Item>
         </div>
@@ -241,6 +256,8 @@ const DDoSSettings = ({ form }: { form: FormInstance }) => {
 };
 
 const SSHSettings = ({ form }: { form: FormInstance }) => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const [sshTestLoading, setSshTestLoading] = useState(false);
 
   const handleTestSSH = async () => {
@@ -249,7 +266,7 @@ const SSHSettings = ({ form }: { form: FormInstance }) => {
     const grantId = form.getFieldValue(["nodeLogin", "sshParams", "grantId"]) as string;
 
     if (!host || !port || !grantId) {
-      message.error("请填写SSH地址、端口和登录认证");
+      message.error(text("nodeSettings.sshRequired"));
       return;
     }
 
@@ -263,29 +280,34 @@ const SSHSettings = ({ form }: { form: FormInstance }) => {
         },
       });
       if (response.isOk) {
-        message.success("SSH连接测试成功");
+        message.success(text("nodeSettings.sshSuccess"));
       } else {
-        message.error(response.error || "SSH连接测试失败");
+        message.error(response.error || text("nodeSettings.sshFailed"));
       }
     } catch (error) {
       console.error(error);
-      message.error(formatErrorMessage("测试连接失败", error));
+      message.error(formatErrorMessage(text("nodeSettings.testFailed"), error));
     } finally {
       setSshTestLoading(false);
     }
   };
 
   return (
-    <Card title="SSH设置" variant="borderless" size="small" styles={cardStyles}>
-      <Form.Item name={["nodeLogin", "sshParams", "host"]} label="SSH主机" help="比如 192.168.1.100">
-        <Input placeholder="SSH主机" />
+    <Card title={text("clusterSettings.ssh")} variant="borderless" size="small" styles={cardStyles}>
+      <Form.Item name={["nodeLogin", "sshParams", "host"]} label={text("nodeSettings.sshHost")} help={text("nodeSettings.hostExample")}>
+        <Input placeholder={text("nodeSettings.sshHost")} />
       </Form.Item>
 
-      <Form.Item name={["nodeLogin", "sshParams", "port"]} label="SSH端口号" help="比如 22" wrapperCol={{ span: 6 }}>
+      <Form.Item
+        name={["nodeLogin", "sshParams", "port"]}
+        label={text("nodeSettings.sshPort")}
+        help={text("nodeSettings.portExample")}
+        wrapperCol={{ span: 6 }}
+      >
         <InputNumber min={1} max={65535} style={{ width: "100%" }} placeholder="22" />
       </Form.Item>
 
-      <Form.Item name={["nodeLogin", "sshParams", "grantId"]} label="SSH登录认证">
+      <Form.Item name={["nodeLogin", "sshParams", "grantId"]} label={text("nodeSettings.sshGrant")}>
         <NodeGrantSelector />
       </Form.Item>
 
@@ -296,7 +318,7 @@ const SSHSettings = ({ form }: { form: FormInstance }) => {
           const grantId = form.getFieldValue(["nodeLogin", "sshParams", "grantId"]);
           return (
             <Button loading={sshTestLoading} disabled={!host || !port || !grantId} onClick={handleTestSSH}>
-              测试连接
+              {text("nodeSettings.testConnection")}
             </Button>
           );
         }}
@@ -306,13 +328,15 @@ const SSHSettings = ({ form }: { form: FormInstance }) => {
 };
 
 const SystemSettings = () => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   return (
-    <Card title="系统设置" variant="borderless" size="small" styles={cardStyles}>
-      <Form.Item label="CPU线程数" name="maxCPU" help="当前节点可以使用的最多的CPU线程数，0表示使用全部CPU线程数">
+    <Card title={text("clusterSettings.system")} variant="borderless" size="small" styles={cardStyles}>
+      <Form.Item label={text("nodeSettings.cpu")} name="maxCPU" help={text("nodeSettings.cpuHelp")}>
         <InputNumber min={0} style={{ width: 180 }} />
       </Form.Item>
 
-      <Form.Item label="API节点地址" name="apiNodeAddrs" help="当前节点单独使用的API节点地址设置">
+      <Form.Item label={text("nodeSettings.apiAddresses")} name="apiNodeAddrs" help={text("nodeSettings.apiAddressesHelp")}>
         <APINodeAddrInput />
       </Form.Item>
     </Card>
@@ -320,6 +344,7 @@ const SystemSettings = () => {
 };
 
 const APINodeAddrInput = ({ value, onChange }: { value?: NetworkAddress[]; onChange?: (val: NetworkAddress[]) => void }) => {
+  const intl = useIntl();
   const triggerChange = (newVal: string[]) => {
     const addrs: NetworkAddress[] = newVal.map((v) => {
       const parts = v.split(":");
@@ -333,11 +358,19 @@ const APINodeAddrInput = ({ value, onChange }: { value?: NetworkAddress[]; onCha
   const selectedValues = (value || []).map((v) => `${v.host}:${v.portRange}`);
 
   return (
-    <Select mode="tags" value={selectedValues} onChange={triggerChange} placeholder="输入API节点地址 (host:port)" tokenSeparators={[",", " "]} />
+    <Select
+      mode="tags"
+      value={selectedValues}
+      onChange={triggerChange}
+      placeholder={intl.formatMessage({ id: "nodeSettings.apiAddressesPlaceholder" })}
+      tokenSeparators={[",", " "]}
+    />
   );
 };
 
 export default function NodeSettings() {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const navigate = useNavigate();
   const { nodeId } = useParams();
   const query = useQuery<NodeSettingsLoaderData>({
@@ -422,7 +455,7 @@ export default function NodeSettings() {
 
   const handleSave = async (values: NodeSettingsFormValues) => {
     if (dnsQuery.isFetching || dnsQuery.isError) {
-      message.error("请等待 DNS 设置加载完成后再保存");
+      message.error(text("nodeSettings.waitDns"));
       return;
     }
     setSubmitting(true);
@@ -466,7 +499,7 @@ export default function NodeSettings() {
           node: payload,
         },
       });
-      message.success("保存成功");
+      message.success(text("common.saveSucceeded"));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodeSettings(nodeId) }),
         queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodeDNS(nodeId!, selectedClusterId) }),
@@ -477,7 +510,7 @@ export default function NodeSettings() {
       navigate("/clusters/nodes");
     } catch (error) {
       console.error(error);
-      message.error(formatErrorMessage("保存失败", error));
+      message.error(formatErrorMessage(text("common.saveFailed"), error));
     } finally {
       setSubmitting(false);
     }
@@ -486,7 +519,7 @@ export default function NodeSettings() {
   const itemChildren = {
     basic: <BasicSettings />,
     dns: (
-      <Card title="DNS设置" variant="borderless" size="small" styles={cardStyles}>
+      <Card title={text("clusterSettings.dns")} variant="borderless" size="small" styles={cardStyles}>
         {dnsQuery.isPending && selectedClusterId !== "0" ? (
           <Spin />
         ) : dnsQuery.data ? (
@@ -497,7 +530,7 @@ export default function NodeSettings() {
             requireIPAddress={(currentAddresses ?? data?.node?.ipAddresses ?? []).some(isNodeDNSAddressAvailable)}
           />
         ) : (
-          <Empty description="当前节点没有可用的 DNS 配置" />
+          <Empty description={text("nodeSettings.noDns")} />
         )}
       </Card>
     ),
@@ -511,7 +544,7 @@ export default function NodeSettings() {
   const activeTabConfig = findSettingsTabByKey(nodeSettingsTabItems, activeTab);
   const items = nodeSettingsTabItems.map((item) => ({
     key: item.key,
-    label: item.label,
+    label: intl.formatMessage({ id: `clusterSettings.${item.key}`, defaultMessage: item.label }),
     forceRender: shouldForceRenderSettingsTab(item),
     children: itemChildren[item.key as keyof typeof itemChildren],
   }));
@@ -521,10 +554,10 @@ export default function NodeSettings() {
       breadcrumb={buildPageBreadcrumb({
         pathname: location.pathname,
         entityName: data?.node?.name,
-        fallbackEntityLabel: "节点",
+        fallbackEntityLabel: text("entity.node"),
         tabList: getNodeTabList(nodeId!),
       })}
-      header={{ title: data?.node?.name || "节点设置" }}
+      header={{ title: data?.node?.name || text("page.nodeSettings") }}
       tabList={getNodeTabList(nodeId!)}
       tabActiveKey={location.pathname}
       loading={pageContainerLoading}
@@ -550,9 +583,9 @@ export default function NodeSettings() {
           <Tabs activeKey={activeTab} onChange={setActiveTab} items={items} tabPlacement="top" />
           {!activeTabConfig?.independent ? (
             <FooterToolbar>
-              <Button onClick={() => form.resetFields()}>重置</Button>
+              <Button onClick={() => form.resetFields()}>{text("waf.reset")}</Button>
               <Button type="primary" onClick={() => form.submit()} loading={submitting} disabled={dnsQuery.isFetching || dnsQuery.isError}>
-                保存
+                {text("common.save")}
               </Button>
             </FooterToolbar>
           ) : null}

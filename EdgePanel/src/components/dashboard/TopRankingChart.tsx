@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { useIntl } from "@umijs/max";
 import { Empty, theme } from "antd";
 import { Chart } from "../Chart";
 import { EChartsOption } from "echarts";
@@ -16,6 +17,7 @@ export interface TopRankingChartProps {
 }
 
 export const TopRankingChart: React.FC<TopRankingChartProps> = ({ tabs }) => {
+  const intl = useIntl();
   const { token } = theme.useToken();
   const [activeTab, setActiveTab] = useState(tabs.length > 0 ? tabs[0].key : "");
 
@@ -34,7 +36,7 @@ export const TopRankingChart: React.FC<TopRankingChartProps> = ({ tabs }) => {
         grid: { left: 10, right: 30, top: 20, bottom: 16, containLabel: true },
         xAxis: {
           type: "category",
-          data: sortedData.map((s) => s.name || "未知"),
+          data: sortedData.map((s) => s.name || intl.formatMessage({ id: "common.unknown" })),
           axisLabel: {
             interval: 0,
             margin: 8,
@@ -47,7 +49,7 @@ export const TopRankingChart: React.FC<TopRankingChartProps> = ({ tabs }) => {
         },
         series: [
           {
-            name: "流量",
+            name: intl.formatMessage({ id: "dashboard.traffic" }),
             type: "bar",
             data: sortedData.map((s) => Number(s.bytes)),
           },
@@ -56,13 +58,13 @@ export const TopRankingChart: React.FC<TopRankingChartProps> = ({ tabs }) => {
     });
 
     return options;
-  }, [tabs]);
+  }, [tabs, intl]);
 
   if (!tabs.length) return null;
 
   return (
     <DashboardChartCard
-      title="流量排行"
+      title={intl.formatMessage({ id: "dashboard.trafficRanking" })}
       headerBordered
       tabs={{
         activeKey: activeTab || tabs[0].key,
@@ -76,7 +78,7 @@ export const TopRankingChart: React.FC<TopRankingChartProps> = ({ tabs }) => {
                 <Chart option={chartOptions[tab.key]} style={{ height: topRankingChartHeight }} />
               ) : (
                 <div style={{ alignItems: "center", display: "flex", height: "100%", justifyContent: "center" }}>
-                  <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无统计数据。" />
+                  <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={intl.formatMessage({ id: "dashboard.noStatistics" })} />
                 </div>
               )}
               {tab.key === "country" && (
@@ -92,7 +94,7 @@ export const TopRankingChart: React.FC<TopRankingChartProps> = ({ tabs }) => {
                     right: 0,
                   }}
                 >
-                  只有开启了统计的网站才会有记录。
+                  {intl.formatMessage({ id: "dashboard.statisticsHint" })}
                 </span>
               )}
             </div>

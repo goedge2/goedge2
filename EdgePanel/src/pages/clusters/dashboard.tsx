@@ -2,7 +2,7 @@ import { PageContainer, StatisticCard } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
 import { Row, Col, theme } from "antd";
 import { CloudServerOutlined, UserOutlined, ThunderboltOutlined, CheckCircleOutlined, CloseCircleOutlined, HistoryOutlined } from "@ant-design/icons";
-import { useLocation, useNavigate, useParams } from "@umijs/max";
+import { useIntl, useLocation, useNavigate, useParams } from "@umijs/max";
 import { getClusterTabList } from "./_shared/clusterTabList";
 import { clusterQueryKeys } from "@/queries/keys";
 import { getClusterBoard } from "@/services/clusters";
@@ -22,6 +22,7 @@ import { buildPageBreadcrumb } from "@/runtime/breadcrumbs";
 
 const responsiveProps = { xs: 24, sm: 12, md: 8, lg: 6, xl: 4 };
 export default function ClusterDashboard() {
+  const intl = useIntl();
   const { clusterId } = useParams<{ clusterId: string }>();
   const location = useLocation();
   const navigate = useNavigate();
@@ -41,43 +42,43 @@ export default function ClusterDashboard() {
 
   const statsData = [
     {
-      title: "在线节点",
+      title: intl.formatMessage({ id: "dashboard.onlineNodes" }),
       value: Number(board?.countActiveNodes || 0),
       styles: dashboardStatisticStyles,
       icon: <CheckCircleOutlined style={{ fontSize: "24px", color: token.colorSuccess }} />,
     },
     {
-      title: "离线节点",
+      title: intl.formatMessage({ id: "dashboard.offlineNodes" }),
       value: Number(board?.countInactiveNodes || 0),
       styles: dashboardStatisticStyles,
       icon: <CloseCircleOutlined style={{ fontSize: "24px", color: token.colorError }} />,
     },
     {
-      title: "服务数量",
+      title: intl.formatMessage({ id: "dashboard.serviceCount" }),
       value: Number(board?.countServers || 0),
       styles: dashboardStatisticStyles,
       icon: <CloudServerOutlined style={{ fontSize: "24px", color: token.colorInfo }} />,
     },
     {
-      title: "用户数量",
+      title: intl.formatMessage({ id: "dashboard.userCount" }),
       value: Number(board?.countUsers || 0),
       styles: dashboardStatisticStyles,
       icon: <UserOutlined style={{ fontSize: "24px", color: token.colorWarning }} />,
     },
     {
-      title: "当月流量",
+      title: intl.formatMessage({ id: "dashboard.monthTraffic" }),
       value: formatBytesSimple(Number(board?.monthlyTrafficBytes || 0)),
       styles: dashboardStatisticStyles,
       icon: <ThunderboltOutlined style={{ fontSize: "24px", color: token.colorPrimary }} />,
     },
     {
-      title: "当天流量",
+      title: intl.formatMessage({ id: "dashboard.todayTraffic" }),
       value: formatBytesSimple(Number(board?.dailyTrafficBytes || 0)),
       styles: dashboardStatisticStyles,
       icon: <ThunderboltOutlined style={{ fontSize: "24px", color: token.colorError }} />,
     },
     {
-      title: "昨日流量",
+      title: intl.formatMessage({ id: "dashboard.yesterdayTraffic" }),
       value: formatBytesSimple(Number(board?.lastDailyTrafficBytes || 0)),
       styles: dashboardStatisticStyles,
       icon: <HistoryOutlined style={{ fontSize: "24px", color: token.colorTextSecondary }} />,
@@ -87,7 +88,7 @@ export default function ClusterDashboard() {
   const rankingTabs = [
     {
       key: "node",
-      label: "节点",
+      label: intl.formatMessage({ id: "entity.node" }),
       data:
         board?.topNodeStats?.map((s) => ({
           name: s.nodeName,
@@ -101,10 +102,10 @@ export default function ClusterDashboard() {
       breadcrumb={buildPageBreadcrumb({
         pathname: location.pathname,
         entityName: data?.nodeCluster?.name,
-        fallbackEntityLabel: "集群",
+        fallbackEntityLabel: intl.formatMessage({ id: "entity.cluster" }),
         tabList: getClusterTabList(clusterId!),
       })}
-      header={{ title: data?.nodeCluster?.name || "集群看板" }}
+      header={{ title: data?.nodeCluster?.name || intl.formatMessage({ id: "page.clusterDashboard" }) }}
       tabList={getClusterTabList(clusterId!)}
       tabActiveKey={location.pathname}
       loading={pageContainerLoading}
@@ -121,7 +122,7 @@ export default function ClusterDashboard() {
       <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
         <Col span={24}>
           <NodeValueChart
-            title="集群资源监控"
+            title={intl.formatMessage({ id: "dashboard.clusterResource" })}
             cpuValues={board?.cpuNodeValues}
             memoryValues={board?.memoryNodeValues}
             loadValues={board?.loadNodeValues}

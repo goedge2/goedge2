@@ -4,8 +4,19 @@ import assert from "node:assert/strict";
 import enUSMessages from "../src/locales/en-US.ts";
 import zhCNMessages from "../src/locales/zh-CN.ts";
 import zhTWMessages from "../src/locales/zh-TW.ts";
-import { SUPPORTED_PANEL_LOCALES, getDayjsLocale, getLocaleLabel, normalizePanelLocale, readBootPanelLocale } from "../src/runtime/i18n.ts";
+import {
+  SUPPORTED_PANEL_LOCALES,
+  formatPanelMessage,
+  getDayjsLocale,
+  getLocaleLabel,
+  hasPanelMessage,
+  normalizePanelLocale,
+  readBootPanelLocale,
+  readWindowBootPanelLocale,
+  translatePanelText,
+} from "../src/runtime/i18n.ts";
 import { edgeMenuData } from "../src/runtime/menuData.ts";
+import { ActionTypes, RuleOperators, RuleParams } from "../src/utils/waf.ts";
 
 type EdgeMenuItem = (typeof edgeMenuData)[number];
 
@@ -56,6 +67,69 @@ test("locale resource files keep the same key set across supported languages", (
   assert.deepEqual(enUSKeys, zhCNKeys);
 });
 
+test("locale messages are non-empty and retain the same interpolation parameters", () => {
+  const languages = [zhCNMessages, zhTWMessages, enUSMessages] as Array<Record<string, string>>;
+  for (const [key, message] of Object.entries(zhCNMessages)) {
+    const parameters = [...message.matchAll(/\{([A-Za-z][A-Za-z0-9_]*)\}/g)].map((match) => match[1]).sort();
+    for (const messages of languages) {
+      assert.ok(messages[key]?.trim(), `${key} must be translated`);
+      assert.deepEqual([...messages[key].matchAll(/\{([A-Za-z][A-Za-z0-9_]*)\}/g)].map((match) => match[1]).sort(), parameters, key);
+    }
+  }
+});
+
+test("shared translations use the requested locale and preserve unknown strings", () => {
+  assert.equal(formatPanelMessage("menu.servers.root", undefined, "en-US"), "Websites");
+  assert.equal(translatePanelText("同步中", "zh-TW"), "同步中");
+  assert.equal(translatePanelText("同步中", "en-US"), "Syncing");
+  assert.equal(translatePanelText("custom backend value", "en-US"), "custom backend value");
+});
+
+test("message lookup recognizes translated enum IDs and rejects unknown backend codes", () => {
+  assert.equal(hasPanelMessage("dnsProviderType.dnspod"), true);
+  assert.equal(hasPanelMessage("thresholdEnum.item.cpu"), true);
+  assert.equal(hasPanelMessage("thresholdEnum.param.cpu.usage"), true);
+  assert.equal(hasPanelMessage("dnsProviderType.custom-provider"), false);
+  assert.equal(hasPanelMessage("thresholdEnum.item.custom-item"), false);
+  assert.equal(hasPanelMessage("toString"), false);
+});
+
+test("known WAF enum codes have labels in every supported locale", () => {
+  for (const messages of [zhCNMessages, zhTWMessages, enUSMessages] as Array<Record<string, string>>) {
+    for (const param of RuleParams) {
+      assert.ok(messages[`wafEnum.param.${param.prefix}`], `parameter ${param.prefix}`);
+      assert.ok(messages[`wafEnum.paramDescription.${param.prefix}`], `parameter description ${param.prefix}`);
+    }
+    for (const operator of RuleOperators) {
+      assert.ok(messages[`wafEnum.operator.${operator.code}`], `operator ${operator.code}`);
+      assert.ok(messages[`wafEnum.operatorDescription.${operator.code}`], `operator description ${operator.code}`);
+    }
+    for (const action of ActionTypes) {
+      assert.ok(messages[`wafEnum.action.${action.code}`], `action ${action.code}`);
+      assert.ok(messages[`wafEnum.actionDescription.${action.code}`], `action description ${action.code}`);
+    }
+  }
+});
+
+test("built-in node threshold definitions have translations in every locale", () => {
+  const itemCodes = ["cpu", "memory", "load", "trafficIn", "trafficOut", "connections", "requests", "attackRequests", "disk", "networkPackets"];
+  const paramCodes = [
+    "cpu.usage", "memory.usage", "disk.usage", "load.load1m", "load.load5m", "load.load15m",
+    "trafficIn.total", "trafficOut.total", "connections.total", "requests.total", "attackRequests.total",
+    "networkPackets.tcpInPPS", "networkPackets.udpInPPS", "networkPackets.icmpInPPS",
+  ];
+  const operatorCodes = ["gt", "gte", "lt", "lte", "eq", "neq"];
+  const itemHelpCodes = ["trafficIn", "trafficOut", "connections", "requests", "attackRequests"];
+  const paramHelpCodes = paramCodes.filter((code) => !code.startsWith("networkPackets."));
+  for (const messages of [zhCNMessages, zhTWMessages, enUSMessages] as Array<Record<string, string>>) {
+    for (const code of itemCodes) assert.ok(messages[`thresholdEnum.item.${code}`], `monitoring item ${code}`);
+    for (const code of paramCodes) assert.ok(messages[`thresholdEnum.param.${code}`], `monitoring parameter ${code}`);
+    for (const code of operatorCodes) assert.ok(messages[`thresholdEnum.operator.${code}`], `monitoring operator ${code}`);
+    for (const code of itemHelpCodes) assert.ok(messages[`thresholdEnum.itemHelp.${code}`], `monitoring item description ${code}`);
+    for (const code of paramHelpCodes) assert.ok(messages[`thresholdEnum.paramHelp.${code}`], `monitoring parameter description ${code}`);
+  }
+});
+
 test("all menu locale ids are present in each locale resource file", () => {
   const localeIds = collectLocaleIds(edgeMenuData);
 
@@ -66,28 +140,88 @@ test("all menu locale ids are present in each locale resource file", () => {
   }
 });
 
-test("supported panel locales stay ordered and normalize invalid values back to zh-CN", () => {
+test("supported panel locales normalize language variants and fall back to English", () => {
   assert.deepEqual(SUPPORTED_PANEL_LOCALES, ["zh-CN", "zh-TW", "en-US"]);
   assert.equal(normalizePanelLocale("zh-CN"), "zh-CN");
   assert.equal(normalizePanelLocale("zh-TW"), "zh-TW");
   assert.equal(normalizePanelLocale("en-US"), "en-US");
-  assert.equal(normalizePanelLocale("fr-FR"), "zh-CN");
-  assert.equal(normalizePanelLocale(undefined), "zh-CN");
+  assert.equal(normalizePanelLocale("zh-HK"), "zh-TW");
+  assert.equal(normalizePanelLocale("zh-Hant"), "zh-TW");
+  assert.equal(normalizePanelLocale(" ZH_tw "), "zh-TW");
+  assert.equal(normalizePanelLocale("en-GB"), "en-US");
+  assert.equal(normalizePanelLocale("fr-FR"), "en-US");
+  assert.equal(normalizePanelLocale(undefined), "en-US");
 });
 
 test("dayjs locale mapping follows the active panel locale", () => {
   assert.equal(getDayjsLocale("zh-CN"), "zh-cn");
   assert.equal(getDayjsLocale("zh-TW"), "zh-tw");
   assert.equal(getDayjsLocale("en-US"), "en");
-  assert.equal(getDayjsLocale("fr-FR"), "zh-cn");
+  assert.equal(getDayjsLocale("fr-FR"), "en");
 });
 
-test("boot locale resolution only depends on stored umi locale values", () => {
-  assert.equal(readBootPanelLocale("zh-CN"), "zh-CN");
-  assert.equal(readBootPanelLocale("zh-TW"), "zh-TW");
-  assert.equal(readBootPanelLocale("en-US"), "en-US");
-  assert.equal(readBootPanelLocale("ja-JP"), "zh-CN");
-  assert.equal(readBootPanelLocale(null), "zh-CN");
+test("saved language choices take precedence over browser preferences", () => {
+  assert.equal(readBootPanelLocale("zh-CN", ["en-US"]), "zh-CN");
+  assert.equal(readBootPanelLocale("zh-TW", ["en-US"]), "zh-TW");
+  assert.equal(readBootPanelLocale("en-US", ["zh-CN"]), "en-US");
+});
+
+test("boot locale uses simplified Chinese for unmatched Chinese variants", () => {
+  for (const language of ["zh", "zh-CN", "zh-SG", "zh-Hans", "zh-Hans-HK", "zh-XY"]) {
+    assert.equal(readBootPanelLocale(null, [language]), "zh-CN", language);
+  }
+});
+
+test("boot locale recognizes traditional Chinese regions and script subtags", () => {
+  for (const language of ["zh-TW", "zh-HK", "zh-MO", "zh-Hant", "zh-Hant-TW", "zh-Hant-CN", "ZH_tw"]) {
+    assert.equal(readBootPanelLocale(null, [language]), "zh-TW", language);
+  }
+});
+
+test("boot locale matches browser preferences in order when no valid choice is saved", () => {
+  assert.equal(readBootPanelLocale(null, ["en-GB", "zh-CN"]), "en-US");
+  assert.equal(readBootPanelLocale(null, ["fr-FR", "zh-HK", "en-US"]), "zh-TW");
+  assert.equal(readBootPanelLocale(null, ["ja-JP", "en-AU"]), "en-US");
+  assert.equal(readBootPanelLocale("ja-JP", ["zh-CN"]), "zh-CN");
+  assert.equal(readBootPanelLocale("", ["zh-CN"]), "zh-CN");
+});
+
+test("missing and unsupported browser languages fall back to English", () => {
+  assert.equal(readBootPanelLocale(null, ["fr-FR", "ja-JP"]), "en-US");
+  assert.equal(readBootPanelLocale(null, [""]), "en-US");
+  assert.equal(readBootPanelLocale(null), "en-US");
+  assert.equal(readBootPanelLocale(), "en-US");
+  assert.equal(readWindowBootPanelLocale(), "en-US");
+});
+
+test("window locale resolution handles browser language fallback and blocked storage", () => {
+  const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
+  try {
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        navigator: { languages: [], language: "zh-HK" },
+        get localStorage() {
+          throw new Error("Storage blocked");
+        },
+      },
+    });
+    assert.equal(readWindowBootPanelLocale(), "zh-TW");
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        navigator: { languages: ["fr-FR", "zh-Hant"], language: "fr-FR" },
+        localStorage: { getItem: () => "en-US" },
+      },
+    });
+    assert.equal(readWindowBootPanelLocale(), "en-US");
+  } finally {
+    if (windowDescriptor) {
+      Object.defineProperty(globalThis, "window", windowDescriptor);
+    } else {
+      Reflect.deleteProperty(globalThis, "window");
+    }
+  }
 });
 
 test("locale labels stay human readable for the header switcher", () => {

@@ -1,6 +1,7 @@
 import { Button, Form, Modal, Popconfirm, Space, Table, TableProps } from "antd";
+import { useIntl } from "@umijs/max";
 import type { HTTPCacheRef } from "../pb/models/model_http_cache_policy_pb";
-import { CondTypeName, CustomFormItemProps, TimeUnitName } from "../utils";
+import { CondTypeName, CustomFormItemProps } from "../utils";
 import { DragHandle, DragRow } from "./DnDHelper";
 import { DndContext, DragEndEvent } from "@dnd-kit/core";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
@@ -11,10 +12,10 @@ import { cacheRefWithoutTemporaryId } from "./form/cacheSettings";
 import type { SizeCapacity, TimeDuration } from "../pb/models/model_config_shared_pb";
 
 // 缓存条件名称
-function cacheConds(cacheRef: HTTPCacheRef) {
+function cacheConds(cacheRef: HTTPCacheRef, intl: ReturnType<typeof useIntl>) {
   if (cacheRef.conds != null && cacheRef.conds.groups.length > 0) {
     // TODO 复杂条件
-    return "暂不支持复杂缓存条件";
+    return intl.formatMessage({ id: "cacheRef.complexUnsupported" });
   } else if (cacheRef.simpleCond != null) {
     const cond = cacheRef.simpleCond;
     if (cond.type.length == 0 || cond.type == "params") {
@@ -36,6 +37,8 @@ type CacheRefWithId = HTTPCacheRef & {
 };
 
 export const CacheRefsInput = ({ value: cacheRefs, onChange }: CustomFormItemProps<HTTPCacheRef[]>) => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id: `cacheRef.${id}` });
   const [popupForm] = Form.useForm();
   const [showPopup, setShowPopup] = useState(false);
   const [cacheRefsWithId, setCacheRefsWithId] = useState<CacheRefWithId[]>([]);
@@ -53,31 +56,36 @@ export const CacheRefsInput = ({ value: cacheRefs, onChange }: CustomFormItemPro
   const cacheRefColumns: TableProps<CacheRefWithId>["columns"] = [
     { key: "sort", align: "center", width: 50, render: () => <DragHandle /> },
     {
-      title: "缓存条件",
+      title: text("condition"),
       key: "conds",
       width: "70%",
-      render: (_, cacheRef) => cacheConds(cacheRef),
+      render: (_, cacheRef) => cacheConds(cacheRef, intl),
     },
     {
-      title: "缓存时间",
+      title: text("duration"),
       dataIndex: "life",
-      render: (life, cacheRef) => (cacheRef.isReverse ? "不缓存" : `${life.count} ${TimeUnitName(life.unit)}`),
+      render: (life, cacheRef) => {
+        if (cacheRef.isReverse) return text("noCache");
+        const unit = life?.unit;
+        const unitLabel = ["ms", "second", "minute", "hour", "day", "week"].includes(unit) ? intl.formatMessage({ id: `origin.unit.${unit}` }) : unit;
+        return `${life?.count ?? ""} ${unitLabel ?? ""}`;
+      },
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       key: "action",
       render: (_, cacheRef) => (
         <Space size="middle">
-          <a onClick={() => createPopup(cacheRef)}>修改</a>
+          <a onClick={() => createPopup(cacheRef)}>{intl.formatMessage({ id: "common.edit" })}</a>
           <a
             onClick={() => {
               updateRefs(cacheRefsWithId.map((record) => (record.id === cacheRef.id ? { ...record, isOn: !record.isOn } : record)));
             }}
           >
-            {cacheRef.isOn ? "停用" : "启用"}
+            {intl.formatMessage({ id: cacheRef.isOn ? "common.disable" : "common.enable" })}
           </a>
-          <Popconfirm title="确定删除吗？" onConfirm={() => updateRefs(cacheRefsWithId.filter((record) => record.id !== cacheRef.id))}>
-            <a>删除</a>
+          <Popconfirm title={text("deleteConfirm")} onConfirm={() => updateRefs(cacheRefsWithId.filter((record) => record.id !== cacheRef.id))}>
+            <a>{intl.formatMessage({ id: "common.delete" })}</a>
           </Popconfirm>
         </Space>
       ),
@@ -156,9 +164,9 @@ export const CacheRefsInput = ({ value: cacheRefs, onChange }: CustomFormItemPro
   return (
     <>
       <Space style={{ marginBottom: 10 }}>
-        <Button onClick={() => createPopup()}>添加缓存条件</Button>
+        <Button onClick={() => createPopup()}>{text("add")}</Button>
         <Button onClick={() => createPopup(undefined, true)} type="text">
-          添加不缓存条件
+          {text("addNoCache")}
         </Button>
       </Space>
       <DndContext modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>
@@ -175,7 +183,7 @@ export const CacheRefsInput = ({ value: cacheRefs, onChange }: CustomFormItemPro
       </DndContext>
       {showPopup ? (
         <Modal
-          title="缓存条件"
+          title={text("condition")}
           open={true}
           onCancel={() => setShowPopup(false)}
           onOk={handleCacheRefSave}

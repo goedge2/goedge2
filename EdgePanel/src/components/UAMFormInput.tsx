@@ -1,4 +1,5 @@
 import { Collapse, Form, InputNumber, Switch } from "antd";
+import { useIntl } from "@umijs/max";
 import type { HTTPUAM } from "../pb/models/model_http_web_pb";
 import { CompactField } from "./SharedInput";
 
@@ -16,6 +17,7 @@ const uamDefaultConfig = {
 
 // 5秒盾表单
 function UAMFormInput({ value, onChange }: UAMFormInputProps) {
+  const intl = useIntl();
   const [form] = Form.useForm();
 
   const isUAMEnabled = Form.useWatch("isOn", form);
@@ -43,7 +45,12 @@ function UAMFormInput({ value, onChange }: UAMFormInputProps) {
   return (
     <Form.Provider onFormChange={onFormChange}>
       <Form form={form} name="uamForm" initialValues={value} labelCol={{ span: 4 }} component={false}>
-        <Form.Item label="启用5秒盾" name="isOn" valuePropName="checked" help="启用后，访问网站时，自动检查浏览器环境，阻止非正常访问。">
+        <Form.Item
+          label={intl.formatMessage({ id: "forms.enableUam" })}
+          name="isOn"
+          valuePropName="checked"
+          help={intl.formatMessage({ id: "forms.uamHelp" })}
+        >
           <Switch onChange={isOnChanged} />
         </Form.Item>
         <Form.Item hidden={!isUAMEnabled} label={null}>
@@ -53,36 +60,36 @@ function UAMFormInput({ value, onChange }: UAMFormInputProps) {
             items={[
               {
                 key: "more",
-                label: "更多选项...",
+                label: intl.formatMessage({ id: "forms.more" }),
                 forceRender: true,
                 children: (
                   <>
                     <Form.Item
-                      label="加入IP白名单"
+                      label={intl.formatMessage({ id: "forms.addWhitelist" })}
                       name="addToWhiteList"
                       valuePropName="checked"
-                      help="选中后，表示验证通过后，将访问者IP加入到临时白名单中，此IP下次访问时不再校验5秒盾；此白名单只对5秒盾有效，不影响其他规则。此选项主要用于可能无法正常使用Cookie的网站。"
+                      help={intl.formatMessage({ id: "forms.addWhitelistHelp" })}
                       labelCol={{ span: 3 }}
                     >
                       <Switch />
                     </Form.Item>
                     <Form.Item
-                      label="验证有效期"
+                      label={intl.formatMessage({ id: "forms.validity" })}
                       name="keyLife"
-                      help="单个客户端验证通过后，在这个有效期内不再重复验证；如果为0则表示系统默认。"
+                      help={intl.formatMessage({ id: "forms.validityHelp" })}
                       labelCol={{ span: 3 }}
                     >
-                      <CompactField addonAfter="秒">
+                      <CompactField addonAfter={intl.formatMessage({ id: "forms.seconds" })}>
                         <InputNumber />
                       </CompactField>
                     </Form.Item>
                     <Form.Item
-                      label="单IP最低QPS"
+                      label={intl.formatMessage({ id: "forms.minQps" })}
                       name="minQPSPerIP"
-                      help="当某个IP在1分钟内平均QPS达到此值时，才会触发5秒盾；如果设置为0，表示任何访问都会触发。"
+                      help={intl.formatMessage({ id: "forms.uamQpsHelp" })}
                       labelCol={{ span: 3 }}
                     >
-                      <CompactField addonAfter="请求数/秒">
+                      <CompactField addonAfter={intl.formatMessage({ id: "forms.requestsPerSecond" })}>
                         <InputNumber />
                       </CompactField>
                     </Form.Item>

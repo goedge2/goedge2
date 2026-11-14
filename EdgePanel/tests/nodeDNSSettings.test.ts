@@ -24,7 +24,7 @@ test("shared DNS fields bind the select directly and do not create a separate fo
   assert.match(fieldsSource, /<Select\s+mode="multiple"/);
   assert.match(fieldsSource, /\? \(\s*<Select\b/);
   assert.doesNotMatch(fieldsSource, /<Space[^>]*>\s*<Select\b/);
-  assert.match(fieldsSource, /\) : \(\s*<Text type="secondary">没有可选的线路<\/Text>\s*\)\}\s*<\/Form\.Item>/);
+  assert.match(fieldsSource, /\) : \(\s*<Text type="secondary">\{text\("nodeSettings\.noRoutes"\)\}<\/Text>\s*\)\}\s*<\/Form\.Item>/);
 });
 
 test("DNS IP Enter submits the enclosing main or modal form", () => {
@@ -165,7 +165,7 @@ test("smart scheduling stays independent with read-only overview and modal editi
   const base = schedule.slice(schedule.indexOf("function ScheduleBaseSettings("), schedule.indexOf("function NodeActionEditor("));
   assert.match(base, /<Descriptions/);
   assert.doesNotMatch(base.slice(0, base.indexOf("<Modal")), /<Form\s/);
-  assert.match(base, /<Modal\s+title="修改节点基础调度设置"/);
+  assert.match(base, /<Modal\s+title=\{text\("schedule\.editBasic"\)\}/);
   assert.match(base, /onOk=\{\(\) => form\.submit\(\)\}/);
   assert.match(base, /if \(await onSubmit\(values\)\) setEditing\(false\)/);
 });

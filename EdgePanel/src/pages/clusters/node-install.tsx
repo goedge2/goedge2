@@ -2,7 +2,7 @@ import { PageContainer } from "@ant-design/pro-components";
 import { ProCard, ProFormText, ProFormDigit, ProFormGroup } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Form, Timeline, Alert, Typography, Flex, message, theme } from "antd";
-import { request, useLocation, useNavigate, useParams } from "@umijs/max";
+import { request, useIntl, useLocation, useNavigate, useParams } from "@umijs/max";
 import { getNodeTabList } from "./_shared/nodeTabList";
 import { clusterQueryKeys } from "@/queries/keys";
 import { getNodeInstall } from "@/services/clusters";
@@ -10,7 +10,7 @@ import { NodeGrantSelector } from "@/components/BusinessSelectors";
 import type { Node } from "@/pb/models/model_node_pb";
 import type { APINode } from "@/pb/models/model_api_node_pb";
 import type { NodeInstallStatus } from "@/pb/models/model_node_install_status_pb";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ReloadOutlined, CopyOutlined } from "@ant-design/icons";
 import LazySyntaxHighlighter, { type SyntaxThemeName } from "@/components/LazySyntaxHighlighter";
 import useThemeStore from "@/stores/themeStore";
@@ -28,7 +28,13 @@ nodeId: "${node.uniqueId}"
 secret: "${node.secret}"`;
 };
 
+class EmptyInstallStatusError extends Error {}
+
 export default function NodeInstall() {
+  const intl = useIntl();
+  const intlRef = useRef(intl);
+  intlRef.current = intl;
+  const text = (id: string) => intl.formatMessage({ id });
   const { nodeId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -45,7 +51,12 @@ export default function NodeInstall() {
 
   const [installing, setInstalling] = useState(false);
   const [polling, setPolling] = useState(false);
-  const [installLogs, setInstallLogs] = useState<string[]>([]);
+  const [installLogs, setInstallLogs] = useState<
+    Array<{
+      kind: "prepare" | "sshUpdated" | "submitted" | "connecting" | "installing" | "complete" | "failed" | "pollFailed" | "pollEmpty";
+      error?: unknown;
+    }>
+  >([]);
   const [installStatus, setInstallStatus] = useState<NodeInstallStatus | undefined>();
   const syntaxTheme: SyntaxThemeName = isDarkMode ? "oneDark" : "oneLight";
   const syntaxCustomStyle = {
@@ -75,7 +86,7 @@ export default function NodeInstall() {
 
       setInstalling(true);
       setPolling(false);
-      setInstallLogs(["正在准备安装..."]);
+      setInstallLogs([{ kind: "prepare" }]);
       setInstallStatus(undefined);
 
       const currentNode = data?.node;
@@ -101,16 +112,16 @@ export default function NodeInstall() {
             },
           },
         });
-        setInstallLogs((prev) => [...prev, "SSH信息已更新"]);
+        setInstallLogs((prev) => [...prev, { kind: "sshUpdated" }]);
       }
 
       await request(`/api/node/${nodeId}/install`, {
         method: "POST",
       });
-      setInstallLogs((prev) => [...prev, "安装任务已提交", "正在连接服务器..."]);
+      setInstallLogs((prev) => [...prev, { kind: "submitted" }, { kind: "connecting" }]);
       setPolling(true);
     } catch (error) {
-      message.error(formatErrorMessage("安装失败", error));
+      message.error(formatErrorMessage(text("nodeInstall.failed"), error));
       setInstalling(false);
     }
   };
@@ -128,15 +139,15 @@ export default function NodeInstall() {
         if (!active) return;
         const status = response.installStatus;
         if (!status || (!status.isRunning && !status.isFinished)) {
-          throw new Error("安装任务状态为空，请刷新节点状态后重试");
+          throw new EmptyInstallStatusError();
         }
 
         setInstallStatus(status);
 
         if (status?.isRunning) {
           setInstallLogs((prev) => {
-            if (prev[prev.length - 1] !== "正在安装中...") {
-              return [...prev, "正在安装中..."];
+            if (prev[prev.length - 1]?.kind !== "installing") {
+              return [...prev, { kind: "installing" }];
             }
             return prev;
           });
@@ -147,11 +158,11 @@ export default function NodeInstall() {
           setInstalling(false);
           clearInterval(pollInterval);
           if (status.isOk) {
-            setInstallLogs((prev) => [...prev, "安装完成"]);
-            message.success("安装成功");
+            setInstallLogs((prev) => [...prev, { kind: "complete" }]);
+            message.success(intlRef.current.formatMessage({ id: "nodeInstall.success" }));
           } else {
-            setInstallLogs((prev) => [...prev, `安装失败: ${status.error}`]);
-            message.error(status.error || "安装失败");
+            setInstallLogs((prev) => [...prev, { kind: "failed", error: status.error }]);
+            message.error(status.error || intlRef.current.formatMessage({ id: "nodeInstall.failed" }));
           }
         }
       } catch (error) {
@@ -160,8 +171,13 @@ export default function NodeInstall() {
         setPolling(false);
         setInstalling(false);
         clearInterval(pollInterval);
-        setInstallLogs((prev) => [...prev, formatErrorMessage("获取安装状态失败", error)]);
-        message.error(formatErrorMessage("获取安装状态失败", error));
+        if (error instanceof EmptyInstallStatusError) {
+          setInstallLogs((prev) => [...prev, { kind: "pollEmpty" }]);
+          message.error(intlRef.current.formatMessage({ id: "nodeInstall.pollEmpty" }));
+        } else {
+          setInstallLogs((prev) => [...prev, { kind: "pollFailed", error }]);
+          message.error(formatErrorMessage(intlRef.current.formatMessage({ id: "nodeInstall.pollFailed" }), error));
+        }
       } finally {
         pending = false;
       }
@@ -177,7 +193,7 @@ export default function NodeInstall() {
     if (!data?.node || !data?.apiNodes) return;
     const config = generateYamlConfig(data.apiNodes, data.node);
     navigator.clipboard.writeText(config);
-    message.success("配置已复制到剪贴板");
+    message.success(text("nodeInstall.configCopied"));
   };
 
   return (
@@ -185,33 +201,41 @@ export default function NodeInstall() {
       breadcrumb={buildPageBreadcrumb({
         pathname: location.pathname,
         entityName: data?.node?.name,
-        fallbackEntityLabel: "节点",
+        fallbackEntityLabel: text("entity.node"),
         tabList: getNodeTabList(nodeId!),
       })}
-      header={{ title: data?.node?.name || "安装节点" }}
+      header={{ title: data?.node?.name || text("page.installNode") }}
       loading={pageContainerLoading}
       tabList={getNodeTabList(nodeId!)}
       tabActiveKey={location.pathname}
       onTabChange={(key) => navigate(key)}
     >
       <Flex vertical gap="large" style={{ width: "100%" }}>
-        <ProCard title="远程安装" variant="borderless">
+        <ProCard title={text("nodeInstall.remote")} variant="borderless">
           <Form form={form} layout="vertical">
             <ProFormGroup>
               <ProFormText
                 name="host"
-                label="主机地址"
+                label={text("nodeInstall.host")}
                 width="md"
                 placeholder="192.168.1.100"
-                rules={[{ required: true, message: "请输入主机地址" }]}
+                rules={[{ required: true, message: text("nodeInstall.hostRequired") }]}
               />
-              <ProFormDigit name="port" label="SSH端口" width="sm" fieldProps={{ precision: 0 }} initialValue={22} min={1} max={65535} />
+              <ProFormDigit
+                name="port"
+                label={text("nodeInstall.sshPort")}
+                width="sm"
+                fieldProps={{ precision: 0 }}
+                initialValue={22}
+                min={1}
+                max={65535}
+              />
             </ProFormGroup>
-            <Form.Item name="grantId" label="SSH 授权">
+            <Form.Item name="grantId" label={text("nodeInstall.sshGrant")}>
               <NodeGrantSelector />
             </Form.Item>
             <Button type="primary" onClick={handleInstall} loading={installing} disabled={installing} icon={<ReloadOutlined spin={installing} />}>
-              {installing ? "安装中..." : "开始安装"}
+              {text(installing ? "nodeInstall.installing" : "nodeInstall.start")}
             </Button>
           </Form>
 
@@ -220,8 +244,13 @@ export default function NodeInstall() {
               <Timeline
                 items={installLogs.map((log, index) => ({
                   key: index,
-                  children: log,
-                  color: log.includes("失败") ? "red" : log.includes("完成") ? "green" : "blue",
+                  children: log.error ? formatErrorMessage(text(`nodeInstall.${log.kind}`), log.error) : text(`nodeInstall.${log.kind}`),
+                  color:
+                    log.kind === "failed" || log.kind === "pollFailed" || log.kind === "pollEmpty"
+                      ? "red"
+                      : log.kind === "complete"
+                        ? "green"
+                        : "blue",
                 }))}
               />
             </div>
@@ -231,16 +260,16 @@ export default function NodeInstall() {
             <Alert
               style={{ marginTop: 16 }}
               type={installStatus.isOk ? "success" : "error"}
-              title={installStatus.isOk ? "安装成功" : "安装失败"}
+              title={text(installStatus.isOk ? "nodeInstall.success" : "nodeInstall.failed")}
               description={installStatus.error}
               showIcon
             />
           )}
         </ProCard>
 
-        <ProCard title="手动安装" variant="borderless">
+        <ProCard title={text("nodeInstall.manual")} variant="borderless">
           <Typography.Paragraph>
-            将以下配置保存为 <Typography.Text code>configs/api_node.yaml</Typography.Text>
+            {intl.formatMessage({ id: "nodeInstall.saveConfig" }, { path: <Typography.Text code>configs/api_node.yaml</Typography.Text> })}
           </Typography.Paragraph>
 
           <div style={{ position: "relative" }}>
@@ -255,7 +284,7 @@ export default function NodeInstall() {
           </div>
 
           <Button type="primary" onClick={handleCopyConfig} style={{ marginTop: 8 }} icon={<CopyOutlined />}>
-            复制配置
+            {text("nodeInstall.copyConfig")}
           </Button>
         </ProCard>
       </Flex>

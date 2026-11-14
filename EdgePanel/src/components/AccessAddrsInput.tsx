@@ -1,4 +1,5 @@
 import { Input } from "antd";
+import { useIntl } from "@umijs/max";
 import { ChangeEvent, useMemo, useState } from "react";
 import type { NetworkAddress } from "../pb/models/model_network_address_pb";
 
@@ -11,6 +12,7 @@ const formatAddresses = (value?: NetworkAddress[]) =>
   (value || []).map((addr) => `${addr.protocol || "http"}://${addr.host}:${addr.portRange}`).join("\n");
 
 export function AccessAddrsInput({ value, onChange }: AccessAddrsInputProps) {
+  const intl = useIntl();
   const [draftText, setDraftText] = useState<string | null>(null);
   const formattedValue = useMemo(() => formatAddresses(value), [value]);
   const text = draftText ?? formattedValue;
@@ -61,7 +63,7 @@ export function AccessAddrsInput({ value, onChange }: AccessAddrsInputProps) {
       value={text}
       onChange={handleChange}
       onBlur={handleBlur}
-      placeholder={"每行一个访问地址，例如:\nhttp://192.168.100.100:8080\nhttps://example.com"}
+      placeholder={intl.formatMessage({ id: "inputs.accessAddresses" })}
       autoSize={{ minRows: 4 }}
     />
   );

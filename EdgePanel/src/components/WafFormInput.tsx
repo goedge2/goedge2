@@ -1,7 +1,7 @@
 import { Button, Collapse, Drawer, Form, Input, Modal, Popconfirm, Space, Switch, Table, TableProps, Tag, theme } from "antd";
 import { CheckCircleFilled, PauseCircleFilled } from "@ant-design/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { request } from "@umijs/max";
+import { request, useIntl } from "@umijs/max";
 import { serverQueryKeys } from "@/queries/keys";
 import type { ListIPItemsWithListIdResponse } from "@/pb/service_ip_item_pb";
 import type {
@@ -32,6 +32,7 @@ const wafDefaultConfig = {
 
 // WAF引用防火墙表单
 export const FirewallRefFormInput = ({ value, onChange }: CustomFormItemProps<HTTPFirewallRef>) => {
+  const intl = useIntl();
   const [form] = Form.useForm();
 
   const isWafEnabled = Form.useWatch("isOn", form);
@@ -59,7 +60,12 @@ export const FirewallRefFormInput = ({ value, onChange }: CustomFormItemProps<HT
   return (
     <Form.Provider onFormChange={onFormChange}>
       <Form form={form} name="firewallRefForm" initialValues={value} labelCol={{ span: 4 }} component={false}>
-        <Form.Item label="启用Web防火墙" name="isOn" valuePropName="checked" help="选中后，表示启用当前网站的WAF功能。">
+        <Form.Item
+          label={intl.formatMessage({ id: "waf.enableWebsite" })}
+          name="isOn"
+          valuePropName="checked"
+          help={intl.formatMessage({ id: "waf.enableWebsiteHelp" })}
+        >
           <Switch onChange={isOnChanged} />
         </Form.Item>
         <Form.Item hidden={!isWafEnabled} label={null}>
@@ -69,7 +75,7 @@ export const FirewallRefFormInput = ({ value, onChange }: CustomFormItemProps<HT
             items={[
               {
                 key: "more",
-                label: "更多选项...",
+                label: intl.formatMessage({ id: "settings.more" }),
                 forceRender: true,
                 children: (
                   <>
@@ -81,11 +87,11 @@ export const FirewallRefFormInput = ({ value, onChange }: CustomFormItemProps<HT
                   <Switch />
                 </Form.Item> */}
                     <Form.Item
-                      label="启用系统全局规则"
+                      label={intl.formatMessage({ id: "waf.enableGlobal" })}
                       name={["ignoreGlobalRules"]}
                       getValueProps={(value) => ({ checked: !value })}
                       getValueFromEvent={(checked) => !checked}
-                      help="选中后，表示使用系统全局WAF策略中定义的规则。"
+                      help={intl.formatMessage({ id: "waf.enableGlobalHelp" })}
                       labelCol={{ span: 3 }}
                     >
                       <Switch />
@@ -107,6 +113,7 @@ export const FirewallRefFormInput = ({ value, onChange }: CustomFormItemProps<HT
 // } as HTTPFirewallPolicy
 
 const IPListRefInput = ({ value, onManage }: { value?: IPListRef; onManage: () => void }) => {
+  const intl = useIntl();
   const listId = value?.listId;
   const hasList = Boolean(listId && listId !== "0");
   const query = useQuery<ListIPItemsWithListIdResponse>({
@@ -116,30 +123,40 @@ const IPListRefInput = ({ value, onManage }: { value?: IPListRef; onManage: () =
   });
   const ips = (query.data?.ipItems ?? []).map((item) => item.value || (item.ipTo ? `${item.ipFrom} - ${item.ipTo}` : item.ipFrom));
   const total = Number(query.data?.total ?? 0);
-  const summary = ips.length > 0 ? `${ips.join(", ")}${total > ips.length ? " 等" : "，共"} ${total} 个 IP` : "共 0 个 IP";
+  const summary =
+    ips.length > 0
+      ? intl.formatMessage({ id: total > ips.length ? "waf.ipSummaryMore" : "waf.ipSummary" }, { addresses: ips.join(", "), total })
+      : intl.formatMessage({ id: "waf.ipSummaryEmpty" });
 
   return (
     <Space wrap>
       {hasList ? (
         <>
-          <span>{query.isPending ? "加载中…" : query.isError ? "IP列表加载失败" : summary}</span>
+          <span>
+            {query.isPending
+              ? intl.formatMessage({ id: "waf.loadingIps" })
+              : query.isError
+                ? intl.formatMessage({ id: "waf.ipListFailed" })
+                : summary}
+          </span>
           {query.isError && (
             <Button size="small" onClick={() => void query.refetch()}>
-              重试
+              {intl.formatMessage({ id: "common.retry" })}
             </Button>
           )}
           <Button size="small" onClick={onManage}>
-            管理
+            {intl.formatMessage({ id: "waf.manage" })}
           </Button>
         </>
       ) : (
-        <span style={{ color: "#999" }}>未配置 (请保存后自动生成或联系管理员)</span>
+        <span style={{ color: "#999" }}>{intl.formatMessage({ id: "waf.notConfigured" })}</span>
       )}
     </Space>
   );
 };
 
 export const FirewallPolicyFormInput = ({ value, onChange }: CustomFormItemProps<HTTPFirewallPolicy>) => {
+  const intl = useIntl();
   const [form] = Form.useForm();
   const queryClient = useQueryClient();
   const [allowListDrawerOpen, setAllowListDrawerOpen] = useState(false);
@@ -162,29 +179,37 @@ export const FirewallPolicyFormInput = ({ value, onChange }: CustomFormItemProps
           <Input />
         </Form.Item>
 
-        <Form.Item label="入站规则" name={["inbound", "groups"]} help="所有规则匹配顺序为从上到下，可以拖动左侧的排序。">
+        <Form.Item
+          label={intl.formatMessage({ id: "waf.inbound" })}
+          name={["inbound", "groups"]}
+          help={intl.formatMessage({ id: "waf.ruleOrderHelp" })}
+        >
           <FirewallGroupsInput />
         </Form.Item>
 
-        <Form.Item label="出站规则" name={["outbound", "groups"]} help="所有规则匹配顺序为从上到下，可以拖动左侧的排序。">
+        <Form.Item
+          label={intl.formatMessage({ id: "waf.outbound" })}
+          name={["outbound", "groups"]}
+          help={intl.formatMessage({ id: "waf.ruleOrderHelp" })}
+        >
           <FirewallGroupsInput />
         </Form.Item>
 
-        <Form.Item label="区域封禁" name={["inbound", "region"]}>
+        <Form.Item label={intl.formatMessage({ id: "waf.region" })} name={["inbound", "region"]}>
           <WafRegionFormInput />
         </Form.Item>
 
-        <Form.Item label="IP白名单" name={["inbound", "allowListRef"]}>
+        <Form.Item label={intl.formatMessage({ id: "waf.ipAllow" })} name={["inbound", "allowListRef"]}>
           <IPListRefInput onManage={() => setAllowListDrawerOpen(true)} />
         </Form.Item>
 
-        <Form.Item label="IP黑名单" name={["inbound", "denyListRef"]}>
+        <Form.Item label={intl.formatMessage({ id: "waf.ipDeny" })} name={["inbound", "denyListRef"]}>
           <IPListRefInput onManage={() => setDenyListDrawerOpen(true)} />
         </Form.Item>
       </Form>
 
       <Drawer
-        title="管理IP白名单"
+        title={intl.formatMessage({ id: "waf.manageAllow" })}
         open={allowListDrawerOpen}
         onClose={() => {
           setAllowListDrawerOpen(false);
@@ -197,7 +222,7 @@ export const FirewallPolicyFormInput = ({ value, onChange }: CustomFormItemProps
       </Drawer>
 
       <Drawer
-        title="管理IP黑名单"
+        title={intl.formatMessage({ id: "waf.manageDeny" })}
         open={denyListDrawerOpen}
         onClose={() => {
           setDenyListDrawerOpen(false);
@@ -213,6 +238,7 @@ export const FirewallPolicyFormInput = ({ value, onChange }: CustomFormItemProps
 };
 
 export const FirewallGroupsInput: React.FC<CustomFormItemProps<HTTPFirewallRuleGroup[]>> = ({ value: groups, onChange }) => {
+  const intl = useIntl();
   const [expandedRowKeys, setExpandedRowKeys] = useState<React.Key[]>([]);
   const { token } = theme.useToken();
 
@@ -220,7 +246,7 @@ export const FirewallGroupsInput: React.FC<CustomFormItemProps<HTTPFirewallRuleG
   const groupColumns: TableProps<HTTPFirewallRuleGroup>["columns"] = [
     { key: "sort", align: "center", width: 80, render: () => <DragHandle /> },
     {
-      title: "规则分组",
+      title: intl.formatMessage({ id: "waf.ruleGroups" }),
       dataIndex: "name",
       render: (name: string, group: HTTPFirewallRuleGroup) => (
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -244,31 +270,35 @@ export const FirewallGroupsInput: React.FC<CustomFormItemProps<HTTPFirewallRuleG
           )}
           <Space size={4} wrap>
             <Tag color={group.isOn ? "success" : "error"} variant="filled" icon={group.isOn ? <CheckCircleFilled /> : <PauseCircleFilled />}>
-              {group.isOn ? "已启用" : "已停用"}
+              {group.isOn ? intl.formatMessage({ id: "common.enabled" }) : intl.formatMessage({ id: "common.disabled" })}
             </Tag>
             {group.isTemplate && (
               <Tag color="blue" variant="filled">
-                预置
+                {intl.formatMessage({ id: "waf.template" })}
               </Tag>
             )}
-            {group.code && <Tag variant="filled">代号: {group.code}</Tag>}
+            {group.code && (
+              <Tag variant="filled">
+                {intl.formatMessage({ id: "waf.code" })}: {group.code}
+              </Tag>
+            )}
           </Space>
         </div>
       ),
     },
     {
-      title: "规则集",
+      title: intl.formatMessage({ id: "waf.ruleSets" }),
       key: "sets",
       width: 100,
       render: (_, group) => group?.sets?.length,
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       key: "action",
       width: 320,
       render: (_, group) => (
         <Space size="middle" onClick={(e) => e.stopPropagation()}>
-          <a onClick={() => createOrUpdateRuleGroup(group)}>修改</a>
+          <a onClick={() => createOrUpdateRuleGroup(group)}>{intl.formatMessage({ id: "common.edit" })}</a>
           <Button
             type="link"
             size="small"
@@ -279,12 +309,15 @@ export const FirewallGroupsInput: React.FC<CustomFormItemProps<HTTPFirewallRuleG
               onChange?.(groups?.map((item) => (item.id === group.id ? { ...item, isOn: !group.isOn } : item)));
             }}
           >
-            {group.isOn ? "停用" : "启用"}
+            {group.isOn ? intl.formatMessage({ id: "common.disable" }) : intl.formatMessage({ id: "common.enable" })}
           </Button>
-          <Popconfirm title="确定删除吗？" onConfirm={() => onChange?.(groups?.filter((g) => g.id !== group.id))}>
-            <a>删除</a>
+          <Popconfirm
+            title={intl.formatMessage({ id: "common.confirmDelete" })}
+            onConfirm={() => onChange?.(groups?.filter((g) => g.id !== group.id))}
+          >
+            <a>{intl.formatMessage({ id: "common.delete" })}</a>
           </Popconfirm>
-          <a onClick={() => createOrUpdateRuleSet(group)}>添加规则集</a>
+          <a onClick={() => createOrUpdateRuleSet(group)}>{intl.formatMessage({ id: "waf.addSet" })}</a>
         </Space>
       ),
     },
@@ -293,14 +326,16 @@ export const FirewallGroupsInput: React.FC<CustomFormItemProps<HTTPFirewallRuleG
   const ruleSetColumns = (group: HTTPFirewallRuleGroup): TableProps<HTTPFirewallRuleSet>["columns"] => [
     { key: "sort", align: "center", width: 80, render: () => <DragHandle /> },
     {
-      title: "规则集名称",
+      title: intl.formatMessage({ id: "waf.ruleSetName" }),
       dataIndex: "name",
       render: (name: string | undefined, set: HTTPFirewallRuleSet) => (
-        <span style={{ color: set.isOn ? token.colorText : token.colorTextDisabled }}>{name?.trim() || "未命名规则集"}</span>
+        <span style={{ color: set.isOn ? token.colorText : token.colorTextDisabled }}>
+          {name?.trim() || intl.formatMessage({ id: "waf.unnamedSet" })}
+        </span>
       ),
     },
     {
-      title: "规则",
+      title: intl.formatMessage({ id: "waf.rules" }),
       dataIndex: "rules",
       ellipsis: { showTitle: true },
       render: (rules?: HTTPFirewallRule[] | null) => {
@@ -317,20 +352,21 @@ export const FirewallGroupsInput: React.FC<CustomFormItemProps<HTTPFirewallRuleG
       },
     },
     {
-      title: "规则关系",
+      title: intl.formatMessage({ id: "waf.ruleRelation" }),
       dataIndex: "connector",
+      render: (connector) => (connector === "and" || connector === "or" ? intl.formatMessage({ id: `wafRules.${connector}` }) : connector),
     },
     {
-      title: "动作",
+      title: intl.formatMessage({ id: "waf.actions" }),
       dataIndex: "actions",
       render: (actions?: HTTPFirewallAction[] | null) => actions?.map((action) => ActionTypeName(action.code)).join(",") || "-",
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       key: "action",
       render: (_, set) => (
         <Space size="middle">
-          <a onClick={() => createOrUpdateRuleSet(group, set)}>修改</a>
+          <a onClick={() => createOrUpdateRuleSet(group, set)}>{intl.formatMessage({ id: "common.edit" })}</a>
           <Button
             type="link"
             size="small"
@@ -347,10 +383,10 @@ export const FirewallGroupsInput: React.FC<CustomFormItemProps<HTTPFirewallRuleG
               onChange?.(newGroups);
             }}
           >
-            {set.isOn ? "停用" : "启用"}
+            {set.isOn ? intl.formatMessage({ id: "common.disable" }) : intl.formatMessage({ id: "common.enable" })}
           </Button>
           <Popconfirm
-            title="确定删除吗？"
+            title={intl.formatMessage({ id: "common.confirmDelete" })}
             onConfirm={() => {
               if (!groups) return;
 
@@ -362,7 +398,7 @@ export const FirewallGroupsInput: React.FC<CustomFormItemProps<HTTPFirewallRuleG
               onChange?.(newGroups);
             }}
           >
-            <a>删除</a>
+            <a>{intl.formatMessage({ id: "common.delete" })}</a>
           </Popconfirm>
         </Space>
       ),
@@ -381,7 +417,9 @@ export const FirewallGroupsInput: React.FC<CustomFormItemProps<HTTPFirewallRuleG
         borderRadius: token.borderRadius,
       }}
     >
-      <div style={{ marginBottom: 8, color: token.colorTextSecondary, fontSize: token.fontSizeSM, fontWeight: 500 }}>规则集</div>
+      <div style={{ marginBottom: 8, color: token.colorTextSecondary, fontSize: token.fontSizeSM, fontWeight: 500 }}>
+        {intl.formatMessage({ id: "waf.ruleSets" })}
+      </div>
       <SortableContext items={group.sets?.map((set) => `${group.id}-${set.id}`)} strategy={verticalListSortingStrategy}>
         <Table
           columns={ruleSetColumns(group)}
@@ -514,7 +552,7 @@ export const FirewallGroupsInput: React.FC<CustomFormItemProps<HTTPFirewallRuleG
   return (
     <>
       <Space style={{ marginBottom: 10 }}>
-        <Button onClick={() => createOrUpdateRuleGroup()}>添加规则分组</Button>
+        <Button onClick={() => createOrUpdateRuleGroup()}>{intl.formatMessage({ id: "waf.addGroup" })}</Button>
       </Space>
       <DndContext modifiers={[restrictToVerticalAxis]} onDragStart={onDragStart} onDragEnd={onDragEnd}>
         <SortableContext items={groups ? groups.map((group) => group.id ?? "") : [""]} strategy={verticalListSortingStrategy}>
@@ -544,7 +582,7 @@ export const FirewallGroupsInput: React.FC<CustomFormItemProps<HTTPFirewallRuleG
       {/* 规则分组弹出窗口 */}
       {showGroupPopup && (
         <Modal
-          title="规则分组"
+          title={intl.formatMessage({ id: "waf.ruleGroups" })}
           open={true}
           onCancel={() => setShowGroupPopup(false)}
           onOk={handleGroupSave}
@@ -565,7 +603,7 @@ export const FirewallGroupsInput: React.FC<CustomFormItemProps<HTTPFirewallRuleG
       {/* 规则集弹出窗口 */}
       {showRuleSetPopup && (
         <Modal
-          title="规则集"
+          title={intl.formatMessage({ id: "waf.ruleSets" })}
           open={true}
           onCancel={() => setShowRuleSetPopup(false)}
           onOk={handleRuleSetSave}

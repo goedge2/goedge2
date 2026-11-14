@@ -6,39 +6,41 @@ import { DndContext, DragEndEvent } from "@dnd-kit/core";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useState } from "react";
+import { useIntl } from "@umijs/max";
 import { RewriteRuleForm } from "./form/RewriteRuleForm";
 
 // Rewrite 重写规则
 export const RewriteRuleInput = ({ value: rewriteRules, onChange }: CustomFormItemProps<HTTPRewriteRule[]>) => {
+  const intl = useIntl();
   const [popupForm] = Form.useForm();
   const [showPopup, setShowPopup] = useState(false);
 
   const rewriteColumns: TableProps<HTTPRewriteRule>["columns"] = [
     { key: "sort", align: "center", width: 50, render: () => <DragHandle /> },
     {
-      title: "匹配规则",
+      title: intl.formatMessage({ id: "rewrite.pattern" }),
       dataIndex: "pattern",
     },
     {
-      title: "转发目标",
+      title: intl.formatMessage({ id: "rewrite.target" }),
       dataIndex: "replace",
     },
     {
-      title: "转发方式",
+      title: intl.formatMessage({ id: "rewrite.mode" }),
       dataIndex: "mode",
-      render: (mode) => (mode === "proxy" ? "隐式" : "显式"),
+      render: (mode) => intl.formatMessage({ id: mode === "proxy" ? "rewrite.proxy" : "rewrite.redirect" }),
     },
     {
-      title: "状态",
+      title: intl.formatMessage({ id: "common.status" }),
       dataIndex: "isOn",
-      render: (isOn) => (isOn ? "已启用" : "已停用"),
+      render: (isOn) => intl.formatMessage({ id: isOn ? "common.enabled" : "common.disabled" }),
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       key: "action",
       render: (_, rewrite) => (
         <Space size="middle">
-          <a onClick={() => createPopup(rewrite)}>修改</a>
+          <a onClick={() => createPopup(rewrite)}>{intl.formatMessage({ id: "common.edit" })}</a>
           <a
             onClick={() => {
               onChange?.(
@@ -51,10 +53,13 @@ export const RewriteRuleInput = ({ value: rewriteRules, onChange }: CustomFormIt
               );
             }}
           >
-            {rewrite.isOn ? "停用" : "启用"}
+            {intl.formatMessage({ id: rewrite.isOn ? "common.disable" : "common.enable" })}
           </a>
-          <Popconfirm title="确定删除吗？" onConfirm={() => onChange?.(rewriteRules?.filter((r) => r.id !== rewrite.id))}>
-            <a>删除</a>
+          <Popconfirm
+            title={intl.formatMessage({ id: "rewrite.confirmDelete" })}
+            onConfirm={() => onChange?.(rewriteRules?.filter((r) => r.id !== rewrite.id))}
+          >
+            <a>{intl.formatMessage({ id: "common.delete" })}</a>
           </Popconfirm>
         </Space>
       ),
@@ -119,7 +124,7 @@ export const RewriteRuleInput = ({ value: rewriteRules, onChange }: CustomFormIt
   return (
     <>
       <Space style={{ marginBottom: 10 }}>
-        <Button onClick={() => createPopup()}>添加</Button>
+        <Button onClick={() => createPopup()}>{intl.formatMessage({ id: "common.add" })}</Button>
       </Space>
       <DndContext modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>
         <SortableContext items={rewriteRules?.map((item) => item.id) ?? []} strategy={verticalListSortingStrategy}>
@@ -135,7 +140,7 @@ export const RewriteRuleInput = ({ value: rewriteRules, onChange }: CustomFormIt
       </DndContext>
       {showPopup && (
         <Modal
-          title="重写规则"
+          title={intl.formatMessage({ id: "rewrite.title" })}
           open={true}
           onCancel={() => setShowPopup(false)}
           onOk={handleRewriteSave}

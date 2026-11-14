@@ -2,6 +2,7 @@ import { DatePicker, Form, Input, Select, Space, Button, Radio } from "antd";
 import type { FormInstance } from "antd/es/form";
 import dayjs from "dayjs";
 import { useState } from "react";
+import { useIntl } from "@umijs/max";
 import { FirewallEventLevels } from "../../utils";
 import type { UpdateIPItemRequest } from "../../pb/service_ip_item_pb";
 
@@ -12,6 +13,8 @@ export interface IPItemFormProps {
 }
 
 export default function IPItemForm({ form, initialValues, isEdit = false }: IPItemFormProps) {
+  const intl = useIntl();
+  const text = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id: `ipList.${id}` }, values);
   const [isBatch, setIsBatch] = useState(false);
 
   const setExpiration = (amount: number, unit: dayjs.ManipulateType) => {
@@ -22,74 +25,70 @@ export default function IPItemForm({ form, initialValues, isEdit = false }: IPIt
   };
 
   const expirationPresets = [
-    { label: "1小时", amount: 1, unit: "hour" },
-    { label: "1天", amount: 1, unit: "day" },
-    { label: "3天", amount: 3, unit: "day" },
-    { label: "1周", amount: 1, unit: "week" },
-    { label: "30天", amount: 30, unit: "day" },
-    { label: "1年", amount: 1, unit: "year" },
+    { amount: 1, unit: "hour", label: "1h" },
+    { amount: 1, unit: "day", label: "1d" },
+    { amount: 3, unit: "day", label: "3d" },
+    { amount: 1, unit: "week", label: "1w" },
+    { amount: 30, unit: "day", label: "30d" },
+    { amount: 1, unit: "year", label: "1y" },
   ];
 
   const levelOptions = FirewallEventLevels.map((level) => ({
-    label: `${level.name} (${level.code})`,
+    label: `${text(`level.${level.code}`)} (${level.code})`,
     value: level.code,
   }));
 
   return (
     <Form form={form} layout="vertical" initialValues={initialValues}>
       {!isEdit && (
-        <Form.Item label="输入方式" style={{ marginBottom: 12 }}>
+        <Form.Item label={text("inputMode")} style={{ marginBottom: 12 }}>
           <Radio.Group
             value={isBatch ? "batch" : "single"}
             onChange={(e) => setIsBatch(e.target.value === "batch")}
             optionType="button"
             buttonStyle="solid"
           >
-            <Radio.Button value="single">单个输入</Radio.Button>
-            <Radio.Button value="batch">批量输入</Radio.Button>
+            <Radio.Button value="single">{text("single")}</Radio.Button>
+            <Radio.Button value="batch">{text("batch")}</Radio.Button>
           </Radio.Group>
         </Form.Item>
       )}
 
       <Form.Item
-        label="IP地址"
+        label={text("address")}
         name="value"
-        rules={[{ required: true, message: "请输入IP地址" }]}
-        help={
-          isBatch
-            ? "每行一个IP，支持单个IP、CIDR格式（位数不能小于24）、IP范围（x.x.x.x-x.x.x.x，最多256个）。"
-            : "支持单个IP、CIDR格式的一组IP（位数不能小于24）、IP范围（类似于x.x.x.x-x.x.x.x，最多只取256个）等。"
-        }
+        rules={[{ required: true, message: text("addressRequired") }]}
+        help={isBatch ? text("batchHelp") : text("singleHelp")}
       >
         {isBatch ? <Input.TextArea placeholder="x.x.x.x&#10;x.x.x.x" rows={5} /> : <Input placeholder="x.x.x.x" />}
       </Form.Item>
 
-      <Form.Item label="过期时间" name="expiredAt" help="在加入名单某一段时间后会失效，留空表示永久有效。">
+      <Form.Item label={text("expiration")} name="expiredAt" help={text("expirationHelp")}>
         <DatePicker
           showTime
           style={{ width: "100%" }}
-          placeholder="选择过期时间"
+          placeholder={text("selectExpiration")}
           renderExtraFooter={() => (
             <Space size="small" wrap style={{ padding: 8 }}>
               {expirationPresets.map((preset) => (
                 <Button key={preset.label} size="small" type="link" onClick={() => setExpiration(preset.amount, preset.unit as dayjs.ManipulateType)}>
-                  {preset.label}
+                  {text(`preset.${preset.unit}`, { count: preset.amount })}
                 </Button>
               ))}
               <Button size="small" type="link" onClick={() => form.setFieldValue("expiredAt", undefined)}>
-                永久
+                {text("permanent")}
               </Button>
             </Space>
           )}
         />
       </Form.Item>
 
-      <Form.Item label="级别" name="eventLevel" initialValue="critical">
+      <Form.Item label={intl.formatMessage({ id: "common.level" })} name="eventLevel" initialValue="critical">
         <Select options={levelOptions} />
       </Form.Item>
 
-      <Form.Item label="备注" name="reason">
-        <Input.TextArea placeholder="加入备注" rows={3} />
+      <Form.Item label={text("note")} name="reason">
+        <Input.TextArea placeholder={text("notePlaceholder")} rows={3} />
       </Form.Item>
     </Form>
   );

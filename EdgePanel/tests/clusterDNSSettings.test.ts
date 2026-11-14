@@ -16,12 +16,12 @@ test("cluster DNS settings use the shared DNS name field", () => {
 test("shared cluster DNS name field keeps dnsName bound to the compact input", () => {
   const source = readFileSync(dnsNameFieldPath, "utf8");
 
-  assert.match(source, /<Form\.Item\s+label="DNS子域名"\s+name="dnsName"/);
+  assert.match(source, /<Form\.Item\s+label=\{intl\.formatMessage\(\{ id: "cluster\.subdomain" \}\)\}\s+name="dnsName"/);
   assert.match(source, />\s*<CompactField\b[^>]*>\s*<Input\b[^>]*\/>\s*<\/CompactField>\s*<\/Form\.Item>/);
 });
 
 test("shared cluster DNS name field displays the domain suffix with a placeholder fallback", () => {
   const source = readFileSync(dnsNameFieldPath, "utf8");
 
-  assert.match(source, /<CompactField\s+addonAfter=\{`\.\$\{domainName \|\| "主域名"\}`\}/);
+  assert.match(source, /<CompactField\s+addonAfter=\{`\.\$\{domainName \|\| intl\.formatMessage\(\{ id: "cluster\.primaryDomain" \}\)\}`\}/);
 });

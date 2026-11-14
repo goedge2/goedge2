@@ -167,7 +167,7 @@ function decodeBase64JSON(value: string): Record<string, unknown> {
   return JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
 }
 
-export function decodeStoredMessages(messages: AIAgentStoredMessage[]): ThreadMessageLike[] {
+export function decodeStoredMessages(messages: AIAgentStoredMessage[], failedMessage = "Generation failed"): ThreadMessageLike[] {
   const result: ThreadMessageLike[] = [];
   for (const message of messages) {
     if (message.role !== "user" && message.role !== "assistant") {
@@ -194,7 +194,7 @@ export function decodeStoredMessages(messages: AIAgentStoredMessage[]): ThreadMe
       content: [...(displayReasoning ? [{ type: "reasoning" as const, text: displayReasoning }] : []), { type: "text" as const, text: content }],
       status:
         message.status === "failed"
-          ? { type: "incomplete", reason: "error", error: message.error || "生成失败" }
+          ? { type: "incomplete", reason: "error", error: message.error || failedMessage }
           : { type: "complete", reason: "stop" },
     });
   }

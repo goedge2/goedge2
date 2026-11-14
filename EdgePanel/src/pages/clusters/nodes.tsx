@@ -3,7 +3,7 @@ import { Button, Modal, Popconfirm, Space, Tag, message, TableProps } from "antd
 import { PageContainer, ProTable, ProColumns } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
 import { EyeOutlined, DeleteOutlined, PlusOutlined, SettingOutlined } from "@ant-design/icons";
-import { request, useNavigate, useSearchParams } from "@umijs/max";
+import { request, useIntl, useNavigate, useSearchParams } from "@umijs/max";
 import { clusterQueryKeys } from "@/queries/keys";
 import { listNodes } from "@/services/clusters";
 import { ClusterSelector } from "@/components/ClusterSelector";
@@ -40,6 +40,7 @@ const defaultPageParams = {
 };
 
 export default function Nodes() {
+  const intl = useIntl();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const defaultPageSize = useDefaultPageSize();
@@ -94,11 +95,11 @@ export default function Nodes() {
   const onDelete = async (nodeId: bigint) => {
     try {
       await request(`/api/node/${nodeId}`, { method: "DELETE" });
-      messageApi.success("删除成功");
+      messageApi.success(intl.formatMessage({ id: "cluster.nodeDeleteSuccess" }));
       void query.refetch();
     } catch (e) {
       console.error(e);
-      messageApi.error(formatErrorMessage("删除失败", e));
+      messageApi.error(formatErrorMessage(intl.formatMessage({ id: "cluster.nodeDeleteFailed" }), e));
     }
   };
 
@@ -108,26 +109,26 @@ export default function Nodes() {
 
   const columns: ProColumns<Node>[] = [
     {
-      title: "关键词",
+      title: intl.formatMessage({ id: "common.keyword" }),
       dataIndex: "keyword",
       hideInTable: true,
-      fieldProps: { placeholder: "关键词搜索" },
+      fieldProps: { placeholder: intl.formatMessage({ id: "common.keyword" }) },
     },
     {
-      title: "集群",
+      title: intl.formatMessage({ id: "entity.cluster" }),
       dataIndex: "nodeClusterId",
       hideInTable: true,
       formItemRender: () => <ClusterSelector />,
     },
     {
-      title: "安装状态",
+      title: intl.formatMessage({ id: "cluster.installState" }),
       dataIndex: "installState",
       hideInTable: true,
       valueType: "select",
       valueEnum: {
-        0: "全部安装状态",
-        1: "已安装",
-        2: "未安装",
+        0: intl.formatMessage({ id: "cluster.allInstallStates" }),
+        1: intl.formatMessage({ id: "cluster.installed" }),
+        2: intl.formatMessage({ id: "cluster.notInstalled" }),
       },
       fieldProps: {
         style: { width: 120 },
@@ -141,13 +142,13 @@ export default function Nodes() {
       search: false,
     },
     {
-      title: "节点名称",
+      title: intl.formatMessage({ id: "cluster.nodeName" }),
       dataIndex: "name",
       search: false,
       render: (_, record) => <NodeName node={record} />,
     },
     {
-      title: "IP地址",
+      title: intl.formatMessage({ id: "cluster.ipAddress" }),
       dataIndex: "ipAddresses",
       search: false,
       render: (_, record) => (
@@ -162,7 +163,7 @@ export default function Nodes() {
       ),
     },
     {
-      title: "DNS线路",
+      title: intl.formatMessage({ id: "cluster.dnsRoute" }),
       dataIndex: "dnsRoutes",
       width: 180,
       search: false,
@@ -184,7 +185,7 @@ export default function Nodes() {
             )}
             {primaryClusterId !== "0" ? (
               <Button type="link" size="small" style={{ paddingInline: 0 }} onClick={() => setEditingDNSNode(record)}>
-                {routes.length > 0 ? "修改" : "设置"}
+                {routes.length > 0 ? intl.formatMessage({ id: "common.edit" }) : intl.formatMessage({ id: "cluster.settings" })}
               </Button>
             ) : null}
           </Space>
@@ -201,7 +202,7 @@ export default function Nodes() {
       render: (_, record) => (record.isActive ? `${record.status?.cpuUsage?.toFixed(1) ?? "-"}%` : "-"),
     },
     {
-      title: "内存",
+      title: intl.formatMessage({ id: "cluster.memory" }),
       key: "memory",
       width: 80,
       sorter: true,
@@ -210,7 +211,7 @@ export default function Nodes() {
       render: (_, record) => (record.isActive ? `${record.status?.memoryUsage?.toFixed(1) ?? "-"}%` : "-"),
     },
     {
-      title: "下行带宽",
+      title: intl.formatMessage({ id: "cluster.bandwidthOut" }),
       key: "trafficOut",
       width: 110,
       sorter: true,
@@ -220,7 +221,7 @@ export default function Nodes() {
         record.isActive && record.status?.trafficOutBytes !== undefined ? `${formatBytesSimple(record.status.trafficOutBytes)}/s` : "-",
     },
     {
-      title: "连接数",
+      title: intl.formatMessage({ id: "cluster.connections" }),
       key: "connections",
       width: 90,
       sorter: true,
@@ -229,7 +230,7 @@ export default function Nodes() {
       render: (_, record) => (record.isActive ? (record.status?.connectionCount ?? "-") : "-"),
     },
     {
-      title: "负载",
+      title: intl.formatMessage({ id: "cluster.load" }),
       key: "load",
       width: 80,
       sorter: true,
@@ -238,14 +239,14 @@ export default function Nodes() {
       render: (_, record) => (record.isActive ? (record.status?.load1m?.toFixed(2) ?? "-") : "-"),
     },
     {
-      title: "状态",
+      title: intl.formatMessage({ id: "common.status" }),
       dataIndex: "activeState",
       hideInTable: false,
       valueType: "select",
       valueEnum: {
-        0: "全部在线状态",
-        1: "在线",
-        2: "离线",
+        0: intl.formatMessage({ id: "cluster.allOnlineStates" }),
+        1: intl.formatMessage({ id: "cluster.online" }),
+        2: intl.formatMessage({ id: "cluster.offline" }),
       },
       fieldProps: {
         style: { width: 120 },
@@ -253,23 +254,31 @@ export default function Nodes() {
       render: (_, record) => <NodeStatusTag node={record} onUpdate={() => void query.refetch()} />,
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       key: "action",
       fixed: "right",
       width: 130,
       search: false,
       render: (_, record) => (
         <Space size="small">
-          <TableActionIcon tooltip="详情" icon={<EyeOutlined />} onClick={() => navigate(`/clusters/nodes/${record.id}/details`)} />
-          <TableActionIcon tooltip="设置" icon={<SettingOutlined />} onClick={() => navigate(`/clusters/nodes/${record.id}/settings`)} />
+          <TableActionIcon
+            tooltip={intl.formatMessage({ id: "cluster.details" })}
+            icon={<EyeOutlined />}
+            onClick={() => navigate(`/clusters/nodes/${record.id}/details`)}
+          />
+          <TableActionIcon
+            tooltip={intl.formatMessage({ id: "cluster.settings" })}
+            icon={<SettingOutlined />}
+            onClick={() => navigate(`/clusters/nodes/${record.id}/settings`)}
+          />
           <Popconfirm
-            title="确定删除此节点吗？"
-            description="删除后无法恢复"
+            title={intl.formatMessage({ id: "cluster.nodeDeleteConfirm" })}
+            description={intl.formatMessage({ id: "cluster.deleteIrreversible" })}
             onConfirm={() => onDelete(record.id ?? 0n)}
-            okText="确定"
-            cancelText="取消"
+            okText={intl.formatMessage({ id: "common.confirm" })}
+            cancelText={intl.formatMessage({ id: "common.cancel" })}
           >
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+            <TableActionIcon tooltip={intl.formatMessage({ id: "common.delete" })} icon={<DeleteOutlined />} danger />
           </Popconfirm>
         </Space>
       ),
@@ -279,16 +288,23 @@ export default function Nodes() {
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
-      header={{ title: "节点管理" }}
+      header={{ title: intl.formatMessage({ id: "cluster.nodeManage" }) }}
       extra={[
         <Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => navigate("/clusters/node/create")}>
-          创建节点
+          {intl.formatMessage({ id: "cluster.createNode" })}
         </Button>,
       ]}
     >
       {contextHolder}
       {editingDNSNode ? (
-        <Modal title="修改节点DNS设置" open footer={null} width={720} destroyOnHidden onCancel={() => setEditingDNSNode(undefined)}>
+        <Modal
+          title={intl.formatMessage({ id: "cluster.editDns" })}
+          open
+          footer={null}
+          width={720}
+          destroyOnHidden
+          onCancel={() => setEditingDNSNode(undefined)}
+        >
           <NodeDNSSettingsPanel
             nodeId={String(editingDNSNode.id ?? 0n)}
             nodeClusterId={String(editingDNSNode.nodeCluster?.id ?? 0n)}

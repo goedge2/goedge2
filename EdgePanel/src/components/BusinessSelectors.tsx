@@ -1,5 +1,5 @@
 import { Select, SelectProps, Spin, Cascader } from "antd";
-import { request } from "@umijs/max";
+import { request, useIntl } from "@umijs/max";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { debounce } from "lodash-es";
 import type { CustomFormItemProps } from "../utils";
@@ -67,6 +67,7 @@ const useRemoteSelectOptions = (loadOptionsForSearch: (search: string) => Promis
 
 // SSH 认证选择器
 export const NodeGrantSelector = ({ value, onChange }: CustomFormItemProps<string>) => {
+  const intl = useIntl();
   const loadOptionsForSearch = useCallback(async (search: string) => {
     const response = await request<{ nodeGrants?: { id: bigint; name: string }[] }>("/api/node-grants", {
       params: { size: 50, keyword: search },
@@ -85,8 +86,8 @@ export const NodeGrantSelector = ({ value, onChange }: CustomFormItemProps<strin
       value={value}
       onChange={onChange}
       loading={loading}
-      notFoundContent={loading ? <Spin size="small" /> : "没有数据"}
-      placeholder="选择 SSH 认证"
+      notFoundContent={loading ? <Spin size="small" /> : intl.formatMessage({ id: "common.noData" })}
+      placeholder={intl.formatMessage({ id: "selector.ssh" })}
       options={options}
       showSearch={{ onSearch, filterOption: false }}
       allowClear
@@ -96,6 +97,7 @@ export const NodeGrantSelector = ({ value, onChange }: CustomFormItemProps<strin
 
 // 缓存策略选择器
 export const CachePolicySelector = ({ value, onChange }: CustomFormItemProps<string>) => {
+  const intl = useIntl();
   const loadOptionsForSearch = useCallback(async (search: string) => {
     const response = await request<{ httpCachePolicies?: { id: bigint; name: string }[] }>("/api/cache/policies", {
       params: { size: 50, keyword: search },
@@ -114,8 +116,8 @@ export const CachePolicySelector = ({ value, onChange }: CustomFormItemProps<str
       value={value}
       onChange={onChange}
       loading={loading}
-      notFoundContent={loading ? <Spin size="small" /> : "没有数据"}
-      placeholder="选择缓存策略"
+      notFoundContent={loading ? <Spin size="small" /> : intl.formatMessage({ id: "common.noData" })}
+      placeholder={intl.formatMessage({ id: "selector.cachePolicy" })}
       options={options}
       showSearch={{ onSearch, filterOption: false }}
       allowClear
@@ -125,6 +127,7 @@ export const CachePolicySelector = ({ value, onChange }: CustomFormItemProps<str
 
 // WAF 策略选择器
 export const WafPolicySelector = ({ value, onChange }: CustomFormItemProps<string>) => {
+  const intl = useIntl();
   const loadOptionsForSearch = useCallback(async (search: string) => {
     const response = await request<{ httpFirewallPolicies?: { id: bigint; name: string }[] }>("/api/waf/policies", {
       params: { size: 50, keyword: search },
@@ -143,8 +146,8 @@ export const WafPolicySelector = ({ value, onChange }: CustomFormItemProps<strin
       value={value}
       onChange={onChange}
       loading={loading}
-      notFoundContent={loading ? <Spin size="small" /> : "没有数据"}
-      placeholder="选择 WAF 策略"
+      notFoundContent={loading ? <Spin size="small" /> : intl.formatMessage({ id: "common.noData" })}
+      placeholder={intl.formatMessage({ id: "selector.wafPolicy" })}
       options={options}
       showSearch={{ onSearch, filterOption: false }}
       allowClear
@@ -154,6 +157,7 @@ export const WafPolicySelector = ({ value, onChange }: CustomFormItemProps<strin
 
 // 节点区域选择器
 export const NodeRegionSelector = ({ value, onChange }: CustomFormItemProps<string>) => {
+  const intl = useIntl();
   const [loading, setLoading] = useState(false);
   const [options, setOptions] = useState<SelectProps["options"]>([]);
 
@@ -180,8 +184,8 @@ export const NodeRegionSelector = ({ value, onChange }: CustomFormItemProps<stri
       value={value ?? ""}
       onChange={onChange}
       loading={loading}
-      notFoundContent={loading ? <Spin size="small" /> : "没有数据"}
-      placeholder="选择节点区域"
+      notFoundContent={loading ? <Spin size="small" /> : intl.formatMessage({ id: "common.noData" })}
+      placeholder={intl.formatMessage({ id: "selector.nodeRegion" })}
       options={options}
       allowClear
     />
@@ -194,6 +198,7 @@ interface NodeGroupSelectorProps extends CustomFormItemProps<string> {
 }
 
 export const NodeGroupSelector = ({ value, onChange, nodeClusterId }: NodeGroupSelectorProps) => {
+  const intl = useIntl();
   const [loading, setLoading] = useState(false);
   const [options, setOptions] = useState<SelectProps["options"]>([]);
 
@@ -224,8 +229,16 @@ export const NodeGroupSelector = ({ value, onChange, nodeClusterId }: NodeGroupS
       value={value ?? ""}
       onChange={onChange}
       loading={loading}
-      notFoundContent={loading ? <Spin size="small" /> : nodeClusterId ? "没有数据" : "请先选择集群"}
-      placeholder={nodeClusterId ? "选择节点分组" : "请先选择集群"}
+      notFoundContent={
+        loading ? (
+          <Spin size="small" />
+        ) : nodeClusterId ? (
+          intl.formatMessage({ id: "common.noData" })
+        ) : (
+          intl.formatMessage({ id: "selector.selectClusterFirst" })
+        )
+      }
+      placeholder={nodeClusterId ? intl.formatMessage({ id: "selector.nodeGroup" }) : intl.formatMessage({ id: "selector.selectClusterFirst" })}
       disabled={!nodeClusterId}
       options={nodeClusterId ? options : []}
       allowClear
@@ -239,6 +252,7 @@ interface DNSDomainSelectorProps extends CustomFormItemProps<number> {
 }
 
 export const DNSDomainSelector = ({ value, onChange, onDomainNameChange }: DNSDomainSelectorProps) => {
+  const intl = useIntl();
   const [options, setOptions] = useState<Option[]>([]);
   const [internalValue, setInternalValue] = useState<(string | number)[]>([]);
 
@@ -385,7 +399,7 @@ export const DNSDomainSelector = ({ value, onChange, onDomainNameChange }: DNSDo
         handleChange((val ?? []) as (string | number)[], (selectedOptions ?? []) as Option[]);
       }}
       changeOnSelect={false}
-      placeholder="选择主域名"
+      placeholder={intl.formatMessage({ id: "selector.mainDomain" })}
     />
   );
 };

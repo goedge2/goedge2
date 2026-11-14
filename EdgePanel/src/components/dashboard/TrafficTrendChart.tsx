@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { useIntl } from "@umijs/max";
 import { Chart } from "../Chart";
 import { EChartsOption } from "echarts";
 import { formatBytesSimple } from "../../utils";
@@ -17,6 +18,7 @@ export interface TrafficTrendChartProps {
 }
 
 export const TrafficTrendChart: React.FC<TrafficTrendChartProps> = ({ hourlyTrafficStats, dailyTrafficStats }) => {
+  const intl = useIntl();
   const [trafficTab, setTrafficTab] = useState("24h");
 
   const hourlyTrafficChartOption: EChartsOption = useMemo(
@@ -28,7 +30,7 @@ export const TrafficTrendChart: React.FC<TrafficTrendChartProps> = ({ hourlyTraf
       grid: { left: 60, right: 20, top: 40, bottom: 20 },
       xAxis: {
         type: "category",
-        data: hourlyTrafficStats?.map((s) => s.hour.substring(8, 10) + "时") || [],
+        data: hourlyTrafficStats?.map((s) => intl.formatMessage({ id: "dashboard.hour" }, { hour: s.hour.substring(8, 10) })) || [],
       },
       yAxis: {
         type: "value",
@@ -38,14 +40,14 @@ export const TrafficTrendChart: React.FC<TrafficTrendChartProps> = ({ hourlyTraf
       },
       series: [
         {
-          name: "流量",
+          name: intl.formatMessage({ id: "dashboard.traffic" }),
           type: "line",
           smooth: true,
           areaStyle: { opacity: 0.1 },
           data: hourlyTrafficStats?.map((s) => Number(s.bytes)) || [],
         },
         {
-          name: "缓存流量",
+          name: intl.formatMessage({ id: "dashboard.cachedTraffic" }),
           type: "line",
           smooth: true,
           areaStyle: { opacity: 0.1 },
@@ -53,12 +55,12 @@ export const TrafficTrendChart: React.FC<TrafficTrendChartProps> = ({ hourlyTraf
         },
       ],
       legend: {
-        data: ["流量", "缓存流量"],
+        data: [intl.formatMessage({ id: "dashboard.traffic" }), intl.formatMessage({ id: "dashboard.cachedTraffic" })],
         top: 0,
         right: 10,
       },
     }),
-    [hourlyTrafficStats],
+    [hourlyTrafficStats, intl],
   );
 
   const trafficChartOption: EChartsOption = useMemo(
@@ -80,14 +82,14 @@ export const TrafficTrendChart: React.FC<TrafficTrendChartProps> = ({ hourlyTraf
       },
       series: [
         {
-          name: "流量",
+          name: intl.formatMessage({ id: "dashboard.traffic" }),
           type: "line",
           smooth: true,
           areaStyle: { opacity: 0.1 },
           data: dailyTrafficStats?.map((s) => Number(s.bytes)) || [],
         },
         {
-          name: "缓存流量",
+          name: intl.formatMessage({ id: "dashboard.cachedTraffic" }),
           type: "line",
           smooth: true,
           areaStyle: { opacity: 0.1 },
@@ -95,24 +97,32 @@ export const TrafficTrendChart: React.FC<TrafficTrendChartProps> = ({ hourlyTraf
         },
       ],
       legend: {
-        data: ["流量", "缓存流量"],
+        data: [intl.formatMessage({ id: "dashboard.traffic" }), intl.formatMessage({ id: "dashboard.cachedTraffic" })],
         top: 0,
         right: 10,
       },
     }),
-    [dailyTrafficStats],
+    [dailyTrafficStats, intl],
   );
 
   return (
     <DashboardChartCard
-      title="流量趋势"
+      title={intl.formatMessage({ id: "dashboard.trafficTrend" })}
       headerBordered
       tabs={{
         activeKey: trafficTab,
         onChange: setTrafficTab,
         items: [
-          { label: "24小时", key: "24h", children: <Chart option={hourlyTrafficChartOption} style={{ height: dashboardChartHeight }} /> },
-          { label: "15日", key: "15d", children: <Chart option={trafficChartOption} style={{ height: dashboardChartHeight }} /> },
+          {
+            label: intl.formatMessage({ id: "dashboard.hour24" }),
+            key: "24h",
+            children: <Chart option={hourlyTrafficChartOption} style={{ height: dashboardChartHeight }} />,
+          },
+          {
+            label: intl.formatMessage({ id: "dashboard.days15" }),
+            key: "15d",
+            children: <Chart option={trafficChartOption} style={{ height: dashboardChartHeight }} />,
+          },
         ],
       }}
     />

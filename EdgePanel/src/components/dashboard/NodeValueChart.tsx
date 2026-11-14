@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { useIntl } from "@umijs/max";
 import { Chart } from "../Chart";
 import { EChartsOption, TooltipComponentFormatterCallbackParams } from "echarts";
 import dayjs from "dayjs";
@@ -13,6 +14,7 @@ export interface NodeValueChartProps {
 }
 
 export const NodeValueChart: React.FC<NodeValueChartProps> = ({ title, cpuValues, memoryValues, loadValues }) => {
+  const intl = useIntl();
   const option = useMemo<EChartsOption>(() => {
     const parseUsage = (value: NodeValue): [number, number] => {
       return [Number(value.createdAt) * 1000, Math.round(value.value * 10000) / 100];
@@ -55,7 +57,11 @@ export const NodeValueChart: React.FC<NodeValueChartProps> = ({ title, cpuValues
         },
       },
       legend: {
-        data: ["CPU使用率(%)", "内存使用率(%)", "负载(1min)"],
+        data: [
+          intl.formatMessage({ id: "dashboard.cpuPercent" }),
+          intl.formatMessage({ id: "dashboard.memoryPercent" }),
+          intl.formatMessage({ id: "dashboard.loadOneMinute" }),
+        ],
         top: 0,
       },
       grid: {
@@ -73,7 +79,7 @@ export const NodeValueChart: React.FC<NodeValueChartProps> = ({ title, cpuValues
       yAxis: [
         {
           type: "value",
-          name: "使用率",
+          name: intl.formatMessage({ id: "dashboard.resourceUsage" }),
           min: 0,
           max: 100,
           axisLabel: {
@@ -82,7 +88,7 @@ export const NodeValueChart: React.FC<NodeValueChartProps> = ({ title, cpuValues
         },
         {
           type: "value",
-          name: "负载",
+          name: intl.formatMessage({ id: "dashboard.load" }),
           axisLabel: {
             formatter: "{value}",
           },
@@ -93,21 +99,21 @@ export const NodeValueChart: React.FC<NodeValueChartProps> = ({ title, cpuValues
       ],
       series: [
         {
-          name: "CPU使用率(%)",
+          name: intl.formatMessage({ id: "dashboard.cpuPercent" }),
           type: "line",
           smooth: true,
           data: cpuData.sort((a, b) => a[0] - b[0]),
           yAxisIndex: 0,
         },
         {
-          name: "内存使用率(%)",
+          name: intl.formatMessage({ id: "dashboard.memoryPercent" }),
           type: "line",
           smooth: true,
           data: memData.sort((a, b) => a[0] - b[0]),
           yAxisIndex: 0,
         },
         {
-          name: "负载(1min)",
+          name: intl.formatMessage({ id: "dashboard.loadOneMinute" }),
           type: "line",
           smooth: true,
           data: loadData.sort((a, b) => a[0] - b[0]),
@@ -115,7 +121,7 @@ export const NodeValueChart: React.FC<NodeValueChartProps> = ({ title, cpuValues
         },
       ],
     };
-  }, [cpuValues, memoryValues, loadValues]);
+  }, [cpuValues, memoryValues, loadValues, intl]);
 
   return (
     <DashboardChartCard title={title}>

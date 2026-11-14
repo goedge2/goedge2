@@ -1,16 +1,24 @@
 import { Form, Input, Select, type DescriptionsProps } from "antd";
+import { useIntl } from "@umijs/max";
+import { formatPanelMessage } from "@/runtime/i18n";
 import type { ProviderApiParams } from "./types";
 
 const { Option } = Select;
 
 export const DNSPodForm = () => {
+  const intl = useIntl();
   const apiType = Form.useWatch(["apiParams", "apiType"]);
 
   return (
     <>
-      <Form.Item name={["apiParams", "apiType"]} label="密钥类型" rules={[{ required: true }]} initialValue="dnsPodToken">
+      <Form.Item
+        name={["apiParams", "apiType"]}
+        label={intl.formatMessage({ id: "dns.keyType" })}
+        rules={[{ required: true }]}
+        initialValue="dnsPodToken"
+      >
         <Select>
-          <Option value="tencentDNS">腾讯云API密钥</Option>
+          <Option value="tencentDNS">{intl.formatMessage({ id: "dns.tencentKey" })}</Option>
           <Option value="dnsPodToken">DNSPod Token</Option>
         </Select>
       </Form.Item>
@@ -20,19 +28,19 @@ export const DNSPodForm = () => {
             name={["apiParams", "accessKeyId"]}
             label="SecretId"
             rules={[{ required: true, max: 100 }]}
-            extra="在DNSPod控制台“账号中心--API密钥”中获取。"
+            extra={intl.formatMessage({ id: "dns.dnspodKeyHelp" })}
           >
-            <Input placeholder="请输入SecretId" />
+            <Input placeholder={intl.formatMessage({ id: "dns.enterSecretId" })} />
           </Form.Item>
           <Form.Item
             name={["apiParams", "accessKeySecret"]}
             label="SecretKey"
             rules={[{ required: true, max: 100 }]}
-            extra="在DNSPod控制台“账号中心--API密钥”中获取。"
+            extra={intl.formatMessage({ id: "dns.dnspodKeyHelp" })}
           >
-            <Input placeholder="请输入SecretKey" />
+            <Input placeholder={intl.formatMessage({ id: "dns.enterSecretKey" })} />
           </Form.Item>
-          <Form.Item name={["apiParams", "region"]} label="区域">
+          <Form.Item name={["apiParams", "region"]} label={intl.formatMessage({ id: "dns.region" })}>
             <Input />
           </Form.Item>
         </>
@@ -40,24 +48,24 @@ export const DNSPodForm = () => {
         <>
           <Form.Item
             name={["apiParams", "id"]}
-            label="密钥ID"
+            label={intl.formatMessage({ id: "dns.secretId" })}
             rules={[{ required: true, max: 100 }]}
-            extra="在DNSPod控制台“账号中心--API密钥--DNSPod Token”中获取。"
+            extra={intl.formatMessage({ id: "dns.dnspodTokenHelp" })}
           >
-            <Input placeholder="请输入密钥ID" />
+            <Input placeholder={intl.formatMessage({ id: "dns.enterTokenId" })} />
           </Form.Item>
           <Form.Item
             name={["apiParams", "token"]}
-            label="密钥Token"
+            label={intl.formatMessage({ id: "dns.secretToken" })}
             rules={[{ required: true, max: 100 }]}
-            extra="在DNSPod控制台“账号中心--API密钥--DNSPod Token”中获取。"
+            extra={intl.formatMessage({ id: "dns.dnspodTokenHelp" })}
           >
-            <Input placeholder="请输入密钥Token" />
+            <Input placeholder={intl.formatMessage({ id: "dns.enterToken" })} />
           </Form.Item>
-          <Form.Item name={["apiParams", "region"]} label="区域">
+          <Form.Item name={["apiParams", "region"]} label={intl.formatMessage({ id: "dns.region" })}>
             <Select>
-              <Option value="">中国站</Option>
-              <Option value="international">国际站</Option>
+              <Option value="">{intl.formatMessage({ id: "dns.chinaSite" })}</Option>
+              <Option value="international">{intl.formatMessage({ id: "dns.internationalSite" })}</Option>
             </Select>
           </Form.Item>
         </>
@@ -69,17 +77,23 @@ export const DNSPodForm = () => {
 export const getDNSPodDescriptionItems = (apiParams: ProviderApiParams): DescriptionsProps["items"] => {
   if (apiParams.apiType === "tencentDNS") {
     return [
-      { key: "apiType", label: "密钥类型", children: "腾讯云API密钥" },
+      { key: "apiType", label: formatPanelMessage("dns.keyType"), children: formatPanelMessage("dns.tencentKey") },
       { key: "accessKeyId", label: "SecretId", children: apiParams.accessKeyId },
       { key: "accessKeySecret", label: "SecretKey", children: apiParams.accessKeySecret },
-      apiParams.region ? { key: "region", label: "区域", children: apiParams.region } : null,
+      apiParams.region ? { key: "region", label: formatPanelMessage("dns.region"), children: apiParams.region } : null,
     ].filter(Boolean) as DescriptionsProps["items"];
   } else {
     return [
-      { key: "apiType", label: "密钥类型", children: "DNSPod Token" },
-      { key: "id", label: "密钥ID", children: apiParams.id },
-      { key: "token", label: "密钥Token", children: apiParams.token },
-      apiParams.region ? { key: "region", label: "区域", children: apiParams.region === "international" ? "国际站" : "中国站" } : null,
+      { key: "apiType", label: formatPanelMessage("dns.keyType"), children: "DNSPod Token" },
+      { key: "id", label: formatPanelMessage("dns.secretId"), children: apiParams.id },
+      { key: "token", label: formatPanelMessage("dns.secretToken"), children: apiParams.token },
+      apiParams.region
+        ? {
+            key: "region",
+            label: formatPanelMessage("dns.region"),
+            children: formatPanelMessage(apiParams.region === "international" ? "dns.internationalSite" : "dns.chinaSite"),
+          }
+        : null,
     ].filter(Boolean) as DescriptionsProps["items"];
   }
 };

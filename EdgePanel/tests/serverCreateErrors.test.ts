@@ -34,5 +34,6 @@ test("locally handled creation rejects to the page and opts out of the global er
 test("the creation page opts out of global errors and displays its own contextual message", () => {
   const source = readFileSync(resolve(workspaceRoot, "src/pages/servers/create.tsx"), "utf8");
   assert.match(source, /createServer\(buildCreateServerPayloadFromForm\(serverType, values\),\s*\{ skipErrorHandler: true \}\)/);
-  assert.match(source, /catch \(error\)\s*\{\s*message\.error\(formatErrorMessage\("创建网站失败", error\)\);\s*\}/);
+  assert.match(source, /catch \(error\)\s*\{[\s\S]*?message\.error\(formatErrorMessage\(intl\.formatMessage\(\{ id: "common\.createFailed" \}\), detail\)\);/);
+  assert.match(source, /error instanceof ServerCreateValidationError\s*\?\s*intl\.formatMessage\(\{ id: error\.messageId \}, error\.values\)/);
 });

@@ -1,6 +1,6 @@
-import { Button, Card, Form, Input, InputNumber, Space, Switch, App, Tag } from "antd";
+import { Button, Card, Form, Input, InputNumber, Space, Switch, App } from "antd";
 import { PageContainer } from "@ant-design/pro-components";
-import { request, useNavigate } from "@umijs/max";
+import { request, useIntl, useNavigate } from "@umijs/max";
 import { useMemo, useState } from "react";
 import { NodeGrantSelector, CachePolicySelector, WafPolicySelector, DNSDomainSelector } from "@/components/BusinessSelectors";
 import { CompactField } from "@/components/SharedInput";
@@ -31,6 +31,7 @@ interface CreateClusterForm {
 }
 
 const ClusterCreate = () => {
+  const intl = useIntl();
   const navigate = useNavigate();
   const { message } = App.useApp();
   const [form] = Form.useForm<CreateClusterForm>();
@@ -52,18 +53,21 @@ const ClusterCreate = () => {
         },
       };
       await request("/api/cluster", { method: "POST", data: payload });
-      message.success("集群创建成功");
+      message.success(intl.formatMessage({ id: "cluster.createSuccess" }));
       navigate("/clusters");
     } catch (error) {
       console.error("创建集群失败:", error);
-      message.error(formatErrorMessage("创建集群失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "cluster.createFailed" }), error));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <PageContainer breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })} header={{ title: "创建集群" }}>
+    <PageContainer
+      breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
+      header={{ title: intl.formatMessage({ id: "cluster.create" }) }}
+    >
       <Card>
         <Form
           form={form}
@@ -87,69 +91,81 @@ const ClusterCreate = () => {
             },
           }}
         >
-          <Card title="基础设置" size="small" style={{ marginBottom: 16 }}>
-            <Form.Item name="name" label="名称" rules={[{ required: true, message: "请输入名称" }]}>
-              <Input placeholder="比如 '美国西海岸集群'" />
+          <Card title={intl.formatMessage({ id: "cluster.basicSettings" })} size="small" style={{ marginBottom: 16 }}>
+            <Form.Item
+              name="name"
+              label={intl.formatMessage({ id: "common.name" })}
+              rules={[{ required: true, message: intl.formatMessage({ id: "cluster.enterName" }) }]}
+            >
+              <Input placeholder={intl.formatMessage({ id: "cluster.nameExample" })} />
             </Form.Item>
 
-            <Form.Item name="httpCachePolicyId" label="默认缓存策略" help="为可选项。集群中的网站可以自行设置是否启用此设置。">
+            <Form.Item
+              name="httpCachePolicyId"
+              label={intl.formatMessage({ id: "cluster.defaultCache" })}
+              help={intl.formatMessage({ id: "cluster.optionalPolicyHelp" })}
+            >
               <CachePolicySelector />
             </Form.Item>
 
-            <Form.Item name="httpFirewallPolicyId" label="默认WAF策略" help="为可选项。集群中的网站可以自行设置是否启用此设置。">
+            <Form.Item
+              name="httpFirewallPolicyId"
+              label={intl.formatMessage({ id: "cluster.defaultWaf" })}
+              help={intl.formatMessage({ id: "cluster.optionalPolicyHelp" })}
+            >
               <WafPolicySelector />
             </Form.Item>
 
             <Form.Item
-              label="只允许绑定的域名访问"
+              label={intl.formatMessage({ id: "cluster.boundDomainsOnly" })}
               name={["globalServerConfig", "httpAll", "matchDomainStrictly"]}
               valuePropName="checked"
-              help="选中后，表示只有已经绑定的域名才允许访问；不选中表示访问一个不存在的域名时默认选择第一个网站。"
+              help={intl.formatMessage({ id: "cluster.boundDomainsHelp" })}
             >
               <Switch />
             </Form.Item>
           </Card>
 
-          <Card title="节点安装选项" size="small" style={{ marginBottom: 16 }}>
-            <Form.Item name="nodeGrantId" label="SSH认证" help="当前集群下节点统一的登录设置；当节点没有单独设置SSH登录方式时，默认使用此设置。">
+          <Card title={intl.formatMessage({ id: "cluster.installOptions" })} size="small" style={{ marginBottom: 16 }}>
+            <Form.Item
+              name="nodeGrantId"
+              label={intl.formatMessage({ id: "cluster.sshGrant" })}
+              help={intl.formatMessage({ id: "cluster.sshGrantHelp" })}
+            >
               <NodeGrantSelector />
             </Form.Item>
 
             <Form.Item
               name="installDir"
-              label="安装目录"
-              help="当节点没有单独设置安装目录时，默认使用此设置。如果集群和节点都没有设置安装目录，则使用'$HOME/goedge2-node'目录。"
+              label={intl.formatMessage({ id: "node.installDir" })}
+              help={intl.formatMessage({ id: "cluster.installDirHelp" })}
             >
               <Input placeholder="~/goedge2-node/" />
             </Form.Item>
 
             <Form.Item
               name="autoInstallNftables"
-              label="自动安装nftables"
+              label={intl.formatMessage({ id: "cluster.autoNftables" })}
               valuePropName="checked"
-              help={
-                <div>
-                  选中后，表示在Linux系统中自动尝试安装<Tag>nftables</Tag>用于安全防御；此功能需要联网从Ubuntu、CentOS等软件库中下载安装包。
-                </div>
-              }
+              help={intl.formatMessage({ id: "cluster.autoNftablesHelp" })}
             >
               <Switch />
             </Form.Item>
 
             <Form.Item
               name="autoSystemTuning"
-              label="自动调节系统参数"
+              label={intl.formatMessage({ id: "cluster.autoTuning" })}
               valuePropName="checked"
-              help="选中后，表示自动调整Linux内核等参数，以便提升性能。"
+              help={intl.formatMessage({ id: "cluster.autoTuningHelp" })}
             >
               <Switch />
             </Form.Item>
 
             <Form.Item
               name="enableSystemdService"
-              label="自动添加到systemd"
+              label={intl.formatMessage({ id: "cluster.systemd" })}
               valuePropName="checked"
-              help="加入后可以利用systemd对节点进程进行管理，并可自动随开机启动。"
+              help={intl.formatMessage({ id: "cluster.systemdHelp" })}
             >
               <Switch />
             </Form.Item>
@@ -159,18 +175,22 @@ const ClusterCreate = () => {
             {/* </Form.Item> */}
           </Card>
 
-          <Card title="DNS设置选项" size="small" style={{ marginBottom: 16 }}>
-            <Form.Item label="主域名" name="dnsDomainId" help="用于生成集群节点和网站的CNAME和DNS解析记录，修改后将自动删除旧域名中的相关记录。">
+          <Card title={intl.formatMessage({ id: "cluster.dnsSettings" })} size="small" style={{ marginBottom: 16 }}>
+            <Form.Item
+              label={intl.formatMessage({ id: "cluster.primaryDomain" })}
+              name="dnsDomainId"
+              help={intl.formatMessage({ id: "cluster.primaryDomainHelp" })}
+            >
               <DNSDomainSelector onDomainNameChange={setDnsDomainName} />
             </Form.Item>
             <ClusterDNSNameField domainName={dnsDomainName} />
 
             <Form.Item
-              label="解析记录TTL"
+              label={intl.formatMessage({ id: "cluster.ttl" })}
               name={["clusterDNS", "ttl"]}
-              help="生成解析记录时使用的TTL；每个DNS服务商或者套餐、账号限制各有不同，请注意允许的取值范围。0表示使用默认。"
+              help={intl.formatMessage({ id: "cluster.ttlHelp" })}
             >
-              <CompactField addonAfter="秒">
+              <CompactField addonAfter={intl.formatMessage({ id: "shared.seconds" })}>
                 <InputNumber min={0} />
               </CompactField>
             </Form.Item>
@@ -179,9 +199,9 @@ const ClusterCreate = () => {
           <Form.Item>
             <Space>
               <Button type="primary" htmlType="submit" loading={loading}>
-                创建
+                {intl.formatMessage({ id: "cluster.createButton" })}
               </Button>
-              <Button onClick={() => navigate("/clusters")}>取消</Button>
+              <Button onClick={() => navigate("/clusters")}>{intl.formatMessage({ id: "common.cancel" })}</Button>
             </Space>
           </Form.Item>
         </Form>

@@ -1,7 +1,7 @@
 import { App, Button, Space, Tag, Tooltip, TableProps, theme } from "antd";
 import { PageContainer, ProTable, ProColumns } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
-import { Link, request, useSearchParams } from "@umijs/max";
+import { Link, request, useIntl, useSearchParams } from "@umijs/max";
 import type { NodeLog as NodeLogModel } from "@/pb/models/model_node_log_pb";
 import type { ListNodeLogsResponse } from "@/pb/service_node_log_pb";
 import { clusterQueryKeys } from "@/queries/keys";
@@ -27,15 +27,16 @@ const defaultPageParams = {
 };
 
 const levelPresentation: Record<string, { color: string; label: string }> = {
-  error: { color: "red", label: "错误" },
-  warn: { color: "orange", label: "警告" },
-  warning: { color: "orange", label: "警告" },
-  info: { color: "blue", label: "信息" },
-  debug: { color: "default", label: "调试" },
+  error: { color: "red", label: "status.error" },
+  warn: { color: "orange", label: "status.warning" },
+  warning: { color: "orange", label: "status.warning" },
+  info: { color: "blue", label: "status.info" },
+  debug: { color: "default", label: "logs.debug" },
 };
 
 // 节点日志列表组件
 const NodeLog = () => {
+  const intl = useIntl();
   const [searchParams, setSearchParams] = useSearchParams();
   const defaultPageSize = useDefaultPageSize();
   const effectiveSearchParams = withDefaultPageSize(searchParams, defaultPageSize);
@@ -96,11 +97,14 @@ const NodeLog = () => {
           nodeLogIds: logIds,
         },
       });
-      messageApi.success("标记已读成功");
+      messageApi.success(intl.formatMessage({ id: "logs.readSuccess" }));
       refreshPage();
       setSelectedRowKeys([]);
     } catch (error) {
-      modal.error({ title: "错误", content: formatErrorMessage("标记已读失败", error) });
+      modal.error({
+        title: intl.formatMessage({ id: "status.error" }),
+        content: formatErrorMessage(intl.formatMessage({ id: "logs.readFailed" }), error),
+      });
     } finally {
       setBatchLoading(false);
     }
@@ -109,26 +113,33 @@ const NodeLog = () => {
   const onMarkAllAsRead = async () => {
     try {
       await request("/api/node-logs/read-all", { method: "PUT" });
-      messageApi.success("全部标记已读成功");
+      messageApi.success(intl.formatMessage({ id: "logs.allReadSuccess" }));
       refreshPage();
     } catch (error) {
-      modal.error({ title: "错误", content: formatErrorMessage("标记全部已读失败", error) });
+      modal.error({
+        title: intl.formatMessage({ id: "status.error" }),
+        content: formatErrorMessage(intl.formatMessage({ id: "logs.allReadFailed" }), error),
+      });
     }
   };
 
   const renderLevel = (level: string): React.ReactNode => {
     const presentation = levelPresentation[level];
-    return <Tag color={presentation?.color || "default"}>{presentation?.label || level || "未知"}</Tag>;
+    return (
+      <Tag color={presentation?.color || "default"}>
+        {presentation ? intl.formatMessage({ id: presentation.label }) : level || intl.formatMessage({ id: "common.unknown" })}
+      </Tag>
+    );
   };
 
   const columns: ProColumns<NodeLogModel>[] = [
     {
-      title: "关键字",
+      title: intl.formatMessage({ id: "common.keyword" }),
       dataIndex: "keyword",
       hideInTable: true,
     },
     {
-      title: "级别",
+      title: intl.formatMessage({ id: "common.level" }),
       dataIndex: "level",
       valueType: "select",
       valueEnum: {
@@ -142,7 +153,7 @@ const NodeLog = () => {
       hideInTable: true,
     },
     {
-      title: "时间范围",
+      title: intl.formatMessage({ id: "common.timeRange" }),
       dataIndex: "dayRange",
       valueType: "dateRange",
       hideInTable: true,
@@ -156,32 +167,33 @@ const NodeLog = () => {
       },
     },
     {
-      title: "读取状态",
+      title: intl.formatMessage({ id: "logs.readStatus" }),
       dataIndex: "isUnread",
       valueType: "select",
       valueEnum: {
-        true: { text: "未读" },
-        false: { text: "已读" },
+        true: { text: intl.formatMessage({ id: "common.unread" }) },
+        false: { text: intl.formatMessage({ id: "common.read" }) },
       },
       hideInTable: true,
     },
     {
-      title: "日志内容",
+      title: intl.formatMessage({ id: "logs.content" }),
       dataIndex: "description",
       search: false,
       render: (_, record) => {
         const nodeId = String(record.node?.id ?? record.nodeId ?? "0");
         const clusterId = String(record.nodeCluster?.id ?? "0");
-        const nodeName = record.node?.name || (nodeId !== "0" ? `节点 #${nodeId}` : "-");
-        const clusterName = record.nodeCluster?.name || (clusterId !== "0" ? `集群 #${clusterId}` : "-");
+        const nodeName = record.node?.name || (nodeId !== "0" ? intl.formatMessage({ id: "logs.nodeFallback" }, { id: nodeId }) : "-");
+        const clusterName =
+          record.nodeCluster?.name || (clusterId !== "0" ? intl.formatMessage({ id: "logs.clusterFallback" }, { id: clusterId }) : "-");
         const content = record.tag ? `[${record.tag}] ${record.description}` : record.description;
         const readIcon = record.isRead ? (
-          <Tooltip title="已读">
-            <EyeOutlined aria-label="已读" style={{ color: "#52c41a", marginTop: 3 }} />
+          <Tooltip title={intl.formatMessage({ id: "common.read" })}>
+            <EyeOutlined aria-label={intl.formatMessage({ id: "common.read" })} style={{ color: "#52c41a", marginTop: 3 }} />
           </Tooltip>
         ) : (
-          <Tooltip title="未读">
-            <EyeInvisibleOutlined aria-label="未读" style={{ color: "#faad14", marginTop: 3 }} />
+          <Tooltip title={intl.formatMessage({ id: "common.unread" })}>
+            <EyeInvisibleOutlined aria-label={intl.formatMessage({ id: "common.unread" })} style={{ color: "#faad14", marginTop: 3 }} />
           </Tooltip>
         );
 
@@ -204,19 +216,24 @@ const NodeLog = () => {
       },
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       valueType: "option",
       width: 130,
       fixed: "right",
       render: (_, record) => (
         <Space size="small">
           {record.isRead ? (
-            <TableActionIcon tooltip="已读" aria-label="已读" icon={<CheckOutlined aria-label="已读" />} disabled />
+            <TableActionIcon
+              tooltip={intl.formatMessage({ id: "common.read" })}
+              aria-label={intl.formatMessage({ id: "common.read" })}
+              icon={<CheckOutlined />}
+              disabled
+            />
           ) : (
             <TableActionIcon
-              tooltip="标记已读"
-              aria-label="标记已读"
-              icon={<CheckOutlined aria-label="标记已读" />}
+              tooltip={intl.formatMessage({ id: "logs.markRead" })}
+              aria-label={intl.formatMessage({ id: "logs.markRead" })}
+              icon={<CheckOutlined />}
               onClick={() => onMarkAsRead([String(record.id)])}
             />
           )}
@@ -228,15 +245,15 @@ const NodeLog = () => {
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
-      header={{ title: "节点日志" }}
+      header={{ title: intl.formatMessage({ id: "logs.node" }) }}
       extra={[
         <Button key="markAllRead" onClick={onMarkAllAsRead} disabled={logs.filter((log) => !log.isRead).length === 0}>
-          全部标记已读
+          {intl.formatMessage({ id: "logs.markAllRead" })}
         </Button>,
       ]}
     >
       <ProTable<NodeLogModel>
-        headerTitle="日志列表"
+        headerTitle={intl.formatMessage({ id: "logs.list" })}
         rowKey="id"
         onChange={onTableChange}
         options={{
@@ -256,17 +273,17 @@ const NodeLog = () => {
           selectedRowKeys.length > 0
             ? [
                 <Space key="batch-actions" wrap>
-                  <span>已选 {selectedRowKeys.length} 项</span>
+                  <span>{intl.formatMessage({ id: "logs.selected" }, { count: selectedRowKeys.length })}</span>
                   <Button
                     type="link"
                     loading={batchLoading}
                     disabled={batchLoading}
                     onClick={() => onMarkAsRead(selectedRowKeys.map((key) => String(key)))}
                   >
-                    批量标记已读
+                    {intl.formatMessage({ id: "logs.batchRead" })}
                   </Button>
                   <Button type="link" disabled={batchLoading} onClick={() => setSelectedRowKeys([])}>
-                    取消选择
+                    {intl.formatMessage({ id: "logs.clearSelection" })}
                   </Button>
                 </Space>,
               ]
@@ -314,7 +331,7 @@ const NodeLog = () => {
           total: Number(total),
           showSizeChanger: true,
           showQuickJumper: true,
-          showTotal: (total, range) => `第 ${range[0]}-${range[1]} 条，共 ${total} 条`,
+          showTotal: (total, range) => intl.formatMessage({ id: "logs.total" }, { start: range[0], end: range[1], total }),
         }}
       />
     </PageContainer>

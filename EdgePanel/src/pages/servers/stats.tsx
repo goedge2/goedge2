@@ -2,13 +2,14 @@ import { BarChartOutlined } from "@ant-design/icons";
 import { PageContainer } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
 import { Card, Result } from "antd";
-import { useLocation, useNavigate, useParams } from "@umijs/max";
+import { useIntl, useLocation, useNavigate, useParams } from "@umijs/max";
 import { serverQueryKeys } from "@/queries/keys";
 import { getServerSettings } from "@/services/servers";
 import { getServerTabList } from "./_shared/serverTabList";
 import { buildPageBreadcrumb } from "@/runtime/breadcrumbs";
 
 export default function ServerStats() {
+  const intl = useIntl();
   const { serverId } = useParams<{ serverId: string }>();
   const location = useLocation();
   const navigate = useNavigate();
@@ -25,18 +26,22 @@ export default function ServerStats() {
       breadcrumb={buildPageBreadcrumb({
         pathname: location.pathname,
         entityName: data?.server?.name,
-        currentLabel: "统计",
-        fallbackEntityLabel: "网站",
+        currentLabel: intl.formatMessage({ id: "metric.stats" }),
+        fallbackEntityLabel: intl.formatMessage({ id: "common.websiteName" }),
         tabList: getServerTabList(serverId!),
       })}
-      header={{ title: data?.server?.name || "统计" }}
+      header={{ title: data?.server?.name || intl.formatMessage({ id: "metric.stats" }) }}
       tabList={getServerTabList(serverId!)}
       tabActiveKey={location.pathname}
       loading={pageContainerLoading}
       onTabChange={(key) => navigate(key)}
     >
       <Card>
-        <Result icon={<BarChartOutlined style={{ fontSize: 48 }} />} title="统计" subTitle="功能开发中..." />
+        <Result
+          icon={<BarChartOutlined style={{ fontSize: 48 }} />}
+          title={intl.formatMessage({ id: "metric.stats" })}
+          subTitle={intl.formatMessage({ id: "metric.comingSoon" })}
+        />
       </Card>
     </PageContainer>
   );

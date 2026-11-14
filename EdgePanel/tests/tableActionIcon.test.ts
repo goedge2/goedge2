@@ -50,7 +50,7 @@ for (const relativePath of proTableActionFiles) {
   test(`${relativePath} routes ProTable actions through TableActionIcon`, () => {
     const source = readFileSync(resolve(workspaceRoot, relativePath), "utf8");
 
-    assert.match(source, /title:\s*["']操作["']/);
+    assert.match(source, /title:\s*(?:intl\.formatMessage\(\{\s*id:\s*["']common\.actions["']\s*\}\)|(?:text|common)\(["'](?:common\.)?actions["']\))/);
     assert.match(source, /TableActionIcon/);
   });
 }

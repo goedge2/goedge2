@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { request } from "@umijs/max";
+import React, { useEffect, useRef, useState } from "react";
+import { request, useIntl } from "@umijs/max";
 import { Button, Form, Input, Modal, Space, Table, Tag, message } from "antd";
 import type { TableProps } from "antd";
 import dayjs from "dayjs";
@@ -11,6 +11,9 @@ import { CreateCertPopup } from "@/pages/servers/_components/CreateCertPopup";
 
 // 证书选择控件
 export const CertsSelector: React.FC<CustomFormItemProps<SSLCert[]> & { single?: boolean }> = ({ value: certs, onChange, single = false }) => {
+  const intl = useIntl();
+  const intlRef = useRef(intl);
+  intlRef.current = intl;
   const form = Form.useFormInstance();
   const defaultPageSize = useDefaultPageSize();
   const [showPopup, setShowPopup] = useState(false);
@@ -53,7 +56,7 @@ export const CertsSelector: React.FC<CustomFormItemProps<SSLCert[]> & { single?:
       } catch (error) {
         if (!cancelled) {
           setData({ certs: [], total: 0 });
-          message.error(formatErrorMessage("加载证书列表失败", error));
+          message.error(formatErrorMessage(intlRef.current.formatMessage({ id: "inputs.loadCertsFailed" }), error));
         }
       } finally {
         if (!cancelled) {
@@ -117,10 +120,10 @@ export const CertsSelector: React.FC<CustomFormItemProps<SSLCert[]> & { single?:
         const uniqueCerts = Array.from(new Map(merged.map((c) => [c.id, c])).values());
         onChange?.(single ? [newCert] : uniqueCerts);
       } else {
-        message.warning("证书创建成功，但获取证书信息失败");
+        message.warning(intl.formatMessage({ id: "inputs.certFetchFailed" }));
       }
     } catch {
-      message.warning("证书创建成功，但获取证书信息失败");
+      message.warning(intl.formatMessage({ id: "inputs.certFetchFailed" }));
     }
   };
 
@@ -131,7 +134,7 @@ export const CertsSelector: React.FC<CustomFormItemProps<SSLCert[]> & { single?:
       width: 80,
     },
     {
-      title: "证书说明",
+      title: intl.formatMessage({ id: "inputs.certName" }),
       dataIndex: "name",
       render: (_, cert) => (
         <Space size="small" orientation="vertical">
@@ -141,7 +144,7 @@ export const CertsSelector: React.FC<CustomFormItemProps<SSLCert[]> & { single?:
       ),
     },
     {
-      title: "域名",
+      title: intl.formatMessage({ id: "entity.domain" }),
       dataIndex: "dnsNames",
       render: (_, cert) => (
         <Space size="small" orientation="vertical" wrap>
@@ -152,29 +155,33 @@ export const CertsSelector: React.FC<CustomFormItemProps<SSLCert[]> & { single?:
       ),
     },
     {
-      title: "开始日期",
+      title: intl.formatMessage({ id: "inputs.certStart" }),
       dataIndex: "timeBeginAt",
       render: (_, cert) => dayjs.unix(Number(cert.timeBeginAt)).format("YYYY-MM-DD"),
     },
     {
-      title: "结束日期",
+      title: intl.formatMessage({ id: "inputs.certEnd" }),
       dataIndex: "timeEndAt",
       render: (_, cert) => dayjs.unix(Number(cert.timeEndAt)).format("YYYY-MM-DD"),
     },
     {
-      title: "状态",
+      title: intl.formatMessage({ id: "common.status" }),
       dataIndex: "isOn",
       render: (_, cert) => {
         if (cert?.errorMessage && cert.errorMessage.length > 0) {
-          return <Tag color="magenta">任务失败</Tag>;
+          return <Tag color="magenta">{intl.formatMessage({ id: "inputs.certTaskFailed" })}</Tag>;
         }
         if (dayjs.unix(Number(cert.timeEndAt)).isBefore(dayjs())) {
-          return <Tag color="red">已过期</Tag>;
+          return <Tag color="red">{intl.formatMessage({ id: "inputs.certExpired" })}</Tag>;
         }
         if (cert.issuerName === "SelfSigned") {
-          return <Tag color="orange">自签名证书</Tag>;
+          return <Tag color="orange">{intl.formatMessage({ id: "inputs.certSelfSigned" })}</Tag>;
         }
-        return cert.isOn ? <Tag color="green">有效中</Tag> : <Tag color="blue">未启用</Tag>;
+        return cert.isOn ? (
+          <Tag color="green">{intl.formatMessage({ id: "inputs.certValid" })}</Tag>
+        ) : (
+          <Tag color="blue">{intl.formatMessage({ id: "inputs.certDisabled" })}</Tag>
+        );
       },
     },
   ];
@@ -188,23 +195,26 @@ export const CertsSelector: React.FC<CustomFormItemProps<SSLCert[]> & { single?:
             <Tag key={cert.id} closeIcon onClose={() => onChange?.(certs.filter((c) => c.id !== cert.id))} style={{ marginBottom: 4 }}>
               [
               {cert.dnsNames.length > 3
-                ? `${cert.dnsNames.slice(0, 3).join(" ")} 等${cert.dnsNames.length}个域名`
+                ? intl.formatMessage({ id: "inputs.certDomains" }, { domains: cert.dnsNames.slice(0, 3).join(" "), count: cert.dnsNames.length })
                 : cert.dnsNames.join(" ") || cert.name}
               ]
               {cert.timeEndAt ? (
-                <span style={isExpired ? { color: "red" } : {}}> / 有效至 {dayjs.unix(Number(cert.timeEndAt)).format("YYYY-MM-DD")}</span>
+                <span style={isExpired ? { color: "red" } : {}}>
+                  {" "}
+                  / {intl.formatMessage({ id: "inputs.certValidUntil" }, { date: dayjs.unix(Number(cert.timeEndAt)).format("YYYY-MM-DD") })}
+                </span>
               ) : null}
             </Tag>
           );
         })}
       </div>
       <Space>
-        <Button onClick={openModal}>选择证书</Button>
-        <Button onClick={() => setShowCreatePopup(true)}>上传/申请证书</Button>
+        <Button onClick={openModal}>{intl.formatMessage({ id: "inputs.selectCert" })}</Button>
+        <Button onClick={() => setShowCreatePopup(true)}>{intl.formatMessage({ id: "inputs.createCert" })}</Button>
       </Space>
       {showPopup && (
         <Modal
-          title="选择证书"
+          title={intl.formatMessage({ id: "inputs.selectCert" })}
           open={true}
           onCancel={handleCancel}
           onOk={handleOk}
@@ -220,7 +230,7 @@ export const CertsSelector: React.FC<CustomFormItemProps<SSLCert[]> & { single?:
           <Space orientation="vertical" style={{ width: "100%", marginBottom: 16 }}>
             <Space>
               <Input.Search
-                placeholder="证书说明、域名、发行组织"
+                placeholder={intl.formatMessage({ id: "inputs.searchCert" })}
                 allowClear
                 onSearch={(value) => {
                   setSearchKeyword(value);
@@ -231,7 +241,7 @@ export const CertsSelector: React.FC<CustomFormItemProps<SSLCert[]> & { single?:
             </Space>
             {searchDomains && searchDomains.length > 0 && (
               <Space wrap style={{ marginTop: 8 }}>
-                <span style={{ color: "#888" }}>按域名过滤：</span>
+                <span style={{ color: "#888" }}>{intl.formatMessage({ id: "inputs.filterDomains" })}</span>
                 {searchDomains.map((d) => (
                   <Tag key={d}>{d}</Tag>
                 ))}
@@ -243,7 +253,7 @@ export const CertsSelector: React.FC<CustomFormItemProps<SSLCert[]> & { single?:
                     setPage(1);
                   }}
                 >
-                  清除过滤
+                  {intl.formatMessage({ id: "inputs.clearFilter" })}
                 </Button>
               </Space>
             )}

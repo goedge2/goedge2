@@ -1,5 +1,5 @@
 import { Tag, Button, theme, Popover, message, Space } from "antd";
-import { request } from "@umijs/max";
+import { request, useIntl } from "@umijs/max";
 import type { Node } from "../pb/models/model_node_pb";
 import { ReloadOutlined } from "@ant-design/icons";
 import { useState } from "react";
@@ -12,6 +12,7 @@ interface NodeStatusTagProps {
 }
 
 export default function NodeStatusTag({ node, onUpdate }: NodeStatusTagProps) {
+  const intl = useIntl();
   const { token } = useToken();
   const [loading, setLoading] = useState(false);
 
@@ -25,10 +26,10 @@ export default function NodeStatusTag({ node, onUpdate }: NodeStatusTagProps) {
           isUp: true,
         },
       });
-      message.success("已强制上线");
+      message.success(intl.formatMessage({ id: "node.forcedUp" }));
       if (onUpdate) onUpdate();
     } catch {
-      message.error("操作失败");
+      message.error(intl.formatMessage({ id: "common.operationFailed" }));
     } finally {
       setLoading(false);
     }
@@ -38,9 +39,9 @@ export default function NodeStatusTag({ node, onUpdate }: NodeStatusTagProps) {
   if (!node.isUp) {
     return (
       <Space size={8}>
-        <Tag color={token.colorError}>健康问题下线</Tag>
+        <Tag color={token.colorError}>{intl.formatMessage({ id: "node.healthDown" })}</Tag>
         <Button type="link" size="small" onClick={handleUpdateUp} loading={loading} style={{ padding: 0, fontSize: 12 }}>
-          [上线]
+          {intl.formatMessage({ id: "node.bringUp" })}
         </Button>
       </Space>
     );
@@ -50,7 +51,7 @@ export default function NodeStatusTag({ node, onUpdate }: NodeStatusTagProps) {
   if (!node.isOn) {
     return (
       <Tag color="default" style={{ color: token.colorTextDisabled }}>
-        已停用
+        {intl.formatMessage({ id: "common.disabled" })}
       </Tag>
     );
   }
@@ -58,13 +59,13 @@ export default function NodeStatusTag({ node, onUpdate }: NodeStatusTagProps) {
   // 3. isInstalled true
   if (node.isInstalled) {
     if (node.isActive) {
-      return <Tag color={token.colorSuccess}>运行中</Tag>;
+      return <Tag color={token.colorSuccess}>{intl.formatMessage({ id: "node.running" })}</Tag>;
     }
     const updatedAt = Number(node.status?.updatedAt || 0);
     if (updatedAt > 0) {
-      return <Tag color={token.colorError}>已断开</Tag>;
+      return <Tag color={token.colorError}>{intl.formatMessage({ id: "node.disconnected" })}</Tag>;
     }
-    return <Tag color={token.colorWarning}>未连接</Tag>;
+    return <Tag color={token.colorWarning}>{intl.formatMessage({ id: "node.notConnected" })}</Tag>;
   }
 
   // 4. isInstalled false
@@ -72,7 +73,7 @@ export default function NodeStatusTag({ node, onUpdate }: NodeStatusTagProps) {
   if (installStatus?.isRunning) {
     return (
       <Tag color={token.colorPrimary} icon={<ReloadOutlined spin />}>
-        安装中
+        {intl.formatMessage({ id: "node.installing" })}
       </Tag>
     );
   }
@@ -89,10 +90,10 @@ export default function NodeStatusTag({ node, onUpdate }: NodeStatusTagProps) {
             </div>
           </div>
         }
-        title="安装出错"
+        title={intl.formatMessage({ id: "node.installError" })}
       >
         <Tag color={token.colorError} style={{ cursor: "pointer" }}>
-          安装出错
+          {intl.formatMessage({ id: "node.installError" })}
         </Tag>
       </Popover>
     );
@@ -100,7 +101,7 @@ export default function NodeStatusTag({ node, onUpdate }: NodeStatusTagProps) {
 
   return (
     <Tag color="default" style={{ color: token.colorTextDisabled }}>
-      未安装
+      {intl.formatMessage({ id: "node.notInstalled" })}
     </Tag>
   );
 }

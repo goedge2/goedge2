@@ -1,14 +1,16 @@
 import { Form, Input, type DescriptionsProps } from "antd";
+import { useIntl } from "@umijs/max";
 import type { ProviderApiParams } from "./types";
 
 export const VolcEngineForm = () => {
+  const intl = useIntl();
   return (
     <>
       <Form.Item
         name={["apiParams", "accessKeyId"]}
         label="AccessKey ID"
         rules={[{ required: true }]}
-        extra="在火山引擎“访问控制--API访问密钥”中获取。"
+        extra={intl.formatMessage({ id: "dns.volcHelp" })}
       >
         <Input />
       </Form.Item>

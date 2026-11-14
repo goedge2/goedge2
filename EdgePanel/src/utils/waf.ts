@@ -1,10 +1,12 @@
+import { formatPanelMessage } from "../runtime/i18n.ts";
+
 // 条件类型名称
 export function CondTypeName(condType: string) {
   const c = CondTypes.find(function (v) {
     return v.type == condType;
   });
   if (c) {
-    return c.name;
+    return formatPanelMessage(`conditionType.${c.type}`, c.name);
   }
   return condType;
 }
@@ -26,7 +28,7 @@ export function RuleOperatorName(operator: string) {
     return v.code == operator;
   });
   if (o) {
-    return o.name;
+    return formatPanelMessage(`wafEnum.operator.${o.code}`, o.name);
   }
   return operator;
 }
@@ -37,7 +39,7 @@ export function RuleOperatorDescription(code: string) {
     return v.code == code;
   });
   if (o) {
-    return o.description;
+    return formatPanelMessage(`wafEnum.operatorDescription.${o.code}`, o.description);
   }
   return null;
 }
@@ -48,7 +50,7 @@ export function ActionTypeName(code: string) {
     return v.code == code;
   });
   if (a) {
-    return `${a.name}(${code.toUpperCase()})`;
+    return `${formatPanelMessage(`wafEnum.action.${a.code}`, a.name)}(${code.toUpperCase()})`;
   }
   return code;
 }
@@ -59,7 +61,7 @@ export function ActionTypeDescription(code: string) {
     return v.code == code;
   });
   if (a) {
-    return a.description;
+    return formatPanelMessage(`wafEnum.actionDescription.${a.code}`, a.description);
   }
   return null;
 }
@@ -101,6 +103,7 @@ export const FirewallEventLevels = [
     description: "对系统有重大影响的事件",
   },
 ];
+
 // 所有条件类型
 export const CondTypes = [
   {

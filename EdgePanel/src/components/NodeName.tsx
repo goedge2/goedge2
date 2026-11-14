@@ -1,10 +1,11 @@
 import { ClusterOutlined } from "@ant-design/icons";
-import { NavLink } from "@umijs/max";
+import { NavLink, useIntl } from "@umijs/max";
 import { Space, Tag, Tooltip, theme } from "antd";
 import type { Node } from "@/pb/models/model_node_pb";
 import { getNodeLevel } from "./nodeLevel";
 
 export default function NodeName({ node }: { node: Node }) {
+  const intl = useIntl();
   const { token } = theme.useToken();
 
   return (
@@ -14,10 +15,10 @@ export default function NodeName({ node }: { node: Node }) {
           {node.name}
         </NavLink>
         {getNodeLevel(node.level) > 1 ? (
-          <Tooltip title="L2节点：负责同组边缘节点的回源">
+          <Tooltip title={intl.formatMessage({ id: "node.level2Help" })}>
             <span
               role="img"
-              aria-label="L2节点"
+              aria-label={intl.formatMessage({ id: "node.level2" })}
               style={{
                 position: "relative",
                 top: -6,

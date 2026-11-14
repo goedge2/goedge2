@@ -32,7 +32,7 @@ const supportedOperators = new Set([
 export const requestConditionOperators = [
   ...RuleOperators.flatMap((operator) => {
     const code = operatorAliases[operator.code] ?? operator.code;
-    return supportedOperators.has(code) ? [{ label: operator.name, value: code, description: operator.description }] : [];
+    return supportedOperators.has(code) ? [{ label: operator.name, value: code, description: operator.description, sourceCode: operator.code }] : [];
   }),
   ...[
     ["eq int", "整数等于"],
@@ -54,6 +54,7 @@ export const requestConditionOperators = [
     label,
     value,
     description: ["in", "not in", "file ext", "mime type"].includes(value) ? '对比值填写JSON字符串列表，例如 [".jpg", ".png"]。' : "",
+    sourceCode: RuleOperators.some((operator) => operator.code === value) ? value : "",
   })),
 ];
 

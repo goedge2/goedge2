@@ -1,4 +1,27 @@
 import { FirewallEventLevels } from "./waf";
+import { formatPanelMessage } from "../runtime/i18n.ts";
+
+const httpKeyMessageIds: Record<string, string> = {
+  "${remoteAddr}": "http.remoteAddr",
+  "${rawRemoteAddr}": "http.rawRemoteAddr",
+  "${remoteUser}": "http.remoteUser",
+  "${requestURI}": "http.requestURI",
+  "${requestPath}": "http.requestPath",
+  "${requestURL}": "http.requestURL",
+  "${requestMethod}": "http.requestMethod",
+  "${scheme}": "http.scheme",
+  "${requestPathExtension}": "http.pathExtension",
+  "${requestPathLowerExtension}": "http.pathLowerExtension",
+  "${host}": "http.host",
+  "${proto}": "http.proto",
+  "${arg.NAME}": "http.arg",
+  "${referer}": "http.referer",
+  "${referer.host}": "http.refererHost",
+  "${header.NAME}": "http.header",
+  "${cookie.NAME}": "http.cookie",
+  "${status}": "http.status",
+  "${response.contentType}": "http.responseContentType",
+};
 
 // Http Key 名称
 export function HttpKeyName(code: string) {
@@ -6,7 +29,7 @@ export function HttpKeyName(code: string) {
     return v.code == code;
   });
   if (k) {
-    return k.name;
+    return formatPanelMessage(httpKeyMessageIds[k.code], k.name);
   }
   return code;
 }

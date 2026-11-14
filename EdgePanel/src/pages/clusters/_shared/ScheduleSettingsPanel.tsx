@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@umijs/max";
+import { useIntl, useNavigate } from "@umijs/max";
 import {
   Button,
   Card,
@@ -246,19 +246,24 @@ function parseActionStatus(schedule?: ScheduleBaseInfo): ActionStatus | undefine
   return decodeScheduleJSON<ActionStatus>(schedule?.actionStatusJSON);
 }
 
-function formatActionName(actionCode?: string) {
-  return actionDefinitions.find((item) => item.code === actionCode)?.name || actionCode || "未触发";
+function formatActionName(actionCode: string | undefined, intl: ReturnType<typeof useIntl>) {
+  const action = actionDefinitions.find((item) => item.code === actionCode);
+  return action
+    ? intl.formatMessage({ id: `schedule.action.${action.code}`, defaultMessage: action.name })
+    : actionCode || intl.formatMessage({ id: "schedule.notTriggered" });
 }
 
-function formatParamName(paramCode?: string) {
-  return actionParamDefinitions.find((item) => item.code === paramCode)?.name || paramCode || "-";
+function formatParamName(paramCode: string | undefined, intl: ReturnType<typeof useIntl>) {
+  const param = actionParamDefinitions.find((item) => item.code === paramCode);
+  return param ? intl.formatMessage({ id: `schedule.param.${param.code}`, defaultMessage: param.name }) : paramCode || "-";
 }
 
-function formatOperatorName(operatorCode?: string) {
-  return actionOperatorDefinitions.find((item) => item.code === operatorCode)?.name || operatorCode || "-";
+function formatOperatorName(operatorCode: string | undefined, intl: ReturnType<typeof useIntl>) {
+  const operator = actionOperatorDefinitions.find((item) => item.code === operatorCode);
+  return operator ? intl.formatMessage({ id: `schedule.operator.${operator.code}`, defaultMessage: operator.name }) : operatorCode || "-";
 }
 
-function formatActionCondition(record?: ActionRecord | ActionStatus) {
+function formatActionCondition(record: ActionRecord | ActionStatus | undefined, intl: ReturnType<typeof useIntl>) {
   let conds: Array<{ param?: string; operator?: string; value?: unknown }> | undefined;
   if (record) {
     if (isActionRecord(record)) {
@@ -268,14 +273,14 @@ function formatActionCondition(record?: ActionRecord | ActionStatus) {
     }
   }
   if (!conds || conds.length === 0) {
-    return "无条件";
+    return intl.formatMessage({ id: "schedule.noCondition" });
   }
 
   return conds
     .map((cond: { param?: string; operator?: string; value?: unknown }) => {
-      return `${formatParamName(cond.param)} ${formatOperatorName(cond.operator)} ${formatCondValue(cond.param, cond.value)}`;
+      return `${formatParamName(cond.param, intl)} ${formatOperatorName(cond.operator, intl)} ${formatCondValue(cond.param, cond.value)}`;
     })
-    .join(" 且 ");
+    .join(` ${intl.formatMessage({ id: "schedule.and" })} `);
 }
 
 function formatCondValue(paramCode: string | undefined, value: unknown) {
@@ -291,31 +296,31 @@ function formatCondValue(paramCode: string | undefined, value: unknown) {
   return String(value ?? "");
 }
 
-function formatDurationLabel(duration?: TimeDuration) {
+function formatDurationLabel(duration: TimeDuration | undefined, intl: ReturnType<typeof useIntl>) {
   if (!duration?.count) {
     return "-";
   }
   const unitMap: Record<string, string> = {
-    minute: "分钟",
-    hour: "小时",
-    day: "天",
+    minute: intl.formatMessage({ id: "schedule.minute" }),
+    hour: intl.formatMessage({ id: "schedule.hour" }),
+    day: intl.formatMessage({ id: "schedule.day" }),
   };
   return `${duration.count}${unitMap[duration.unit] ?? duration.unit}`;
 }
 
-function formatActionStatusTag(status?: ActionStatus) {
+function formatActionStatusTag(status: ActionStatus | undefined, intl: ReturnType<typeof useIntl>) {
   if (status?.actionId && status.actionId > 0) {
-    return <Tag color="error">已触发</Tag>;
+    return <Tag color="error">{intl.formatMessage({ id: "schedule.triggered" })}</Tag>;
   }
-  return <Tag>未触发</Tag>;
+  return <Tag>{intl.formatMessage({ id: "schedule.notTriggered" })}</Tag>;
 }
 
-function formatActionExpiresAt(status?: ActionStatus) {
+function formatActionExpiresAt(status: ActionStatus | undefined, locale: string) {
   if (!status?.expiresAt) {
     return "";
   }
 
-  return new Date(status.expiresAt * 1000).toLocaleString("zh-CN", { hour12: false });
+  return new Date(status.expiresAt * 1000).toLocaleString(locale, { hour12: false });
 }
 
 function buildActionDraftPayload(values: ActionFormValues): Record<string, unknown> {
@@ -392,13 +397,15 @@ function ScheduleBaseSettings({
   nodeClusterName?: string;
   nodeGroupName?: string;
 }) {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const [form] = Form.useForm<NodeScheduleFormValues>();
   const [editing, setEditing] = useState(false);
 
   return (
     <>
       <Card
-        title="基础设置"
+        title={text("clusterSettings.basic")}
         variant="borderless"
         size="small"
         styles={cardStyles}
@@ -411,30 +418,38 @@ function ScheduleBaseSettings({
             }}
             disabled={loading}
           >
-            修改
+            {text("common.edit")}
           </Button>
         }
       >
         <Descriptions
           column={1}
           items={[
-            { key: "offlineDay", label: "租期结束日期", children: initialValues.offlineDay || "没有设置" },
-            { key: "isBackupForCluster", label: "集群备用节点", children: initialValues.isBackupForCluster ? "是" : "否" },
-            { key: "isBackupForGroup", label: "分组备用节点", children: initialValues.isBackupForGroup ? "是" : "否" },
+            { key: "offlineDay", label: text("schedule.offlineDay"), children: initialValues.offlineDay || text("common.notConfigured") },
+            {
+              key: "isBackupForCluster",
+              label: text("schedule.clusterBackup"),
+              children: text(initialValues.isBackupForCluster ? "common.yes" : "common.no"),
+            },
+            {
+              key: "isBackupForGroup",
+              label: text("schedule.groupBackup"),
+              children: text(initialValues.isBackupForGroup ? "common.yes" : "common.no"),
+            },
             {
               key: "backupIPs",
-              label: "备用IP",
+              label: text("schedule.backupIPs"),
               children: initialValues.backupIPsText ? (
                 <Typography.Text style={{ whiteSpace: "pre-line" }}>{initialValues.backupIPsText}</Typography.Text>
               ) : (
-                "没有设置"
+                text("common.notConfigured")
               ),
             },
           ]}
         />
       </Card>
       <Modal
-        title="修改节点基础调度设置"
+        title={text("schedule.editBasic")}
         open={editing}
         onCancel={() => setEditing(false)}
         onOk={() => form.submit()}
@@ -449,31 +464,27 @@ function ScheduleBaseSettings({
             if (await onSubmit(values)) setEditing(false);
           }}
         >
-          <Form.Item
-            label="当前节点租期结束日期"
-            name="offlineDay"
-            help="当前节点租期结束日期到此日期后当前节点将会被自动下线，如果为空则表示永远不下线。"
-          >
+          <Form.Item label={text("schedule.offlineDayLabel")} name="offlineDay" help={text("schedule.offlineDayHelp")}>
             <Input type="date" />
           </Form.Item>
           <Form.Item
-            label="当前节点为集群备用节点"
+            label={text("schedule.clusterBackupLabel")}
             name="isBackupForCluster"
             valuePropName="checked"
-            help={`选中后标识当前节点为所在集群${nodeClusterName ? `（${nodeClusterName}）` : ""}的备用节点，同集群的其他节点可以通过调度动作切换到此节点；备用节点未被调度触发时不会加入DNS域名解析。`}
+            help={intl.formatMessage({ id: "schedule.clusterBackupHelp" }, { context: nodeClusterName ? ` (${nodeClusterName})` : "" })}
           >
             <Switch />
           </Form.Item>
           <Form.Item
-            label="当前节点为分组备用节点"
+            label={text("schedule.groupBackupLabel")}
             name="isBackupForGroup"
             valuePropName="checked"
-            help={`选中后标识当前节点为所在分组${nodeGroupName ? `（${nodeGroupName}）` : ""}的备用节点，同分组的其他节点可以通过调度动作切换到此节点；备用节点未被调度触发时不会加入DNS域名解析。`}
+            help={intl.formatMessage({ id: "schedule.groupBackupHelp" }, { context: nodeGroupName ? ` (${nodeGroupName})` : "" })}
           >
             <Switch />
           </Form.Item>
-          <Form.Item label="当前节点备用IP" name="backupIPsText" help="可以通过调度动作切换到这些备用IP，每行一个。">
-            <Input.TextArea rows={4} placeholder="每行一个 IP" />
+          <Form.Item label={text("schedule.backupIPsLabel")} name="backupIPsText" help={text("schedule.backupIPsHelp")}>
+            <Input.TextArea rows={4} placeholder={text("schedule.oneIpPerLine")} />
           </Form.Item>
         </Form>
       </Modal>
@@ -494,6 +505,8 @@ function NodeActionEditor({
   onClose: () => void;
   onSuccess: () => Promise<void>;
 }) {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const [form] = Form.useForm<ActionFormValues>();
   const [submitting, setSubmitting] = useState(false);
   const detailQuery = useQuery({
@@ -529,15 +542,15 @@ function NodeActionEditor({
       const payload = buildActionDraftPayload(values);
       if (actionId) {
         await updateNodeScheduleAction(actionId, payload);
-        message.success("调度动作已保存");
+        message.success(text("schedule.actionSaved"));
       } else {
         await createNodeScheduleAction(nodeId, payload);
-        message.success("调度动作已创建");
+        message.success(text("schedule.actionCreated"));
       }
       await onSuccess();
       onClose();
     } catch (error) {
-      message.error(formatErrorMessage(actionId ? "保存调度动作失败" : "创建调度动作失败", error));
+      message.error(formatErrorMessage(text(actionId ? "schedule.actionSaveFailed" : "schedule.actionCreateFailed"), error));
     } finally {
       setSubmitting(false);
     }
@@ -545,7 +558,7 @@ function NodeActionEditor({
 
   return (
     <Modal
-      title={actionId ? "修改调度动作" : "添加调度动作"}
+      title={text(actionId ? "schedule.editAction" : "schedule.addAction")}
       open={open}
       onCancel={onClose}
       onOk={() => form.submit()}
@@ -553,31 +566,35 @@ function NodeActionEditor({
       width={720}
     >
       <Form form={form} layout="vertical" onFinish={handleSubmit}>
-        <Form.Item label="条件参数" name="param" rules={[{ required: true, message: "请选择条件参数" }]}>
+        <Form.Item label={text("schedule.conditionParam")} name="param" rules={[{ required: true, message: text("schedule.selectConditionParam") }]}>
           <Select
             options={actionParamDefinitions.map((item) => ({
-              label: item.name,
+              label: intl.formatMessage({ id: `schedule.param.${item.code}`, defaultMessage: item.name }),
               value: item.code,
             }))}
           />
         </Form.Item>
-        <Form.Item label="操作符" name="operator" rules={[{ required: true, message: "请选择操作符" }]}>
+        <Form.Item label={text("threshold.operator")} name="operator" rules={[{ required: true, message: text("threshold.selectOperator") }]}>
           <Select
             options={actionOperatorDefinitions.map((item) => ({
-              label: item.name,
+              label: intl.formatMessage({ id: `schedule.operator.${item.code}`, defaultMessage: item.name }),
               value: item.code,
             }))}
           />
         </Form.Item>
         <Form.Item
-          label={currentParam.valueName || "对比值"}
+          label={
+            currentParam.valueName && currentParam.valueType
+              ? intl.formatMessage({ id: `schedule.value.${currentParam.valueType}`, defaultMessage: currentParam.valueName })
+              : text("threshold.value")
+          }
           name="value"
-          rules={currentParam.code === "heathCheckFailure" ? [] : [{ required: true, message: "请输入对比值" }]}
+          rules={currentParam.code === "heathCheckFailure" ? [] : [{ required: true, message: text("threshold.enterValue") }]}
         >
           <Input disabled={currentParam.code === "heathCheckFailure"} />
         </Form.Item>
         {currentParam.valueType === "bandwidth" || currentParam.valueType === "traffic" ? (
-          <Form.Item label="单位" name="valueUnit" rules={[{ required: true, message: "请选择单位" }]}>
+          <Form.Item label={text("schedule.unit")} name="valueUnit" rules={[{ required: true, message: text("schedule.selectUnit") }]}>
             <Select
               options={[
                 { label: "KB", value: "kb" },
@@ -588,46 +605,46 @@ function NodeActionEditor({
             />
           </Form.Item>
         ) : null}
-        <Form.Item label="条件关系" name="connector">
+        <Form.Item label={text("schedule.connector")} name="connector">
           <Select
             options={[
-              { label: "且(AND)", value: "and" },
-              { label: "或(OR)", value: "or" },
+              { label: text("schedule.andOption"), value: "and" },
+              { label: text("schedule.orOption"), value: "or" },
             ]}
           />
         </Form.Item>
         <Divider />
-        <Form.Item label="调度动作" name="actionCode" rules={[{ required: true, message: "请选择调度动作" }]}>
+        <Form.Item label={text("schedule.action")} name="actionCode" rules={[{ required: true, message: text("schedule.selectAction") }]}>
           <Select
             options={actionDefinitions.map((item) => ({
-              label: item.name,
+              label: intl.formatMessage({ id: `schedule.action.${item.code}`, defaultMessage: item.name }),
               value: item.code,
             }))}
           />
         </Form.Item>
         {selectedActionCode === "webHook" ? (
-          <Form.Item label="WebHook URL" name="webhookURL" rules={[{ required: true, message: "请输入 WebHook URL" }]}>
+          <Form.Item label="WebHook URL" name="webhookURL" rules={[{ required: true, message: text("schedule.enterWebhook") }]}>
             <Input placeholder="https://..." />
           </Form.Item>
         ) : null}
-        <Form.Item label="持续时间" required style={{ marginBottom: 0 }}>
+        <Form.Item label={text("schedule.duration")} required style={{ marginBottom: 0 }}>
           <Space.Compact block>
-            <Form.Item name="durationCount" noStyle rules={[{ required: true, message: "请输入持续时间" }]}>
+            <Form.Item name="durationCount" noStyle rules={[{ required: true, message: text("schedule.enterDuration") }]}>
               <InputNumber min={1} style={{ width: "40%" }} />
             </Form.Item>
-            <Form.Item name="durationUnit" noStyle rules={[{ required: true, message: "请选择单位" }]}>
+            <Form.Item name="durationUnit" noStyle rules={[{ required: true, message: text("schedule.selectUnit") }]}>
               <Select
                 style={{ width: "60%" }}
                 options={[
-                  { label: "分钟", value: "minute" },
-                  { label: "小时", value: "hour" },
-                  { label: "天", value: "day" },
+                  { label: text("schedule.minute"), value: "minute" },
+                  { label: text("schedule.hour"), value: "hour" },
+                  { label: text("schedule.day"), value: "day" },
                 ]}
               />
             </Form.Item>
           </Space.Compact>
         </Form.Item>
-        <Form.Item label="启用" name="isOn" valuePropName="checked">
+        <Form.Item label={text("common.enable")} name="isOn" valuePropName="checked">
           <Switch />
         </Form.Item>
       </Form>
@@ -636,6 +653,8 @@ function NodeActionEditor({
 }
 
 function NodeActionManager({ nodeId }: { nodeId: string }) {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const [modalOpen, setModalOpen] = useState(false);
   const [editingActionId, setEditingActionId] = useState<string>();
   const queryClient = useQueryClient();
@@ -655,10 +674,10 @@ function NodeActionManager({ nodeId }: { nodeId: string }) {
   const handleDelete = async (nodeActionId: string) => {
     try {
       await deleteNodeScheduleAction(nodeActionId);
-      message.success("调度动作已删除");
+      message.success(text("schedule.actionDeleted"));
       await reloadActions();
     } catch (error) {
-      message.error(formatErrorMessage("删除调度动作失败", error));
+      message.error(formatErrorMessage(text("schedule.deleteFailed"), error));
     }
   };
 
@@ -669,10 +688,10 @@ function NodeActionManager({ nodeId }: { nodeId: string }) {
         isOn: !record.isOn,
       });
       await updateNodeScheduleAction(stringifyId(record.id), payload);
-      message.success(record.isOn ? "调度动作已停用" : "调度动作已启用");
+      message.success(text(record.isOn ? "schedule.actionDisabled" : "schedule.actionEnabled"));
       await reloadActions();
     } catch (error) {
-      message.error(formatErrorMessage("更新调度动作状态失败", error));
+      message.error(formatErrorMessage(text("schedule.toggleFailed"), error));
     }
   };
 
@@ -691,38 +710,38 @@ function NodeActionManager({ nodeId }: { nodeId: string }) {
     const sorted = arrayMove(current, activeIndex, overIndex);
     try {
       await reorderNodeScheduleActions(sorted.map((item) => stringifyId(item.id)));
-      message.success("调度动作顺序已更新");
+      message.success(text("schedule.orderSaved"));
       await reloadActions();
     } catch (error) {
-      message.error(formatErrorMessage("更新调度动作顺序失败", error));
+      message.error(formatErrorMessage(text("schedule.orderFailed"), error));
     }
   };
 
   const handleResetStatus = async () => {
     try {
       await resetNodeScheduleActionStatus(nodeId);
-      message.success("当前触发状态已重置");
+      message.success(text("schedule.resetSuccess"));
       await reloadActions();
     } catch (error) {
-      message.error(formatErrorMessage("重置当前触发状态失败", error));
+      message.error(formatErrorMessage(text("schedule.resetFailed"), error));
     }
   };
 
   const handleCopyToGroup = async () => {
     try {
       await copyNodeScheduleActionsToGroup(nodeId);
-      message.success("调度动作已复制到所在分组");
+      message.success(text("schedule.copiedGroup"));
     } catch (error) {
-      message.error(formatErrorMessage("复制到分组失败", error));
+      message.error(formatErrorMessage(text("schedule.copyGroupFailed"), error));
     }
   };
 
   const handleCopyToCluster = async () => {
     try {
       await copyNodeScheduleActionsToCluster(nodeId);
-      message.success("调度动作已复制到所在集群");
+      message.success(text("schedule.copiedCluster"));
     } catch (error) {
-      message.error(formatErrorMessage("复制到集群失败", error));
+      message.error(formatErrorMessage(text("schedule.copyClusterFailed"), error));
     }
   };
 
@@ -734,30 +753,30 @@ function NodeActionManager({ nodeId }: { nodeId: string }) {
       render: () => <DragHandle />,
     },
     {
-      title: "条件",
+      title: text("schedule.condition"),
       key: "conds",
-      render: (_, record) => formatActionCondition(record),
+      render: (_, record) => formatActionCondition(record, intl),
     },
     {
-      title: "动作",
+      title: text("schedule.actionName"),
       key: "action",
       width: 200,
-      render: (_, record) => formatActionName(record.actionConfig?.code),
+      render: (_, record) => formatActionName(record.actionConfig?.code, intl),
     },
     {
-      title: "持续时间",
+      title: text("schedule.duration"),
       key: "duration",
       width: 120,
-      render: (_, record) => formatDurationLabel(record.durationConfig),
+      render: (_, record) => formatDurationLabel(record.durationConfig, intl),
     },
     {
-      title: "状态",
+      title: text("common.status"),
       key: "status",
       width: 100,
-      render: (_, record) => (record.isOn ? <Tag color="success">启用</Tag> : <Tag>停用</Tag>),
+      render: (_, record) => (record.isOn ? <Tag color="success">{text("common.enable")}</Tag> : <Tag>{text("serverSettings.stop")}</Tag>),
     },
     {
-      title: "操作",
+      title: text("common.actions"),
       key: "actionButtons",
       width: 240,
       render: (_, record) => (
@@ -769,14 +788,14 @@ function NodeActionManager({ nodeId }: { nodeId: string }) {
               setModalOpen(true);
             }}
           >
-            修改
+            {text("common.edit")}
           </Button>
           <Button type="link" onClick={() => void handleToggle(record)}>
-            {record.isOn ? "停用" : "启用"}
+            {text(record.isOn ? "serverSettings.stop" : "common.enable")}
           </Button>
-          <Popconfirm title="确定删除当前调度动作吗？" onConfirm={() => void handleDelete(stringifyId(record.id))}>
+          <Popconfirm title={text("schedule.deleteConfirm")} onConfirm={() => void handleDelete(stringifyId(record.id))}>
             <Button type="link" danger>
-              删除
+              {text("common.delete")}
             </Button>
           </Popconfirm>
         </Space>
@@ -786,12 +805,12 @@ function NodeActionManager({ nodeId }: { nodeId: string }) {
 
   return (
     <Card
-      title="调度动作"
+      title={text("schedule.action")}
       extra={
         <Space wrap>
-          <Button onClick={() => void handleCopyToGroup()}>复制到分组</Button>
-          <Button onClick={() => void handleCopyToCluster()}>复制到集群</Button>
-          <Button onClick={() => void handleResetStatus()}>重置当前触发状态</Button>
+          <Button onClick={() => void handleCopyToGroup()}>{text("schedule.copyGroup")}</Button>
+          <Button onClick={() => void handleCopyToCluster()}>{text("schedule.copyCluster")}</Button>
+          <Button onClick={() => void handleResetStatus()}>{text("schedule.resetTrigger")}</Button>
           <Button
             type="primary"
             onClick={() => {
@@ -799,7 +818,7 @@ function NodeActionManager({ nodeId }: { nodeId: string }) {
               setModalOpen(true);
             }}
           >
-            添加
+            {text("common.add")}
           </Button>
         </Space>
       }
@@ -835,6 +854,7 @@ function NodeActionManager({ nodeId }: { nodeId: string }) {
 }
 
 function NodeSchedulePanel({ nodeId }: { nodeId: string }) {
+  const intl = useIntl();
   const [submitting, setSubmitting] = useState(false);
   const scheduleQuery = useQuery({
     queryKey: clusterQueryKeys.nodeSchedule(nodeId),
@@ -858,12 +878,12 @@ function NodeSchedulePanel({ nodeId }: { nodeId: string }) {
     try {
       setSubmitting(true);
       await updateNodeSchedule(nodeId, values);
-      message.success("基础调度设置已保存");
+      message.success(intl.formatMessage({ id: "schedule.saved" }));
       await queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodeSchedule(nodeId) });
       await queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodeSettings(nodeId) });
       return true;
     } catch (error) {
-      message.error(formatErrorMessage("保存基础调度设置失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "schedule.saveFailed" }), error));
       return false;
     } finally {
       setSubmitting(false);
@@ -872,15 +892,25 @@ function NodeSchedulePanel({ nodeId }: { nodeId: string }) {
 
   return (
     <Space direction="vertical" size={16} style={{ width: "100%" }}>
-      <Card title="当前触发动作状态">
+      <Card title={intl.formatMessage({ id: "schedule.triggerStatus" })}>
         {scheduleQuery.isPending ? (
           <Spin />
         ) : (
           <Space direction="vertical" size={8}>
-            <Typography.Text>当前状态：{formatActionStatusTag(status)}</Typography.Text>
-            <Typography.Text>当前动作：{formatActionName(status?.action?.code)}</Typography.Text>
-            <Typography.Text>触发条件：{formatActionCondition(status)}</Typography.Text>
-            {status?.expiresAt ? <Typography.Text>有效期至：{formatActionExpiresAt(status)}</Typography.Text> : null}
+            <Typography.Text>
+              {intl.formatMessage({ id: "schedule.currentStatus" })}: {formatActionStatusTag(status, intl)}
+            </Typography.Text>
+            <Typography.Text>
+              {intl.formatMessage({ id: "schedule.currentAction" })}: {formatActionName(status?.action?.code, intl)}
+            </Typography.Text>
+            <Typography.Text>
+              {intl.formatMessage({ id: "schedule.triggerCondition" })}: {formatActionCondition(status, intl)}
+            </Typography.Text>
+            {status?.expiresAt ? (
+              <Typography.Text>
+                {intl.formatMessage({ id: "schedule.expiresAt" })}: {formatActionExpiresAt(status, intl.locale)}
+              </Typography.Text>
+            ) : null}
           </Space>
         )}
       </Card>
@@ -898,6 +928,8 @@ function NodeSchedulePanel({ nodeId }: { nodeId: string }) {
 }
 
 function ClusterSchedulePanel({ clusterId }: { clusterId: string }) {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const [editingRecord, setEditingRecord] = useState<FindAllNodeScheduleInfoWithNodeClusterIdResponse_ScheduleInfo>();
   const [submitting, setSubmitting] = useState(false);
   const queryClient = useQueryClient();
@@ -934,12 +966,12 @@ function ClusterSchedulePanel({ clusterId }: { clusterId: string }) {
     try {
       setSubmitting(true);
       await updateNodeSchedule(stringifyId(editingRecord.nodeId), values);
-      message.success("节点基础调度设置已保存");
+      message.success(text("schedule.saved"));
       setEditingRecord(undefined);
       form.resetFields();
       await reloadClusterSchedule();
     } catch (error) {
-      message.error(formatErrorMessage("保存节点基础调度设置失败", error));
+      message.error(formatErrorMessage(text("schedule.saveFailed"), error));
     } finally {
       setSubmitting(false);
     }
@@ -947,49 +979,49 @@ function ClusterSchedulePanel({ clusterId }: { clusterId: string }) {
 
   const columns: ColumnsType<FindAllNodeScheduleInfoWithNodeClusterIdResponse_ScheduleInfo> = [
     {
-      title: "节点",
+      title: text("entity.node"),
       key: "nodeName",
-      render: (_, record) => record.nodeName || `节点 ${record.nodeId}`,
+      render: (_, record) => record.nodeName || intl.formatMessage({ id: "schedule.nodeFallback" }, { id: String(record.nodeId) }),
     },
     {
-      title: "租期结束日期",
+      title: text("schedule.offlineDay"),
       key: "offlineDay",
       render: (_, record) => {
         if (!record.offlineDay) {
-          return <Typography.Text type="secondary">没有设置</Typography.Text>;
+          return <Typography.Text type="secondary">{text("common.notConfigured")}</Typography.Text>;
         }
 
         return decodeScheduleDate(record.offlineDay);
       },
     },
     {
-      title: "所属分组",
+      title: text("nodeSettings.group"),
       key: "nodeGroupName",
-      render: (_, record) => record.nodeGroupName || <Typography.Text type="secondary">没有设置</Typography.Text>,
+      render: (_, record) => record.nodeGroupName || <Typography.Text type="secondary">{text("common.notConfigured")}</Typography.Text>,
     },
     {
-      title: "集群备用节点",
+      title: text("schedule.clusterBackup"),
       key: "isBackupForCluster",
-      render: (_, record) => (record.isBackupForCluster ? <Tag color="success">备用</Tag> : <Tag>否</Tag>),
+      render: (_, record) => (record.isBackupForCluster ? <Tag color="success">{text("schedule.backup")}</Tag> : <Tag>{text("common.no")}</Tag>),
     },
     {
-      title: "分组备用节点",
+      title: text("schedule.groupBackup"),
       key: "isBackupForGroup",
-      render: (_, record) => (record.isBackupForGroup ? <Tag color="success">备用</Tag> : <Tag>否</Tag>),
+      render: (_, record) => (record.isBackupForGroup ? <Tag color="success">{text("schedule.backup")}</Tag> : <Tag>{text("common.no")}</Tag>),
     },
     {
-      title: "当前状态",
+      title: text("schedule.currentStatus"),
       key: "actionStatus",
-      render: (_, record) => formatActionStatusTag(parseActionStatus(record as ScheduleBaseInfo)),
+      render: (_, record) => formatActionStatusTag(parseActionStatus(record as ScheduleBaseInfo), intl),
     },
     {
-      title: "操作",
+      title: text("common.actions"),
       key: "actions",
       width: 220,
       render: (_, record) => (
         <Space size="small" wrap>
           <Button type="link" onClick={() => setEditingRecord(record)}>
-            快捷编辑
+            {text("schedule.quickEdit")}
           </Button>
           <Button
             type="link"
@@ -997,7 +1029,7 @@ function ClusterSchedulePanel({ clusterId }: { clusterId: string }) {
               navigate(`/clusters/nodes/${stringifyId(record.nodeId)}/settings?tab=schedule`);
             }}
           >
-            调度动作
+            {text("schedule.action")}
           </Button>
         </Space>
       ),
@@ -1006,7 +1038,7 @@ function ClusterSchedulePanel({ clusterId }: { clusterId: string }) {
 
   return (
     <>
-      <Card title="节点调度概览">
+      <Card title={text("schedule.overview")}>
         {scheduleQuery.isPending ? (
           <Spin />
         ) : (
@@ -1020,7 +1052,7 @@ function ClusterSchedulePanel({ clusterId }: { clusterId: string }) {
         )}
       </Card>
       <Modal
-        title="快捷编辑节点基础调度"
+        title={text("schedule.quickEditTitle")}
         open={!!editingRecord}
         onCancel={() => setEditingRecord(undefined)}
         onOk={() => form.submit()}
@@ -1028,31 +1060,27 @@ function ClusterSchedulePanel({ clusterId }: { clusterId: string }) {
         width={680}
       >
         <Form form={form} layout="vertical" onFinish={handleSave}>
-          <Form.Item
-            label="当前节点租期结束日期"
-            name="offlineDay"
-            help="当前节点租期结束日期到此日期后当前节点将会被自动下线，如果为空则表示永远不下线。"
-          >
+          <Form.Item label={text("schedule.offlineDayLabel")} name="offlineDay" help={text("schedule.offlineDayHelp")}>
             <Input type="date" />
           </Form.Item>
           <Form.Item
-            label="当前节点为集群备用节点"
+            label={text("schedule.clusterBackupLabel")}
             name="isBackupForCluster"
             valuePropName="checked"
-            help="选中后标识当前节点为所在集群的备用节点，同集群的其他节点可以通过调度动作切换到此节点；备用节点未被调度触发时不会加入DNS域名解析。"
+            help={intl.formatMessage({ id: "schedule.clusterBackupHelp" }, { context: "" })}
           >
             <Switch />
           </Form.Item>
           <Form.Item
-            label="当前节点为分组备用节点"
+            label={text("schedule.groupBackupLabel")}
             name="isBackupForGroup"
             valuePropName="checked"
-            help="选中后标识当前节点为所在分组的备用节点，同分组的其他节点可以通过调度动作切换到此节点；备用节点未被调度触发时不会加入DNS域名解析。"
+            help={intl.formatMessage({ id: "schedule.groupBackupHelp" }, { context: "" })}
           >
             <Switch />
           </Form.Item>
-          <Form.Item label="当前节点备用IP" name="backupIPsText" help="可以通过调度动作切换到这些备用IP，每行一个。">
-            <Input.TextArea rows={4} placeholder="每行一个 IP" />
+          <Form.Item label={text("schedule.backupIPsLabel")} name="backupIPsText" help={text("schedule.backupIPsHelp")}>
+            <Input.TextArea rows={4} placeholder={text("schedule.oneIpPerLine")} />
           </Form.Item>
         </Form>
       </Modal>

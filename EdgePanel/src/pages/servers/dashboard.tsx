@@ -3,7 +3,7 @@ import { buildPageBreadcrumb } from "@/runtime/breadcrumbs";
 import { PageContainer, StatisticCard } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
 import { Col, Row, theme } from "antd";
-import { useLocation, useNavigate, useParams } from "@umijs/max";
+import { useIntl, useLocation, useNavigate, useParams } from "@umijs/max";
 import { serverQueryKeys } from "@/queries/keys";
 import { getServerBoard } from "@/services/servers";
 import { getServerTabList } from "./_shared/serverTabList";
@@ -22,6 +22,7 @@ import {
 } from "@/components/dashboard";
 
 export default function ServerDashboard() {
+  const intl = useIntl();
   const { serverId } = useParams<{ serverId: string }>();
   const location = useLocation();
   const navigate = useNavigate();
@@ -51,26 +52,26 @@ export default function ServerDashboard() {
     return [
       {
         key: "country",
-        label: "地区",
-        data: board?.topCountryStats?.map((s) => ({ name: s.countryName || "未知", bytes: s.bytes })) || [],
+        label: intl.formatMessage({ id: "common.region" }),
+        data: board?.topCountryStats?.map((s) => ({ name: s.countryName || intl.formatMessage({ id: "common.unknown" }), bytes: s.bytes })) || [],
       },
       {
         key: "node",
-        label: "节点",
-        data: board?.topNodeStats?.map((s) => ({ name: s.nodeName || "未知", bytes: s.bytes })) || [],
+        label: intl.formatMessage({ id: "entity.node" }),
+        data: board?.topNodeStats?.map((s) => ({ name: s.nodeName || intl.formatMessage({ id: "common.unknown" }), bytes: s.bytes })) || [],
       },
     ];
-  }, [board]);
+  }, [board, intl]);
 
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({
         pathname: location.pathname,
         entityName: data?.server?.name,
-        fallbackEntityLabel: "网站",
+        fallbackEntityLabel: intl.formatMessage({ id: "entity.server" }),
         tabList: getServerTabList(serverId!),
       })}
-      header={{ title: data?.server?.name || "网站看板" }}
+      header={{ title: data?.server?.name || intl.formatMessage({ id: "page.serverDashboard" }) }}
       tabList={getServerTabList(serverId!)}
       tabActiveKey={location.pathname}
       onTabChange={(key) => navigate(key)}
@@ -81,7 +82,7 @@ export default function ServerDashboard() {
           <StatisticCard
             style={dashboardCardStyle}
             statistic={{
-              title: "当前带宽",
+              title: intl.formatMessage({ id: "dashboard.currentBandwidth" }),
               value: formatBandwidth(board?.minutelyPeekBandwidthBytes),
               styles: dashboardStatisticStyles,
               icon: <FieldTimeOutlined style={{ fontSize: "24px", color: token.colorPrimary }} />,
@@ -92,7 +93,7 @@ export default function ServerDashboard() {
           <StatisticCard
             style={dashboardCardStyle}
             statistic={{
-              title: "当天带宽峰值",
+              title: intl.formatMessage({ id: "dashboard.todayPeakBandwidth" }),
               value: formatBandwidth(board?.dailyPeekBandwidthBytes),
               styles: dashboardStatisticStyles,
               icon: <LineChartOutlined style={{ fontSize: "24px", color: token.colorSuccess }} />,
@@ -103,7 +104,7 @@ export default function ServerDashboard() {
           <StatisticCard
             style={dashboardCardStyle}
             statistic={{
-              title: "当月带宽峰值",
+              title: intl.formatMessage({ id: "dashboard.monthPeakBandwidth" }),
               value: formatBandwidth(board?.monthlyPeekBandwidthBytes),
               styles: dashboardStatisticStyles,
               icon: <BarChartOutlined style={{ fontSize: "24px", color: token.colorInfo }} />,
@@ -114,7 +115,7 @@ export default function ServerDashboard() {
           <StatisticCard
             style={dashboardCardStyle}
             statistic={{
-              title: "上个月带宽峰值",
+              title: intl.formatMessage({ id: "dashboard.lastMonthPeakBandwidth" }),
               value: formatBandwidth(board?.lastMonthlyPeekBandwidthBytes),
               styles: dashboardStatisticStyles,
               icon: <HistoryOutlined style={{ fontSize: "24px", color: token.colorWarning }} />,
@@ -125,7 +126,7 @@ export default function ServerDashboard() {
           <StatisticCard
             style={dashboardCardStyle}
             statistic={{
-              title: "当天独立IP",
+              title: intl.formatMessage({ id: "dashboard.todayUniqueIp" }),
               value: Number(board?.dailyCountIPs || 0),
               styles: dashboardStatisticStyles,
               icon: <EnvironmentOutlined style={{ fontSize: "24px", color: token.colorWarning }} />,
@@ -136,7 +137,7 @@ export default function ServerDashboard() {
           <StatisticCard
             style={dashboardCardStyle}
             statistic={{
-              title: "当天流量",
+              title: intl.formatMessage({ id: "dashboard.todayTraffic" }),
               value: formatBytesSimple(board?.dailyTrafficBytes || 0),
               styles: dashboardStatisticStyles,
               icon: <ThunderboltOutlined style={{ fontSize: "24px", color: token.colorError }} />,

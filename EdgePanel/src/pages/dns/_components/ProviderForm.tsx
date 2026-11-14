@@ -1,12 +1,13 @@
 import { Modal, Form, Input, Select, InputNumber, Collapse, App } from "antd";
-import { request } from "@umijs/max";
-import { useState, useEffect } from "react";
+import { request, useIntl } from "@umijs/max";
+import { useState, useEffect, useRef } from "react";
 import type { DNSProvider } from "@/pb/models/model_dns_provider_pb";
 import type { DNSProviderType } from "@/pb/service_dns_provider_pb";
 import { ProviderForms } from "@/pages/dns/_shared/providers";
 import { CompactField } from "@/components/SharedInput";
 import { getErrorMessage } from "@/utils";
 import { cloudFlareDefaultAPIType } from "../_shared/providers/cloudFlareApiType";
+import { hasPanelMessage } from "@/runtime/i18n";
 
 const { Option } = Select;
 
@@ -24,6 +25,9 @@ type ProviderFormValues = {
 };
 
 export const ProviderForm = ({ provider, onCancel, onOk }: ProviderFormProps) => {
+  const intl = useIntl();
+  const intlRef = useRef(intl);
+  intlRef.current = intl;
   const { modal } = App.useApp();
   const [form] = Form.useForm();
   const [confirmLoading, setConfirmLoading] = useState(false);
@@ -44,7 +48,10 @@ export const ProviderForm = ({ provider, onCancel, onOk }: ProviderFormProps) =>
         }
       } catch (err) {
         console.error("Failed to load provider types", err);
-        modal.error({ title: "加载服务商类型失败", content: getErrorMessage(err, "请求出错，请稍后重试") });
+        modal.error({
+          title: intlRef.current.formatMessage({ id: "dns.loadTypesFailed" }),
+          content: getErrorMessage(err, intlRef.current.formatMessage({ id: "login.requestFailed" })),
+        });
       } finally {
         setLoadingTypes(false);
       }
@@ -80,7 +87,10 @@ export const ProviderForm = ({ provider, onCancel, onOk }: ProviderFormProps) =>
           }
         } catch (err) {
           console.error("Failed to load provider details", err);
-          modal.error({ title: "加载服务商详情失败", content: getErrorMessage(err, "请求出错，请稍后重试") });
+          modal.error({
+            title: intlRef.current.formatMessage({ id: "dns.loadProviderFailed" }),
+            content: getErrorMessage(err, intlRef.current.formatMessage({ id: "login.requestFailed" })),
+          });
         }
       };
       fetchProvider();
@@ -132,8 +142,8 @@ export const ProviderForm = ({ provider, onCancel, onOk }: ProviderFormProps) =>
     } catch (error) {
       console.error(isEdit ? "修改DNS服务商失败:" : "创建DNS服务商失败:", error);
       modal.error({
-        title: isEdit ? "修改DNS服务商失败" : "创建DNS服务商失败",
-        content: getErrorMessage(error, "未知错误"),
+        title: isEdit ? intl.formatMessage({ id: "dns.editFailed" }) : intl.formatMessage({ id: "dns.createFailed" }),
+        content: getErrorMessage(error, intl.formatMessage({ id: "common.unknown" })),
       });
     } finally {
       setConfirmLoading(false);
@@ -145,7 +155,7 @@ export const ProviderForm = ({ provider, onCancel, onOk }: ProviderFormProps) =>
   return (
     <Modal
       open={true}
-      title={isEdit ? "修改DNS服务商" : "添加DNS服务商"}
+      title={isEdit ? intl.formatMessage({ id: "dns.editProvider" }) : intl.formatMessage({ id: "dns.addProviderTitle" })}
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={confirmLoading}
@@ -159,24 +169,33 @@ export const ProviderForm = ({ provider, onCancel, onOk }: ProviderFormProps) =>
           minTTL: 0,
         }}
       >
-        <Form.Item name="name" label="账号说明" rules={[{ required: true, message: "请输入账号说明" }, { max: 50 }]} extra="用来方便区分不同的账号。">
-          <Input placeholder="比如阿里云DNS" />
+        <Form.Item
+          name="name"
+          label={intl.formatMessage({ id: "dns.accountDescription" })}
+          rules={[{ required: true, message: intl.formatMessage({ id: "dns.enterAccountDescription" }) }, { max: 50 }]}
+          extra={intl.formatMessage({ id: "dns.accountDescriptionHelp" })}
+        >
+          <Input placeholder={intl.formatMessage({ id: "dns.accountPlaceholder" })} />
         </Form.Item>
 
-        <Form.Item name="type" label="服务商厂家" rules={[{ required: true, message: "请选择服务商厂家" }]}>
+        <Form.Item
+          name="type"
+          label={intl.formatMessage({ id: "dns.providerType" })}
+          rules={[{ required: true, message: intl.formatMessage({ id: "dns.chooseProviderType" }) }]}
+        >
           {isEdit ? (
             <Select disabled>
               {providerTypes.map((t) => (
                 <Option key={t.code} value={t.code}>
-                  {t.name}
+                  {hasPanelMessage(`dnsProviderType.${t.code}`) ? intl.formatMessage({ id: `dnsProviderType.${t.code}` }) : t.name}
                 </Option>
               ))}
             </Select>
           ) : (
-            <Select placeholder="选择服务商" loading={loadingTypes} onChange={handleTypeChange}>
+            <Select placeholder={intl.formatMessage({ id: "dns.chooseProvider" })} loading={loadingTypes} onChange={handleTypeChange}>
               {providerTypes.map((t) => (
                 <Option key={t.code} value={t.code}>
-                  {t.name}
+                  {hasPanelMessage(`dnsProviderType.${t.code}`) ? intl.formatMessage({ id: `dnsProviderType.${t.code}` }) : t.name}
                 </Option>
               ))}
             </Select>
@@ -190,14 +209,10 @@ export const ProviderForm = ({ provider, onCancel, onOk }: ProviderFormProps) =>
           items={[
             {
               key: "more",
-              label: "更多选项",
+              label: intl.formatMessage({ id: "settings.more" }),
               children: (
-                <Form.Item
-                  name="minTTL"
-                  label="最小TTL"
-                  extra="生成的DNS时可以使用的最小TTL，请根据你选择的服务商和你在服务商中的账号等级进行填写；不填写或者0表示默认。"
-                >
-                  <CompactField addonAfter="秒" block>
+                <Form.Item name="minTTL" label={intl.formatMessage({ id: "dns.minTTL" })} extra={intl.formatMessage({ id: "dns.minTTLHelp" })}>
+                  <CompactField addonAfter={intl.formatMessage({ id: "shared.seconds" })} block>
                     <InputNumber style={{ width: "100%" }} min={0} />
                   </CompactField>
                 </Form.Item>

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { request, useNavigate, useParams } from "@umijs/max";
+import { request, useIntl, useNavigate, useParams } from "@umijs/max";
 import { serverQueryKeys } from "@/queries/keys";
 import { getWafPolicySettings } from "@/services/servers";
 import type { FindEnabledHTTPFirewallPolicyResponse } from "@/pb/service_http_firewall_policy_pb";
@@ -19,118 +19,128 @@ const { TextArea } = Input;
 const { Panel } = Collapse;
 
 function WafBasicInfoForm({ form }: { form: FormInstance }) {
+  const intl = useIntl();
   const mode = Form.useWatch("mode", form);
 
   const modeHelp =
     {
-      defend: "执行正常的防御规则和相应动作。默认模式",
-      observe: "仅记录日志，不执行防御规则和相应动作。适用于测试新策略或监控攻击情况。",
-      bypass: "不执行任何规则，所有的请求都将会直接通过。",
+      defend: intl.formatMessage({ id: "waf.defendHelp" }),
+      observe: intl.formatMessage({ id: "waf.observeHelp" }),
+      bypass: intl.formatMessage({ id: "waf.bypassHelp" }),
     }[mode as string] || "";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
       {/* 1. Basic Settings (基础设置) */}
-      <Card title="基础设置" size="small" variant="borderless">
-        <Form.Item label="策略名称" name="name" rules={[{ required: true, message: "请输入策略名称" }]}>
-          <Input placeholder="输入WAF策略名称" maxLength={100} />
+      <Card title={intl.formatMessage({ id: "waf.basicSettings" })} size="small" variant="borderless">
+        <Form.Item
+          label={intl.formatMessage({ id: "waf.policyName" })}
+          name="name"
+          rules={[{ required: true, message: intl.formatMessage({ id: "waf.enterPolicyName" }) }]}
+        >
+          <Input placeholder={intl.formatMessage({ id: "waf.policyPlaceholder" })} maxLength={100} />
         </Form.Item>
-        <Form.Item label="模式" name="mode" rules={[{ required: true, message: "请选择模式" }]} help={modeHelp}>
+        <Form.Item
+          label={intl.formatMessage({ id: "waf.mode" })}
+          name="mode"
+          rules={[{ required: true, message: intl.formatMessage({ id: "waf.chooseMode" }) }]}
+          help={modeHelp}
+        >
           <Radio.Group>
-            <Radio value="defend">防御</Radio>
-            <Radio value="observe">观察</Radio>
-            <Radio value="bypass">放行</Radio>
+            <Radio value="defend">{intl.formatMessage({ id: "waf.defend" })}</Radio>
+            <Radio value="observe">{intl.formatMessage({ id: "waf.observe" })}</Radio>
+            <Radio value="bypass">{intl.formatMessage({ id: "waf.bypass" })}</Radio>
           </Radio.Group>
         </Form.Item>
       </Card>
 
       {/* 2. Action Configuration (动作配置) */}
-      <Card title="动作配置" size="small" variant="borderless">
+      <Card title={intl.formatMessage({ id: "waf.actionConfig" })} size="small" variant="borderless">
         <WafActionOptionsForm form={form} />
       </Card>
 
       {/* 3. Log Configuration (日志配置) */}
-      <Card title="日志配置" size="small" variant="borderless">
+      <Card title={intl.formatMessage({ id: "waf.logConfig" })} size="small" variant="borderless">
         <Form.Item
-          label="记录访问日志"
+          label={intl.formatMessage({ id: "waf.logAccess" })}
           name={["log", "isOn"]}
           valuePropName="checked"
-          help="选中后，总是记录WAF相关访问日志，即使服务中没有开启访问日志。"
+          help={intl.formatMessage({ id: "waf.logAccessHelp" })}
         >
           <Switch />
         </Form.Item>
         <Form.Item
-          label="记录请求体"
+          label={intl.formatMessage({ id: "waf.logBody" })}
           name={["log", "requestBody"]}
           valuePropName="checked"
-          help="选中后，表示在访问日志中记录匹配的请求内容。注意：此选项会明显增加访问日志占用空间，请谨慎开启。"
+          help={intl.formatMessage({ id: "waf.logBodyHelp" })}
         >
           <Switch />
         </Form.Item>
         <Form.Item
-          label="记录区域封禁"
+          label={intl.formatMessage({ id: "waf.logRegion" })}
           name={["log", "regionDenying"]}
           valuePropName="checked"
-          help="选中后，表示在访问日志中记录区域封禁（地区和省份）事件。"
+          help={intl.formatMessage({ id: "waf.logRegionHelp" })}
         >
           <Switch />
         </Form.Item>
       </Card>
 
       {/* 4. Region Block Settings (区域封禁设置) */}
-      <Card title="区域封禁设置" size="small" variant="borderless">
+      <Card title={intl.formatMessage({ id: "waf.regionConfig" })} size="small" variant="borderless">
         <Form.Item
-          label="国家/地区封禁提示"
+          label={intl.formatMessage({ id: "waf.countryBlockPage" })}
           name="denyCountryHTML"
-          help="当客户端所在区域被封禁时提示页面的HTML内容；不填则表示使用默认的提示内容；支持请求变量。"
+          help={intl.formatMessage({ id: "waf.blockPageHelp" })}
         >
           <TextArea rows={4} placeholder="Default: Access Denied" />
         </Form.Item>
         <Form.Item
-          label="省份封禁提示"
+          label={intl.formatMessage({ id: "waf.provinceBlockPage" })}
           name="denyProvinceHTML"
-          help="当客户端所在省份被封禁时提示页面的HTML内容；不填则表示使用默认的提示内容；支持请求变量。"
+          help={intl.formatMessage({ id: "waf.blockPageHelp" })}
         >
           <TextArea rows={4} placeholder="Default: Access Denied" />
         </Form.Item>
       </Card>
 
       {/* 5. General Configuration (基本配置) */}
-      <Card title="基本配置" size="small" variant="borderless">
-        <Form.Item label="启用当前策略" name="isOn" valuePropName="checked">
+      <Card title={intl.formatMessage({ id: "waf.generalConfig" })} size="small" variant="borderless">
+        <Form.Item label={intl.formatMessage({ id: "waf.enablePolicy" })} name="isOn" valuePropName="checked">
           <Switch />
         </Form.Item>
         <Form.Item
-          label="使用本机防火墙"
+          label={intl.formatMessage({ id: "waf.localFirewall" })}
           name="useLocalFirewall"
           valuePropName="checked"
-          help="开启后，可以在合适的时候自动使用系统自带防火墙进行防御；建议在每个边缘节点都安装nftables以提升封禁性能。"
+          help={intl.formatMessage({ id: "waf.localFirewallHelp" })}
         >
           <Switch />
         </Form.Item>
         <Form.Item
-          label="最多检查内容尺寸(字节)"
+          label={intl.formatMessage({ id: "waf.maxBodySize" })}
           name="maxRequestBodySize"
-          help="WAF能够分析的最大文件内容尺寸，0表示默认，默认为256KiB；此值越大，对应使用的系统内存越多，请谨慎修改。"
+          help={intl.formatMessage({ id: "waf.maxBodyHelp" })}
         >
-          <InputNumber style={{ width: "100%" }} min={0} placeholder="0表示使用默认值" />
+          <InputNumber style={{ width: "100%" }} min={0} placeholder={intl.formatMessage({ id: "waf.defaultBodySize" })} />
         </Form.Item>
-        <Form.Item label="描述" name="description">
+        <Form.Item label={intl.formatMessage({ id: "waf.description" })} name="description">
           <TextArea rows={2} />
         </Form.Item>
 
         <Collapse ghost>
-          <Panel header="SYN Flood防御配置" key="synflood">
-            <Form.Item label="启用" name={["synFlood", "isOn"]} valuePropName="checked">
+          <Panel header={intl.formatMessage({ id: "waf.synFlood" })} key="synflood">
+            <Form.Item label={intl.formatMessage({ id: "waf.enable" })} name={["synFlood", "isOn"]} valuePropName="checked">
               <Switch />
             </Form.Item>
-            <Form.Item label="最小尝试次数/分" name={["synFlood", "minAttempts"]} initialValue={10}>
+            <Form.Item label={intl.formatMessage({ id: "waf.minAttempts" })} name={["synFlood", "minAttempts"]} initialValue={10}>
               <InputNumber min={1} />
             </Form.Item>
-            <Form.Item label="拦截超时(秒)" name={["synFlood", "timeoutSeconds"]} initialValue={60}>
+            <Form.Item label={intl.formatMessage({ id: "waf.blockTimeout" })} name={["synFlood", "timeoutSeconds"]} initialValue={60}>
               <InputNumber min={1} />
             </Form.Item>
-            <Form.Item label="忽略本地IP" name={["synFlood", "ignoreLocal"]} valuePropName="checked">
+            <Form.Item label={intl.formatMessage({ id: "waf.ignoreLocalIp" })} name={["synFlood", "ignoreLocal"]} valuePropName="checked">
               <Switch />
             </Form.Item>
           </Panel>
@@ -142,6 +152,7 @@ function WafBasicInfoForm({ form }: { form: FormInstance }) {
 
 // WAF 策略
 export default function WafPolicySettings() {
+  const intl = useIntl();
   const { message } = App.useApp();
   const { policyId } = useParams<{ policyId: string }>();
   const query = useQuery<FindEnabledHTTPFirewallPolicyResponse>({
@@ -173,7 +184,7 @@ export default function WafPolicySettings() {
       navigate("/servers/waf/policies"); // 保存成功后跳转回列表页
     } catch (error) {
       console.error("Failed to save WAF policy settings:", error);
-      message.error(formatErrorMessage("保存WAF策略失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "waf.saveFailed" }), error));
     } finally {
       setSubmitting(false);
     }
@@ -184,9 +195,9 @@ export default function WafPolicySettings() {
       breadcrumb={buildPageBreadcrumb({
         pathname: getCurrentBreadcrumbPathname(),
         entityName: data?.httpFirewallPolicy?.name,
-        fallbackEntityLabel: "WAF策略",
+        fallbackEntityLabel: intl.formatMessage({ id: "waf.policy" }),
       })}
-      header={{ title: data?.httpFirewallPolicy?.name || "WAF策略设置" }}
+      header={{ title: data?.httpFirewallPolicy?.name || intl.formatMessage({ id: "waf.policySettings" }) }}
       loading={pageContainerLoading}
     >
       <Card>
@@ -205,13 +216,13 @@ export default function WafPolicySettings() {
             items={[
               {
                 key: "basic",
-                label: "基本信息",
+                label: intl.formatMessage({ id: "waf.basicInfo" }),
                 forceRender: true,
                 children: <WafBasicInfoForm form={form} />,
               },
               {
                 key: "inbound",
-                label: "入站规则",
+                label: intl.formatMessage({ id: "waf.inbound" }),
                 forceRender: true,
                 children: (
                   <>
@@ -223,7 +234,7 @@ export default function WafPolicySettings() {
               },
               {
                 key: "outbound",
-                label: "出站规则",
+                label: intl.formatMessage({ id: "waf.outbound" }),
                 forceRender: true,
                 children: (
                   <>
@@ -235,7 +246,7 @@ export default function WafPolicySettings() {
               },
               {
                 key: "region",
-                label: "区域屏蔽",
+                label: intl.formatMessage({ id: "waf.region" }),
                 forceRender: true,
                 children: (
                   <Form.Item name={["inbound", "region"]} noStyle>
@@ -245,13 +256,13 @@ export default function WafPolicySettings() {
               },
               {
                 key: "allowList",
-                label: "白名单",
+                label: intl.formatMessage({ id: "waf.allowList" }),
                 forceRender: true,
                 children: <WafIPListsForm type="white" form={form} lists={data?.publicIPLists ?? []} />,
               },
               {
                 key: "denyList",
-                label: "黑名单",
+                label: intl.formatMessage({ id: "waf.denyList" }),
                 forceRender: true,
                 children: <WafIPListsForm type="black" form={form} lists={data?.publicIPLists ?? []} />,
               },
@@ -266,10 +277,10 @@ export default function WafPolicySettings() {
                 if (data?.httpFirewallPolicy) form.setFieldsValue(buildWafPolicySettingsValues(data.httpFirewallPolicy));
               }}
             >
-              重置
+              {intl.formatMessage({ id: "waf.reset" })}
             </Button>
             <Button type="primary" onClick={() => form.submit()} loading={submiting}>
-              保存
+              {intl.formatMessage({ id: "waf.save" })}
             </Button>
           </FooterToolbar>
         </Form>

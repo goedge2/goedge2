@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIntl } from "@umijs/max";
 import { Button, Card, Empty, Select, Space, Spin, Tag, Typography, message } from "antd";
 
 import type { MessageRecipient } from "@/pb/models/model_message_recipient_pb";
@@ -19,12 +20,12 @@ function stringifyId(value?: bigint | number | string | null) {
   return value == null ? "" : String(value);
 }
 
-function buildRecipientLabel(recipient?: MessageRecipient) {
+function buildRecipientLabel(recipient: MessageRecipient | undefined, adminFallback: (id: string) => string) {
   if (!recipient) {
     return "";
   }
 
-  const adminName = recipient.admin?.fullname?.trim() || recipient.admin?.username?.trim() || `管理员 ${recipient.admin?.id ?? ""}`;
+  const adminName = recipient.admin?.fullname?.trim() || recipient.admin?.username?.trim() || adminFallback(stringifyId(recipient.admin?.id));
   const mediaName = recipient.messageMediaInstance?.name?.trim();
   const user = recipient.user?.trim();
 
@@ -36,6 +37,8 @@ function buildGroupLabel(group?: MessageRecipientGroup) {
 }
 
 export function ClusterMessageSettingsPanel({ clusterId }: ClusterMessageSettingsPanelProps) {
+  const intl = useIntl();
+  const adminFallback = (id: string) => intl.formatMessage({ id: "clusterMessages.adminFallback" }, { id });
   const [editedSelection, setEditedSelection] = useState<{ dataKey: string; recipientIds: string[]; groupIds: string[] }>();
   const [submitting, setSubmitting] = useState(false);
   const queryClient = useQueryClient();
@@ -79,11 +82,13 @@ export function ClusterMessageSettingsPanel({ clusterId }: ClusterMessageSetting
   const selectedGroupIds = editedSelection?.dataKey === receiverSelection.dataKey ? editedSelection.groupIds : receiverSelection.groupIds;
 
   const recipientOptions = (recipientsQuery.data?.messageRecipients ?? []).map((recipient) => ({
-    label: buildRecipientLabel(recipient) || `接收人 ${recipient.id}`,
+    label:
+      buildRecipientLabel(recipient, adminFallback) ||
+      intl.formatMessage({ id: "clusterMessages.recipientFallback" }, { id: stringifyId(recipient.id) }),
     value: stringifyId(recipient.id),
   }));
   const groupOptions = (groupsQuery.data?.messageRecipientGroups ?? []).map((group) => ({
-    label: buildGroupLabel(group) || `分组 ${group.id}`,
+    label: buildGroupLabel(group) || intl.formatMessage({ id: "clusterMessages.groupFallback" }, { id: stringifyId(group.id) }),
     value: stringifyId(group.id),
   }));
 
@@ -95,10 +100,10 @@ export function ClusterMessageSettingsPanel({ clusterId }: ClusterMessageSetting
         ...selectedGroupIds.map((id) => ({ type: "group" as const, id })),
       ]);
       await updateClusterMessageReceivers(payload);
-      message.success("消息通知已保存");
+      message.success(intl.formatMessage({ id: "clusterMessages.saved" }));
       await queryClient.invalidateQueries({ queryKey: clusterQueryKeys.messageReceivers(clusterId) });
     } catch (error) {
-      message.error(formatErrorMessage("保存消息通知失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "clusterMessages.saveFailed" }), error));
     } finally {
       setSubmitting(false);
     }
@@ -108,10 +113,10 @@ export function ClusterMessageSettingsPanel({ clusterId }: ClusterMessageSetting
 
   return (
     <Card
-      title="消息通知"
+      title={intl.formatMessage({ id: "clusterSettings.messages" })}
       extra={
         <Button type="primary" onClick={handleSave} loading={submitting}>
-          保存
+          {intl.formatMessage({ id: "common.save" })}
         </Button>
       }
     >
@@ -120,14 +125,14 @@ export function ClusterMessageSettingsPanel({ clusterId }: ClusterMessageSetting
       ) : (
         <Space direction="vertical" size={16} style={{ width: "100%" }}>
           <div>
-            <Typography.Title level={5}>接收人</Typography.Title>
+            <Typography.Title level={5}>{intl.formatMessage({ id: "page.recipients" })}</Typography.Title>
             <Select
               mode="multiple"
               allowClear
               showSearch
               optionFilterProp="label"
               style={{ width: "100%" }}
-              placeholder="选择消息接收人"
+              placeholder={intl.formatMessage({ id: "clusterMessages.selectRecipients" })}
               value={selectedRecipientIds}
               options={recipientOptions}
               onChange={(values) => setEditedSelection({ dataKey: receiverSelection.dataKey, recipientIds: values, groupIds: selectedGroupIds })}
@@ -135,14 +140,14 @@ export function ClusterMessageSettingsPanel({ clusterId }: ClusterMessageSetting
           </div>
 
           <div>
-            <Typography.Title level={5}>接收人分组</Typography.Title>
+            <Typography.Title level={5}>{intl.formatMessage({ id: "page.recipientGroups" })}</Typography.Title>
             <Select
               mode="multiple"
               allowClear
               showSearch
               optionFilterProp="label"
               style={{ width: "100%" }}
-              placeholder="选择接收人分组"
+              placeholder={intl.formatMessage({ id: "clusterMessages.selectGroups" })}
               value={selectedGroupIds}
               options={groupOptions}
               onChange={(values) => setEditedSelection({ dataKey: receiverSelection.dataKey, recipientIds: selectedRecipientIds, groupIds: values })}
@@ -150,14 +155,15 @@ export function ClusterMessageSettingsPanel({ clusterId }: ClusterMessageSetting
           </div>
 
           <div>
-            <Typography.Title level={5}>当前关联</Typography.Title>
+            <Typography.Title level={5}>{intl.formatMessage({ id: "clusterMessages.current" })}</Typography.Title>
             {currentReceivers.length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂时还没有关联接收人" />
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={intl.formatMessage({ id: "clusterMessages.empty" })} />
             ) : (
               <Space wrap>
                 {currentReceivers.map((receiver) => {
                   const key = stringifyId(receiver.id);
-                  const label = buildRecipientLabel(receiver.messageRecipient) || buildGroupLabel(receiver.messageRecipientGroup) || key;
+                  const label =
+                    buildRecipientLabel(receiver.messageRecipient, adminFallback) || buildGroupLabel(receiver.messageRecipientGroup) || key;
                   return <Tag key={key}>{label}</Tag>;
                 })}
               </Space>

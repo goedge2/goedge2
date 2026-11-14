@@ -1,4 +1,5 @@
 import { Form, Input } from "antd";
+import { useIntl } from "@umijs/max";
 import { useEffect, useMemo, useState } from "react";
 import { CustomFormItemProps } from "../utils";
 import type { HTTPRequestCond } from "../pb/models/model_config_shared_pb";
@@ -9,6 +10,7 @@ import { isEqual } from "lodash-es";
 
 // URL 扩展名条件
 export const CondUrlExtension = ({ value, onChange }: CustomFormItemProps<HTTPRequestCond>) => {
+  const intl = useIntl();
   const exts = useMemo(() => {
     if (value && value.value) {
       try {
@@ -38,14 +40,15 @@ export const CondUrlExtension = ({ value, onChange }: CustomFormItemProps<HTTPRe
   };
 
   return (
-    <Form.Item required label="扩展名列表" help="扩展名需要包含点（.）符号，例如.jpg、.png之类；多个扩展名用逗号分割。">
-      <MultiTagsInput value={exts} addTag="添加扩展名" splitTags={/[, ]+/} onChange={handleChange} />
+    <Form.Item required label={intl.formatMessage({ id: "condition.extensionList" })} help={intl.formatMessage({ id: "condition.extensionHelp" })}>
+      <MultiTagsInput value={exts} addTag={intl.formatMessage({ id: "condition.addExtension" })} splitTags={/[, ]+/} onChange={handleChange} />
     </Form.Item>
   );
 };
 
 // 首页
 export const CondUrlEqIndex = ({ value, onChange }: CustomFormItemProps<HTTPRequestCond>) => {
+  const intl = useIntl();
   useEffect(() => {
     const cond = {
       ...value,
@@ -60,7 +63,7 @@ export const CondUrlEqIndex = ({ value, onChange }: CustomFormItemProps<HTTPRequ
   }, [onChange, value]);
 
   return (
-    <Form.Item required label="URL完整路径" help="检查URL路径是为/，不需要带域名。">
+    <Form.Item required label={intl.formatMessage({ id: "condition.urlPath" })} help={intl.formatMessage({ id: "condition.urlIndexHelp" })}>
       <Input value="/" disabled />
     </Form.Item>
   );
@@ -68,6 +71,7 @@ export const CondUrlEqIndex = ({ value, onChange }: CustomFormItemProps<HTTPRequ
 
 // 全站
 export const CondUrlAll = ({ value, onChange }: CustomFormItemProps<HTTPRequestCond>) => {
+  const intl = useIntl();
   useEffect(() => {
     const cond = {
       ...value,
@@ -82,7 +86,7 @@ export const CondUrlAll = ({ value, onChange }: CustomFormItemProps<HTTPRequestC
   }, [onChange, value]);
 
   return (
-    <Form.Item required label="URL完整路径" help="支持全站所有URL。">
+    <Form.Item required label={intl.formatMessage({ id: "condition.urlPath" })} help={intl.formatMessage({ id: "condition.urlAllHelp" })}>
       <Input value="/" disabled />
     </Form.Item>
   );
@@ -90,6 +94,7 @@ export const CondUrlAll = ({ value, onChange }: CustomFormItemProps<HTTPRequestC
 
 // URL目录前缀
 export const CondUrlPrefix = ({ value, onChange }: CustomFormItemProps<HTTPRequestCond>) => {
+  const intl = useIntl();
   const [prefix, setPrefix] = useState(value?.value);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -110,7 +115,7 @@ export const CondUrlPrefix = ({ value, onChange }: CustomFormItemProps<HTTPReque
   };
 
   return (
-    <Form.Item required label="URL目录前缀" help="URL前缀，有此前缀的URL都将会被匹配，通常以/开头，比如/static、/images，不需要带域名。">
+    <Form.Item required label={intl.formatMessage({ id: "condition.urlPrefix" })} help={intl.formatMessage({ id: "condition.urlPrefixHelp" })}>
       <Input value={prefix} onChange={handleInputChange} onBlur={handleInputConfirm} onPressEnter={handleInputConfirm} />
     </Form.Item>
   );
@@ -118,6 +123,7 @@ export const CondUrlPrefix = ({ value, onChange }: CustomFormItemProps<HTTPReque
 
 // URL完整路径
 export const CondUrlEq = ({ value, onChange }: CustomFormItemProps<HTTPRequestCond>) => {
+  const intl = useIntl();
   const [prefix, setPrefix] = useState(value?.value);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -138,7 +144,7 @@ export const CondUrlEq = ({ value, onChange }: CustomFormItemProps<HTTPRequestCo
   };
 
   return (
-    <Form.Item required label="URL完整路径" help="完整的URL路径，通常以/开头，比如/static/ui.js，不需要带域名。">
+    <Form.Item required label={intl.formatMessage({ id: "condition.urlPath" })} help={intl.formatMessage({ id: "condition.urlEqHelp" })}>
       <Input value={prefix} onChange={handleInputChange} onBlur={handleInputConfirm} onPressEnter={handleInputConfirm} />
     </Form.Item>
   );
@@ -146,6 +152,7 @@ export const CondUrlEq = ({ value, onChange }: CustomFormItemProps<HTTPRequestCo
 
 // URL通配符
 export const CondUrlWildcardMatch = ({ value, onChange }: CustomFormItemProps<HTTPRequestCond>) => {
+  const intl = useIntl();
   const [prefix, setPrefix] = useState(value?.value);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -166,7 +173,7 @@ export const CondUrlWildcardMatch = ({ value, onChange }: CustomFormItemProps<HT
   };
 
   return (
-    <Form.Item required label="通配符" help="匹配URL的通配符，用星号（*）表示任意字符，比如(/images/*.png、/static/*)，不需要带域名。">
+    <Form.Item required label={intl.formatMessage({ id: "condition.wildcard" })} help={intl.formatMessage({ id: "condition.wildcardHelp" })}>
       <Input value={prefix} onChange={handleInputChange} onBlur={handleInputConfirm} onPressEnter={handleInputConfirm} />
     </Form.Item>
   );
@@ -174,6 +181,7 @@ export const CondUrlWildcardMatch = ({ value, onChange }: CustomFormItemProps<HT
 
 // URL正则表达式
 export const CondUrlRegexp = ({ value, onChange }: CustomFormItemProps<HTTPRequestCond>) => {
+  const intl = useIntl();
   const [prefix, setPrefix] = useState(value?.value);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -194,7 +202,7 @@ export const CondUrlRegexp = ({ value, onChange }: CustomFormItemProps<HTTPReque
   };
 
   return (
-    <Form.Item required label="正则表达式 " help="匹配URL的正则表达式，比如^/static/(.*).js$，不需要带域名。">
+    <Form.Item required label={intl.formatMessage({ id: "shared.regexp" })} help={intl.formatMessage({ id: "condition.regexpHelp" })}>
       <Input value={prefix} onChange={handleInputChange} onBlur={handleInputConfirm} onPressEnter={handleInputConfirm} />
     </Form.Item>
   );

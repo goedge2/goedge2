@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { request, useLocation, useNavigate, useParams } from "@umijs/max";
+import { request, useIntl, useLocation, useNavigate, useParams } from "@umijs/max";
 import { CheckCircleFilled, CopyOutlined, PauseCircleFilled } from "@ant-design/icons";
 import { serverQueryKeys } from "@/queries/keys";
 import { getServerSettings } from "@/services/servers";
@@ -62,35 +62,37 @@ const cardStyles = {
 
 // 源站列表管理控制
 const OriginsManager: React.FC<CustomFormItemProps<Origin[]>> = ({ value: origins, onChange }) => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const [form] = Form.useForm();
   const [showPopup, setShowPopup] = useState(false);
   const [confirmLoading, setConfirmLoading] = useState(false);
 
   const originColumns: TableProps<Origin>["columns"] = [
     {
-      title: "源站地址",
+      title: text("serverSettings.originAddress"),
       key: "addr",
       render: (_, origin) => `${origin.addr?.protocol}://${origin.addr?.host}:${origin.addr?.portRange}`,
     },
     {
-      title: "权重",
+      title: text("serverSettings.weight"),
       dataIndex: "weight",
     },
     {
-      title: "状态",
+      title: text("common.status"),
       dataIndex: "isOn",
       render: (isOn) => (
         <Tag color={isOn ? "success" : "error"} variant="filled" icon={isOn ? <CheckCircleFilled /> : <PauseCircleFilled />}>
-          {isOn ? "已启用" : "已停用"}
+          {text(isOn ? "common.enabled" : "common.disabled")}
         </Tag>
       ),
     },
     {
-      title: "操作",
+      title: text("common.actions"),
       key: "action",
       render: (_, origin) => (
         <Space size="middle">
-          <a onClick={() => createPopup(origin)}>修改</a>
+          <a onClick={() => createPopup(origin)}>{text("common.edit")}</a>
           <a
             style={{ color: origin.isOn ? "var(--ant-color-error)" : "var(--ant-color-success)" }}
             onClick={(e) => {
@@ -106,10 +108,10 @@ const OriginsManager: React.FC<CustomFormItemProps<Origin[]>> = ({ value: origin
                 : e.preventDefault();
             }}
           >
-            {origin.isOn ? "停用" : "启用"}
+            {text(origin.isOn ? "serverSettings.stop" : "common.enable")}
           </a>
-          <Popconfirm title="确定删除吗？" onConfirm={() => onChange?.(origins?.filter((o) => o.id !== origin.id))}>
-            <a>删除</a>
+          <Popconfirm title={text("serverSettings.deleteConfirm")} onConfirm={() => onChange?.(origins?.filter((o) => o.id !== origin.id))}>
+            <a>{text("common.delete")}</a>
           </Popconfirm>
         </Space>
       ),
@@ -153,12 +155,12 @@ const OriginsManager: React.FC<CustomFormItemProps<Origin[]>> = ({ value: origin
   return (
     <>
       <Space style={{ marginBottom: 10 }}>
-        <Button onClick={() => createPopup()}>添加源站</Button>
+        <Button onClick={() => createPopup()}>{text("serverSettings.addOrigin")}</Button>
       </Space>
       <Table<Origin> columns={originColumns} dataSource={origins} size="small" rowKey={(origin) => origin.id} pagination={false} />
       {showPopup ? (
         <Modal
-          title={form.getFieldValue("id") ? "修改源站" : "添加源站"}
+          title={text(form.getFieldValue("id") ? "serverSettings.editOrigin" : "serverSettings.addOrigin")}
           open={true}
           onCancel={() => setShowPopup(false)}
           onOk={handleOriginSave}
@@ -182,6 +184,8 @@ const OriginsManager: React.FC<CustomFormItemProps<Origin[]>> = ({ value: origin
 };
 
 const BasicSettings = ({ form }: { form: FormInstance<Server> }) => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const isHTTPEnabled = Form.useWatch(["http", "isOn"], form);
   const isHTTPSEnabled = Form.useWatch(["https", "isOn"], form);
   const httpsValue = Form.useWatch("https", form);
@@ -215,78 +219,93 @@ const BasicSettings = ({ form }: { form: FormInstance<Server> }) => {
 
     try {
       await navigator.clipboard.writeText(cname);
-      message.success("CNAME已复制到剪贴板");
+      message.success(text("serverSettings.cnameCopied"));
     } catch (error) {
-      message.error(formatErrorMessage("复制CNAME失败", error));
+      message.error(formatErrorMessage(text("serverSettings.copyCnameFailed"), error));
     }
   };
 
   return (
     <>
       {userId > 0 ? (
-        <Form.Item label="所属用户">
+        <Form.Item label={text("serverSettings.owner")}>
           <span>
             {form.getFieldValue(["user", "fullname"])}({form.getFieldValue(["user", "username"])})
           </span>
         </Form.Item>
       ) : null}
 
-      <Card title="基本设置" variant="borderless" size="small" styles={cardStyles}>
-        <Form.Item<Server> label="网站名称" name="name" required>
+      <Card title={text("serverSettings.basic")} variant="borderless" size="small" styles={cardStyles}>
+        <Form.Item<Server> label={text("common.websiteName")} name="name" required>
           <Input />
         </Form.Item>
-        <Form.Item<Server>
-          required
-          label="域名"
-          name="serverNames"
-          help="每行一个域名，比如example.com、www.example.com，不要包含http://或https://或端口号；也可以使用泛域名，比如*.example.com。"
-        >
+        <Form.Item<Server> required label={text("entity.domain")} name="serverNames" help={text("serverSettings.domainHelp")}>
           <MultiLineArrayTextArea autoSize={{ minRows: 2, maxRows: 5 }} />
         </Form.Item>
-        <Form.Item label="网站分组" name="serverGroupIds" help="一个网站可以加入多个分组。">
+        <Form.Item label={text("menu.servers.groups")} name="serverGroupIds" help={text("serverSettings.groupsHelp")}>
           <ServerGroupSelector mode="multiple" userId={String(groupUserId || 0)} />
         </Form.Item>
       </Card>
 
       <Divider />
 
-      <Card title="HTTP设置" variant="borderless" size="small" styles={cardStyles}>
-        <Form.Item label="启用HTTP" name={["http", "isOn"]} valuePropName="checked" help="如果关闭，网站将无法使用http访问">
+      <Card title={text("serverSettings.http")} variant="borderless" size="small" styles={cardStyles}>
+        <Form.Item
+          label={text("serverSettings.enableHttp")}
+          name={["http", "isOn"]}
+          valuePropName="checked"
+          help={text("serverSettings.enableHttpHelp")}
+        >
           <Switch />
         </Form.Item>
         <Form.Item
-          label="绑定端口"
+          label={text("serverSettings.listenPorts")}
           dependencies={[["http", "isOn"]]}
           name={["http", "listen"]}
           hidden={!isHTTPEnabled}
-          help="输入后按回车添加，可粘贴多个端口。"
+          help={text("serverSettings.listenPortsHelp")}
         >
           <MultiListenPortInput protocol="http" />
         </Form.Item>
-        <Form.Item label="自动跳转到HTTPS" name={["web", "redirectToHTTPS", "isOn"]} valuePropName="checked" hidden={!isHTTPEnabled}>
+        <Form.Item
+          label={text("serverSettings.redirectHttps")}
+          name={["web", "redirectToHTTPS", "isOn"]}
+          valuePropName="checked"
+          hidden={!isHTTPEnabled}
+        >
           <Switch />
         </Form.Item>
       </Card>
 
       <Divider />
 
-      <Card title="HTTPS设置" variant="borderless" size="small" styles={cardStyles}>
-        <Form.Item label="启用HTTPS" name={["https", "isOn"]} valuePropName="checked" help="如果关闭，网站将无法使用https访问">
+      <Card title={text("serverSettings.https")} variant="borderless" size="small" styles={cardStyles}>
+        <Form.Item
+          label={text("serverSettings.enableHttps")}
+          name={["https", "isOn"]}
+          valuePropName="checked"
+          help={text("serverSettings.enableHttpsHelp")}
+        >
           <Switch />
         </Form.Item>
         <Form.Item name={["https", "sslPolicy", "id"]} hidden>
           <Input />
         </Form.Item>
-        <Form.Item label="绑定端口" name={["https", "listen"]} hidden={!isHTTPSEnabled} help="输入后按回车添加，可粘贴多个端口。">
+        <Form.Item
+          label={text("serverSettings.listenPorts")}
+          name={["https", "listen"]}
+          hidden={!isHTTPSEnabled}
+          help={text("serverSettings.listenPortsHelp")}
+        >
           <MultiListenPortInput protocol="https" />
         </Form.Item>
-        <Form.Item label="设置证书" hidden={!isHTTPSEnabled} name={["https", "sslPolicy", "certs"]}>
+        <Form.Item label={text("serverSettings.certificate")} hidden={!isHTTPSEnabled} name={["https", "sslPolicy", "certs"]}>
           <CertsSelector />
         </Form.Item>
-        <Form.Item label="HTTPS增强" hidden={!isHTTPSEnabled} help="选中表示启用对应能力">
+        <Form.Item label={text("serverSettings.httpsEnhancements")} hidden={!isHTTPSEnabled} help={text("serverSettings.enhancementsHelp")}>
           <Space size="large" wrap>
             <Space size="small">
-              <span>TLS最低版本</span>
+              <span>{text("serverSettings.minTls")}</span>
               <Form.Item name={["https", "sslPolicy", "minVersion"]} noStyle>
                 <Select
                   options={[{ value: "TLS 1.0" }, { value: "TLS 1.1" }, { value: "TLS 1.2" }, { value: "TLS 1.3" }]}
@@ -296,7 +315,7 @@ const BasicSettings = ({ form }: { form: FormInstance<Server> }) => {
               </Form.Item>
             </Space>
             <Space size="small">
-              <span>启用HTTP/2</span>
+              <span>{text("serverSettings.enableHttp2")}</span>
               <Form.Item name={["https", "sslPolicy", "http2Enabled"]} valuePropName="checked" noStyle>
                 <Switch />
               </Form.Item>
@@ -313,36 +332,38 @@ const BasicSettings = ({ form }: { form: FormInstance<Server> }) => {
 
       <Divider />
 
-      <Card title="源站设置" variant="borderless" size="small" styles={cardStyles}>
+      <Card title={text("serverSettings.origin")} variant="borderless" size="small" styles={cardStyles}>
         <Form.Item name={["reverseProxy", "id"]} hidden>
           <Input />
         </Form.Item>
-        <Form.Item label="主要源站" name={["reverseProxy", "primaryOrigins"]}>
+        <Form.Item label={text("serverSettings.primaryOrigin")} name={["reverseProxy", "primaryOrigins"]}>
           <OriginsManager />
         </Form.Item>
-        <Form.Item label="备用源站" name={["reverseProxy", "backupOrigins"]}>
+        <Form.Item label={text("serverSettings.backupOrigin")} name={["reverseProxy", "backupOrigins"]}>
           <OriginsManager />
         </Form.Item>
       </Card>
 
       <Divider />
 
-      <Form.Item label="当前网站CNAME" help="你需要为你的每个网站域名设置一个CNAME解析，值为上面内容。">
+      <Form.Item label={text("serverSettings.cname")} help={text("serverSettings.cnameHelp")}>
         <Space size="small">
           <span>{form.getFieldValue("cname")}</span>
-          <Tooltip title="复制CNAME">
+          <Tooltip title={text("serverSettings.copyCname")}>
             <Button icon={<CopyOutlined />} type="text" onClick={() => void copyCNAME()} disabled={!form.getFieldValue("cname")} />
           </Tooltip>
         </Space>
       </Form.Item>
-      <Form.Item label="创建时间">{dayjs.unix(form.getFieldValue("createdAt")).format("YYYY-MM-DD HH:mm:ss")}</Form.Item>
-      <Form.Item label="启用当前网站" name="isOn" valuePropName="checked" help="可以使用此选项整体关闭当前网站。">
+      <Form.Item label={text("common.createdAt")}>{dayjs.unix(form.getFieldValue("createdAt")).format("YYYY-MM-DD HH:mm:ss")}</Form.Item>
+      <Form.Item label={text("serverSettings.enableSite")} name="isOn" valuePropName="checked" help={text("serverSettings.enableSiteHelp")}>
         <Switch />
       </Form.Item>
     </>
   );
 };
 const OriginSettings = ({ form }: { form: FormInstance<Server> }) => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const isReverseProxyEnabled = Form.useWatch(["reverseProxy", "isOn"], form);
   const requestHostType = Form.useWatch(["reverseProxy", "requestHostType"], form);
 
@@ -350,62 +371,67 @@ const OriginSettings = ({ form }: { form: FormInstance<Server> }) => {
 
   return (
     <>
-      <Card title="基础设置" variant="borderless" size="small" styles={cardStyles}>
-        <Form.Item label="启用源站" name={["reverseProxy", "isOn"]} valuePropName="checked" help="启用后，源站和回源设置才会生效。">
+      <Card title={text("serverSettings.basic")} variant="borderless" size="small" styles={cardStyles}>
+        <Form.Item
+          label={text("serverSettings.originEnable")}
+          name={["reverseProxy", "isOn"]}
+          valuePropName="checked"
+          help={text("serverSettings.originEnableHelp")}
+        >
           <Switch />
         </Form.Item>
-        <Form.Item label="调度算法" name={["reverseProxy", "scheduling", "code"]}>
+        <Form.Item label={text("serverSettings.algorithm")} name={["reverseProxy", "scheduling", "code"]}>
           <Radio.Group>
-            <Radio value="random">Random随机算法</Radio>
-            <Radio value="hash">Hash算法</Radio>
+            <Radio value="random">{text("serverSettings.random")}</Radio>
+            <Radio value="hash">{text("serverSettings.hash")}</Radio>
           </Radio.Group>
         </Form.Item>
         <Form.Item
-          label="回源主机名"
+          label={text("serverSettings.requestHost")}
           hidden={!isReverseProxyEnabled}
           name={["reverseProxy", "requestHostType"]}
-          help="请求源站时的主机名（Host），用于修改源站接收到的域名 ，自定义Host内容中支持请求变量。"
+          help={text("serverSettings.requestHostHelp")}
         >
           <Radio.Group>
-            <Radio value={0}>跟随CDN域名</Radio>
-            <Radio value={1}>跟随源站</Radio>
-            <Radio value={2}>自定义</Radio>
+            <Radio value={0}>{text("serverSettings.followDomain")}</Radio>
+            <Radio value={1}>{text("serverSettings.followOrigin")}</Radio>
+            <Radio value={2}>{text("serverSettings.custom")}</Radio>
           </Radio.Group>
         </Form.Item>
         <Form.Item
-          label="自定义主机名"
+          label={text("serverSettings.customHost")}
           hidden={!isReverseProxyEnabled || requestHostType !== 2}
           name={["reverseProxy", "requestHost"]}
-          help="比如 example.com"
+          help={text("serverSettings.customHostHelp")}
         >
           <Input />
         </Form.Item>
         <Form.Item
-          label="回源主机名移除端口"
+          label={text("serverSettings.removePort")}
           hidden={!isReverseProxyEnabled}
           name={["reverseProxy", "requestHostExcludingPort"]}
           valuePropName="checked"
-          help="选中后表示移除回源主机名中的端口部分。"
+          help={text("serverSettings.removePortHelp")}
         >
           <Switch />
         </Form.Item>
       </Card>
       <div hidden={!isReverseProxyEnabled}>
         <Divider />
-        <Card title="请求处理" variant="borderless" size="small" styles={cardStyles}>
+        <Card title={text("serverSettings.requestHandling")} variant="borderless" size="small" styles={cardStyles}>
           <Form.Item
-            label="回源跟随"
+            label={text("serverSettings.followRedirects")}
             name={["reverseProxy", "followRedirects"]}
             valuePropName="checked"
-            help="自动读取源站跳转后的网页内容，而不是将跳转响应返回给客户端。"
+            help={text("serverSettings.followRedirectsHelp")}
           >
             <Switch />
           </Form.Item>
           <Form.Item
-            label="自动添加请求头"
+            label={text("serverSettings.addHeaders")}
             hidden={!isReverseProxyEnabled}
             name={["reverseProxy", "addHeaders"]}
-            help="选中后，会自动向源站请求添加这些报头，以便于源站获取客户端信息。"
+            help={text("serverSettings.addHeadersHelp")}
           >
             <Checkbox.Group>
               <Checkbox value="X-Real-IP">X-Real-IP</Checkbox>
@@ -416,69 +442,72 @@ const OriginSettings = ({ form }: { form: FormInstance<Server> }) => {
             </Checkbox.Group>
           </Form.Item>
           <Form.Item
-            label="请求URI (Request URI)"
+            label={text("serverSettings.requestUri")}
             hidden={!isReverseProxyEnabled}
             name={["reverseProxy", "requestURI"]}
-            help='${requestURI}为完整的请求URI，可以使用类似于"${requestURI}?arg1=value1&arg2=value2"的形式添加你的参数。'
+            help={intl.formatMessage(
+              { id: "serverSettings.requestUriHelp" },
+              { uri: "${requestURI}", example: "${requestURI}?arg1=value1&arg2=value2" },
+            )}
           >
             <Input placeholder="${requestURI}" />
           </Form.Item>
           <Form.Item
-            label="去除URL前缀(StripPrefix)"
+            label={text("serverSettings.stripPrefix")}
             hidden={!isReverseProxyEnabled}
             name={["reverseProxy", "stripPrefix"]}
-            help="可以把请求的路径部分前缀去除后再查找文件，比如把 /web/app/index.html 去除前缀 /web 后就变成 /app/index.html。 "
+            help={text("serverSettings.stripPrefixHelp")}
           >
             <Input placeholder="/PREFIX" />
           </Form.Item>
           <Form.Item
-            label="自动刷新缓存区(AutoFlush)"
+            label={text("serverSettings.autoFlush")}
             hidden={!isReverseProxyEnabled}
             name={["reverseProxy", "autoFlush"]}
             valuePropName="checked"
-            help="开启后将自动刷新缓冲区数据到客户端，在类似于SSE(server-sent events)等场景下很有用。"
+            help={text("serverSettings.autoFlushHelp")}
           >
             <Switch />
           </Form.Item>
           <Form.Item
-            label="自动重试50X"
+            label={text("serverSettings.retry50x")}
             hidden={!isReverseProxyEnabled}
             name={["reverseProxy", "retry50X"]}
             valuePropName="checked"
-            help="选中后，表示当源站返回状态码为50X（比如502、504等）时，自动重试其他源站。"
+            help={text("serverSettings.retry50xHelp")}
           >
             <Switch />
           </Form.Item>
           <Form.Item
-            label="自动重试40X"
+            label={text("serverSettings.retry40x")}
             hidden={!isReverseProxyEnabled}
             name={["reverseProxy", "retry40X"]}
             valuePropName="checked"
-            help="选中后，表示当源站返回状态码为40X（403或404）时，自动重试其他源站。"
+            help={text("serverSettings.retry40xHelp")}
           >
             <Switch />
           </Form.Item>
         </Card>
         <Divider />
-        <Card title="连接与超时" variant="borderless" size="small" styles={cardStyles}>
+        <Card title={text("serverSettings.connection")} variant="borderless" size="small" styles={cardStyles}>
           <Form.Item
             label="PROXY Protocol"
             name={["reverseProxy", "proxyProtocol", "isOn"]}
             valuePropName="checked"
-            help="连接源站时先发送客户端地址信息；请确认源站支持 PROXY Protocol 后再启用。"
+            help={text("serverSettings.proxyHelp")}
           >
             <Switch />
           </Form.Item>
           <Form.Item
-            label="PROXY Protocol 版本"
+            label={text("serverSettings.proxyVersion")}
             name={["reverseProxy", "proxyProtocol", "version"]}
             hidden={!proxyProtocolEnabled}
-            help="版本 1 使用文本格式，版本 2 使用二进制格式。"
+            help={text("serverSettings.proxyVersionHelp")}
           >
             <Radio.Group
               options={[
-                { value: 1, label: "版本 1" },
-                { value: 2, label: "版本 2" },
+                { value: 1, label: intl.formatMessage({ id: "serverSettings.version" }, { number: 1 }) },
+                { value: 2, label: intl.formatMessage({ id: "serverSettings.version" }, { number: 2 }) },
               ]}
             />
           </Form.Item>
@@ -489,11 +518,13 @@ const OriginSettings = ({ form }: { form: FormInstance<Server> }) => {
   );
 };
 const SecuritySettings = ({ form }: { form: FormInstance<Server> }) => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const isWafEnabled = Form.useWatch(["web", "firewallRef", "isOn"], form);
 
   return (
     <>
-      <Card title="5秒盾" variant="borderless" size="small" styles={cardStyles}>
+      <Card title={text("serverSettings.uam")} variant="borderless" size="small" styles={cardStyles}>
         <Form.Item name={["web", "uam"]} noStyle>
           <UAMFormInput />
         </Form.Item>
@@ -501,7 +532,7 @@ const SecuritySettings = ({ form }: { form: FormInstance<Server> }) => {
 
       <Divider />
 
-      <Card title="无感CC防护" variant="borderless" size="small" styles={cardStyles}>
+      <Card title={text("serverSettings.cc")} variant="borderless" size="small" styles={cardStyles}>
         <Form.Item name={["web", "cc"]} noStyle>
           <CCFormInput />
         </Form.Item>
@@ -509,9 +540,9 @@ const SecuritySettings = ({ form }: { form: FormInstance<Server> }) => {
 
       <Divider />
 
-      <Card title="Web防火墙 (WAF)" variant="borderless" size="small" styles={cardStyles}>
-        <Form.Item label="全局WAF策略" help="当前网站所在集群的设置。">
-          "{form.getFieldValue(["httpFirewallPolicy", "name"])}"WAF策略
+      <Card title={text("serverSettings.webWaf")} variant="borderless" size="small" styles={cardStyles}>
+        <Form.Item label={text("serverSettings.globalWaf")} help={text("serverSettings.globalWafHelp")}>
+          {intl.formatMessage({ id: "serverSettings.wafPolicy" }, { name: form.getFieldValue(["httpFirewallPolicy", "name"]) || "" })}
         </Form.Item>
         {/* WAF开关与配置 */}
         <Form.Item name={["web", "firewallRef"]} noStyle>
@@ -526,6 +557,8 @@ const SecuritySettings = ({ form }: { form: FormInstance<Server> }) => {
   );
 };
 const CacheSettings = ({ form }: { form: FormInstance<Server> }) => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const isCacheEnabled = Form.useWatch(["web", "cache", "isOn"], form);
   const isPurgeEnabled = Form.useWatch(["web", "cache", "purgeIsOn"], form);
   const purgeKeyValue = Form.useWatch(["web", "cache", "purgeKey"], form);
@@ -537,42 +570,42 @@ const CacheSettings = ({ form }: { form: FormInstance<Server> }) => {
 
   return (
     <>
-      <Form.Item label="启用缓存" name={["web", "cache", "isOn"]} valuePropName="checked" help="">
+      <Form.Item label={text("serverSettings.cacheEnable")} name={["web", "cache", "isOn"]} valuePropName="checked" help="">
         <Switch />
       </Form.Item>
       <Form.Item
-        label="添加X-Cache报头"
+        label={text("serverSettings.xCache")}
         hidden={!isCacheEnabled}
         name={["web", "cache", "addStatusHeader"]}
         valuePropName="checked"
-        help="选中后自动在响应报头中增加X-Cache: BYPASS|MISS|HIT|PURGE"
+        help={text("serverSettings.xCacheHelp")}
       >
         <Switch />
       </Form.Item>
       <Form.Item
-        label="添加Age Header"
+        label={text("serverSettings.age")}
         hidden={!isCacheEnabled}
         name={["web", "cache", "addAgeHeader"]}
         valuePropName="checked"
-        help="选中后自动在响应Header中增加Age: [存活时间秒数]。"
+        help={text("serverSettings.ageHelp")}
       >
         <Switch />
       </Form.Item>
       <Form.Item
-        label="按源站 Cache-Control 自动缓存"
+        label={text("serverSettings.cacheControl")}
         hidden={!isCacheEnabled}
         name={["web", "cache", "enableCacheControl"]}
         valuePropName="checked"
-        help="默认开启。仅在未匹配缓存规则时，按源站 private/no-store/no-cache 和 s-maxage/max-age 决定是否缓存及有效期；已有缓存规则优先。"
+        help={text("serverSettings.cacheControlHelp")}
       >
         <Switch />
       </Form.Item>
       <Form.Item
-        label="允许PURGE"
+        label={text("serverSettings.purge")}
         hidden={!isCacheEnabled}
         name={["web", "cache", "purgeIsOn"]}
         valuePropName="checked"
-        help="允许使用PURGE方法清除某个URL缓存。"
+        help={text("serverSettings.purgeHelp")}
       >
         <Switch />
       </Form.Item>
@@ -582,9 +615,8 @@ const CacheSettings = ({ form }: { form: FormInstance<Server> }) => {
         name={["web", "cache", "purgeKey"]}
         help={
           <>
-            [<a onClick={generatePurgeKey}>随机生成</a>
-            ]。需要在PURGE方法调用时加入 Header <code>X-Edge-Purge-Key: {purgeKeyValue}</code>
-            。只能包含字符、数字、下划线。
+            [<a onClick={generatePurgeKey}>{text("serverSettings.generate")}</a>]{" "}
+            {intl.formatMessage({ id: "serverSettings.purgeKeyHelp" }, { header: `X-Edge-Purge-Key: ${purgeKeyValue || ""}` })}
           </>
         }
       >
@@ -592,24 +624,26 @@ const CacheSettings = ({ form }: { form: FormInstance<Server> }) => {
       </Form.Item>
 
       <Form.Item
-        label="禁用全局缓存条件"
+        label={text("serverSettings.disableGlobalCache")}
         hidden={!isCacheEnabled}
         name={["web", "cache", "disablePolicyRefs"]}
         valuePropName="checked"
-        help="选中后禁用系统全局缓存策略中定义的默认缓存条件，仅使用本网站设定的缓存条件。"
+        help={text("serverSettings.disableGlobalCacheHelp")}
       >
         <Switch />
       </Form.Item>
 
       <Divider />
 
-      <Form.Item label="缓存条件" hidden={!isCacheEnabled} name={["web", "cache", "cacheRefs"]} help="">
+      <Form.Item label={text("serverSettings.cacheConditions")} hidden={!isCacheEnabled} name={["web", "cache", "cacheRefs"]} help="">
         <CacheRefsInput />
       </Form.Item>
     </>
   );
 };
 const AdvancedSettings = ({ form }: { form: FormInstance<Server> }) => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const isAccessLogEnabled = Form.useWatch(["web", "accessLog", "isOn"], form);
 
   const accessLogChanged = (checked: boolean) => {
@@ -641,26 +675,31 @@ const AdvancedSettings = ({ form }: { form: FormInstance<Server> }) => {
 
       <Divider />
 
-      <Card title="访问日志" variant="borderless" size="small" styles={cardStyles}>
-        <Form.Item label="启用访问日志" name={["web", "accessLog", "isOn"]} valuePropName="checked">
+      <Card title={text("menu.servers.accessLogs")} variant="borderless" size="small" styles={cardStyles}>
+        <Form.Item label={text("serverSettings.accessLogEnable")} name={["web", "accessLog", "isOn"]} valuePropName="checked">
           <Switch onChange={accessLogChanged} />
         </Form.Item>
-        <Form.Item label="基础信息" hidden={!isAccessLogEnabled}>
-          默认记录客户端IP、请求URL等基础信息。
+        <Form.Item label={text("serverSettings.basicInfo")} hidden={!isAccessLogEnabled}>
+          {text("serverSettings.basicInfoHelp")}
         </Form.Item>
-        <Form.Item label="高级信息" name={["web", "accessLog", "fields"]} hidden={!isAccessLogEnabled} help="在基础信息之外要存储的信息。">
+        <Form.Item
+          label={text("serverSettings.advancedInfo")}
+          name={["web", "accessLog", "fields"]}
+          hidden={!isAccessLogEnabled}
+          help={text("serverSettings.advancedInfoHelp")}
+        >
           <Checkbox.Group>
-            <Checkbox value={1}>请求Header列表</Checkbox>
-            <Checkbox value={2}>响应Header列表</Checkbox>
-            <Checkbox value={3}>参数列表</Checkbox>
-            <Checkbox value={4}>Cookie列表</Checkbox>
-            <Checkbox value={5}>位置和浏览器分析</Checkbox>
-            <Checkbox value={6}>请求来源</Checkbox>
-            <Checkbox value={7}>终端信息</Checkbox>
-            <Checkbox value={8}>请求Body</Checkbox>
+            <Checkbox value={1}>{text("serverSettings.requestHeaders")}</Checkbox>
+            <Checkbox value={2}>{text("serverSettings.responseHeaders")}</Checkbox>
+            <Checkbox value={3}>{text("serverSettings.parameters")}</Checkbox>
+            <Checkbox value={4}>{text("serverSettings.cookies")}</Checkbox>
+            <Checkbox value={5}>{text("serverSettings.locationBrowser")}</Checkbox>
+            <Checkbox value={6}>{text("serverSettings.requestSource")}</Checkbox>
+            <Checkbox value={7}>{text("serverSettings.deviceInfo")}</Checkbox>
+            <Checkbox value={8}>{text("serverSettings.requestBody")}</Checkbox>
           </Checkbox.Group>
         </Form.Item>
-        <Form.Item label="状态码" hidden={!isAccessLogEnabled} help="要存储的访问日志状态码">
+        <Form.Item label={text("serverSettings.statusCodes")} hidden={!isAccessLogEnabled} help={text("serverSettings.statusCodesHelp")}>
           <Form.Item name={["web", "accessLog", "status1"]} valuePropName="checked" noStyle>
             <Checkbox>1xx</Checkbox>
           </Form.Item>
@@ -678,11 +717,11 @@ const AdvancedSettings = ({ form }: { form: FormInstance<Server> }) => {
           </Form.Item>
         </Form.Item>
         <Form.Item
-          label="记录客户端中断日志"
+          label={text("serverSettings.clientClosed")}
           name={["web", "accessLog", "enableClientClosed"]}
           valuePropName="checked"
           hidden={!isAccessLogEnabled}
-          help="以499的状态码记录客户端主动中断日志。"
+          help={text("serverSettings.clientClosedHelp")}
         >
           <Switch />
         </Form.Item>
@@ -690,34 +729,34 @@ const AdvancedSettings = ({ form }: { form: FormInstance<Server> }) => {
 
       <Divider />
 
-      <Card title="URL跳转" variant="borderless" size="small" styles={cardStyles}>
-        <Form.Item name={["web", "hostRedirects"]} label="跳转规则" help="所有规则匹配顺序为从上到下，可以拖动左侧的排序。">
+      <Card title={text("serverSettings.urlRedirect")} variant="borderless" size="small" styles={cardStyles}>
+        <Form.Item name={["web", "hostRedirects"]} label={text("serverSettings.redirectRules")} help={text("serverSettings.ruleOrder")}>
           <HostRedirectInput />
         </Form.Item>
       </Card>
 
       <Divider />
 
-      <Card title="重写规则" variant="borderless" size="small" styles={cardStyles}>
-        <Form.Item name={["web", "rewriteRules"]} label="重新规则" help="所有规则匹配顺序为从上到下，可以拖动左侧的排序。">
+      <Card title={text("serverSettings.rewriteRules")} variant="borderless" size="small" styles={cardStyles}>
+        <Form.Item name={["web", "rewriteRules"]} label={text("serverSettings.rewriteRules")} help={text("serverSettings.ruleOrder")}>
           <RewriteRuleInput />
         </Form.Item>
       </Card>
 
       <Divider />
 
-      <Card title="HTTP报头" variant="borderless" size="small" styles={cardStyles}>
-        <Form.Item name={["web", "responseHeaderPolicy"]} label="响应报头">
+      <Card title={text("serverSettings.httpHeaders")} variant="borderless" size="small" styles={cardStyles}>
+        <Form.Item name={["web", "responseHeaderPolicy"]} label={text("serverSettings.responseHeader")}>
           <HeaderPolicyInput isResponse={true} />
         </Form.Item>
-        <Form.Item name={["web", "requestHeaderPolicy"]} label="请求报头">
+        <Form.Item name={["web", "requestHeaderPolicy"]} label={text("serverSettings.requestHeader")}>
           <HeaderPolicyInput />
         </Form.Item>
       </Card>
 
       <Divider />
 
-      <Card title="访客IP地址" variant="borderless" size="small" styles={cardStyles}>
+      <Card title={text("serverSettings.visitorIp")} variant="borderless" size="small" styles={cardStyles}>
         <Form.Item name={["web", "remoteAddr"]} noStyle>
           <RemoteAddrFormInput />
         </Form.Item>
@@ -725,8 +764,8 @@ const AdvancedSettings = ({ form }: { form: FormInstance<Server> }) => {
 
       <Divider />
 
-      <Card title="统计" variant="borderless" size="small" styles={cardStyles}>
-        <Form.Item label="启用统计" initialValue={false} name={["web", "stat", "isOn"]} valuePropName="checked">
+      <Card title={text("serverSettings.statistics")} variant="borderless" size="small" styles={cardStyles}>
+        <Form.Item label={text("serverSettings.statisticsEnable")} initialValue={false} name={["web", "stat", "isOn"]} valuePropName="checked">
           <Switch />
         </Form.Item>
       </Card>
@@ -735,6 +774,8 @@ const AdvancedSettings = ({ form }: { form: FormInstance<Server> }) => {
 };
 
 const SimpleSettings = ({ form, serverType }: { form: FormInstance<Server>; serverType: string }) => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const tlsListen = Form.useWatch(["tls", "listen"], form);
   const groupUserId = Form.useWatch("userId", { form, preserve: true });
   const copyCNAME = async () => {
@@ -742,30 +783,30 @@ const SimpleSettings = ({ form, serverType }: { form: FormInstance<Server>; serv
     if (!cname) return;
     try {
       await navigator.clipboard.writeText(cname);
-      message.success("CNAME已复制到剪贴板");
+      message.success(text("serverSettings.cnameCopied"));
     } catch (error) {
-      message.error(formatErrorMessage("复制CNAME失败", error));
+      message.error(formatErrorMessage(text("serverSettings.copyCnameFailed"), error));
     }
   };
 
   return (
     <>
-      <Card title="基础设置" variant="borderless" size="small" styles={cardStyles}>
-        <Form.Item<Server> label="网站名称" name="name" required>
+      <Card title={text("serverSettings.basic")} variant="borderless" size="small" styles={cardStyles}>
+        <Form.Item<Server> label={text("common.websiteName")} name="name" required>
           <Input />
         </Form.Item>
         {serverType === "httpWeb" ? (
-          <Form.Item<Server> label="域名" name="serverNames" required>
+          <Form.Item<Server> label={text("entity.domain")} name="serverNames" required>
             <MultiLineArrayTextArea autoSize={{ minRows: 2, maxRows: 5 }} />
           </Form.Item>
         ) : null}
-        <Form.Item label="网站分组" name="serverGroupIds" help="一个网站可以加入多个分组。">
+        <Form.Item label={text("menu.servers.groups")} name="serverGroupIds" help={text("serverSettings.groupsHelp")}>
           <ServerGroupSelector mode="multiple" userId={String(groupUserId || 0)} />
         </Form.Item>
-        <Form.Item label="当前网站CNAME">
+        <Form.Item label={text("serverSettings.cname")}>
           <Space size="small">
             <span>{form.getFieldValue("cname") || "-"}</span>
-            <Tooltip title="复制CNAME">
+            <Tooltip title={text("serverSettings.copyCname")}>
               <Button icon={<CopyOutlined />} type="text" onClick={() => void copyCNAME()} disabled={!form.getFieldValue("cname")} />
             </Tooltip>
           </Space>
@@ -774,43 +815,43 @@ const SimpleSettings = ({ form, serverType }: { form: FormInstance<Server>; serv
       <Divider />
       {serverType === "httpWeb" ? (
         <>
-          <Card title="HTTP设置" variant="borderless" size="small" styles={cardStyles}>
-            <Form.Item label="HTTP端口" name={["http", "listen"]}>
+          <Card title={text("serverSettings.http")} variant="borderless" size="small" styles={cardStyles}>
+            <Form.Item label={text("serverSettings.httpPort")} name={["http", "listen"]}>
               <MultiListenPortInput protocol="http" />
             </Form.Item>
-            <Form.Item label="HTTPS端口" name={["https", "listen"]}>
+            <Form.Item label={text("serverSettings.httpsPort")} name={["https", "listen"]}>
               <MultiListenPortInput protocol="https" />
             </Form.Item>
-            <Form.Item label="HTTPS证书" name={["https", "sslPolicy", "certs"]}>
+            <Form.Item label={text("serverSettings.httpsCert")} name={["https", "sslPolicy", "certs"]}>
               <CertsSelector />
             </Form.Item>
           </Card>
           <Divider />
-          <Card title="Web目录" variant="borderless" size="small" styles={cardStyles}>
-            <Form.Item label="资源目录" name={["web", "root", "dir"]}>
+          <Card title={text("serverSettings.webDirectory")} variant="borderless" size="small" styles={cardStyles}>
+            <Form.Item label={text("serverSettings.resourceDirectory")} name={["web", "root", "dir"]}>
               <Input placeholder="/var/www/html" />
             </Form.Item>
           </Card>
         </>
       ) : null}
       {serverType === "tcpProxy" ? (
-        <Card title="TCP设置" variant="borderless" size="small" styles={cardStyles}>
-          <Form.Item label="TCP端口" name={["tcp", "listen"]}>
+        <Card title={text("serverSettings.tcp")} variant="borderless" size="small" styles={cardStyles}>
+          <Form.Item label={text("serverSettings.tcpPort")} name={["tcp", "listen"]}>
             <MultiListenPortInput protocol="tcp" />
           </Form.Item>
-          <Form.Item label="TLS端口" name={["tls", "listen"]}>
+          <Form.Item label={text("serverSettings.tlsPort")} name={["tls", "listen"]}>
             <MultiListenPortInput protocol="tls" />
           </Form.Item>
           {tlsListen?.length ? (
-            <Form.Item label="TLS证书" name={["tls", "sslPolicy", "certs"]}>
+            <Form.Item label={text("serverSettings.tlsCert")} name={["tls", "sslPolicy", "certs"]}>
               <CertsSelector />
             </Form.Item>
           ) : null}
         </Card>
       ) : null}
       {serverType === "udpProxy" ? (
-        <Card title="UDP设置" variant="borderless" size="small" styles={cardStyles}>
-          <Form.Item label="UDP端口" name={["udp", "listen"]}>
+        <Card title={text("serverSettings.udp")} variant="borderless" size="small" styles={cardStyles}>
+          <Form.Item label={text("serverSettings.udpPort")} name={["udp", "listen"]}>
             <MultiListenPortInput protocol="udp" />
           </Form.Item>
         </Card>
@@ -818,14 +859,14 @@ const SimpleSettings = ({ form, serverType }: { form: FormInstance<Server>; serv
       {serverType !== "httpWeb" ? (
         <>
           <Divider />
-          <Card title="源站设置" variant="borderless" size="small" styles={cardStyles}>
+          <Card title={text("serverSettings.origin")} variant="borderless" size="small" styles={cardStyles}>
             <Form.Item name={["reverseProxy", "id"]} hidden>
               <Input />
             </Form.Item>
-            <Form.Item label="主要源站" name={["reverseProxy", "primaryOrigins"]}>
+            <Form.Item label={text("serverSettings.primaryOrigin")} name={["reverseProxy", "primaryOrigins"]}>
               <OriginsManager />
             </Form.Item>
-            <Form.Item label="备用源站" name={["reverseProxy", "backupOrigins"]}>
+            <Form.Item label={text("serverSettings.backupOrigin")} name={["reverseProxy", "backupOrigins"]}>
               <OriginsManager />
             </Form.Item>
           </Card>
@@ -864,6 +905,8 @@ export function buildServerUpdatePayload(server: Server): Partial<Server> {
 }
 
 function ServerSettings() {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const location = useLocation();
@@ -923,7 +966,7 @@ function ServerSettings() {
       await queryClient.invalidateQueries({ queryKey: serverQueryKeys.groupsBase() });
       navigate(`/servers`);
     } catch (error) {
-      message.error(formatErrorMessage("更新网站失败", error));
+      message.error(formatErrorMessage(text("serverSettings.updateFailed"), error));
     } finally {
       submitingRef.current = false;
       setSubmiting(false);
@@ -935,17 +978,17 @@ function ServerSettings() {
       breadcrumb={buildPageBreadcrumb({
         pathname: location.pathname,
         entityName: data?.server?.name,
-        fallbackEntityLabel: "网站",
+        fallbackEntityLabel: text("entity.server"),
         tabList: getServerTabList(serverId!),
       })}
-      header={{ title: data?.server?.name || "网站设置" }}
+      header={{ title: data?.server?.name || text("page.serverSettings") }}
       loading={pageContainerLoading}
       tabList={getServerTabList(serverId!)}
       tabActiveKey={location.pathname}
       onTabChange={(key) => navigate(key)}
     >
       <Card style={{ marginBottom: "80px" }} key={serverId}>
-        {query.isError ? <Alert type="error" showIcon message="网站配置加载失败，请刷新后重试" style={{ marginBottom: 16 }} /> : null}
+        {query.isError ? <Alert type="error" showIcon message={text("serverSettings.loadFailed")} style={{ marginBottom: 16 }} /> : null}
         <Form form={form} name="serverSettings" initialValues={initialValues} onFinish={onFinish} labelCol={{ span: 4 }} wrapperCol={{ span: 14 }}>
           <Form.Item name="id" hidden>
             <Input />
@@ -965,37 +1008,37 @@ function ServerSettings() {
               items={[
                 {
                   key: "basic",
-                  label: "基本设置",
+                  label: text("serverSettings.basic"),
                   forceRender: true,
                   children: <BasicSettings form={form} />,
                 },
                 {
                   key: "origin",
-                  label: "回源设置",
+                  label: text("serverSettings.originTab"),
                   forceRender: true,
                   children: <OriginSettings form={form} />,
                 },
                 {
                   key: "security",
-                  label: "安全设置",
+                  label: text("page.securitySettings"),
                   forceRender: true,
                   children: <SecuritySettings form={form} />,
                 },
                 {
                   key: "cache",
-                  label: "缓存设置",
+                  label: text("clusterSettings.cache"),
                   forceRender: true,
                   children: <CacheSettings form={form} />,
                 },
                 {
                   key: "optimization",
-                  label: "内容优化",
+                  label: text("serverSettings.optimization"),
                   forceRender: true,
                   children: <ContentOptimizationSettings clusterId={data.server.nodeCluster?.id ? String(data.server.nodeCluster.id) : undefined} />,
                 },
                 {
                   key: "advanced",
-                  label: "高级设置",
+                  label: text("clusterSettings.advanced"),
                   forceRender: true,
                   children: <AdvancedSettings form={form} />,
                 },
@@ -1015,10 +1058,10 @@ function ServerSettings() {
                 }
               }}
             >
-              重置
+              {text("waf.reset")}
             </Button>
             <Button type="primary" onClick={() => form.submit()} loading={submiting} disabled={query.isError || !data?.server}>
-              保存
+              {text("common.save")}
             </Button>
           </FooterToolbar>
         </Form>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIntl } from "@umijs/max";
 import { Button, Form, Input, Select, Space, Typography, message } from "antd";
 
 import { clusterQueryKeys } from "@/queries/keys";
@@ -19,6 +20,8 @@ export function NodeDNSSettingsFields({
   namePrefix?: string;
   requireIPAddress?: boolean;
 }) {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const form = Form.useFormInstance();
   const queryClient = useQueryClient();
   const [syncingRoutes, setSyncingRoutes] = useState(false);
@@ -35,13 +38,13 @@ export function NodeDNSSettingsFields({
       setSyncingRoutes(true);
       const result = await syncDNSDomainRoutes(dnsDomainId);
       if (result.isOk) {
-        message.success("从服务商获取线路成功");
+        message.success(text("nodeSettings.routesSuccess"));
       } else {
-        message.error(result.error || "获取线路失败");
+        message.error(result.error || text("nodeSettings.routesFailed"));
       }
       await queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodeDNSRoutes(dnsDomainId) });
     } catch (error) {
-      message.error(formatErrorMessage("获取线路失败", error));
+      message.error(formatErrorMessage(text("nodeSettings.routesFailed"), error));
     } finally {
       setSyncingRoutes(false);
     }
@@ -55,15 +58,19 @@ export function NodeDNSSettingsFields({
       <Form.Item name={fieldName("nodeIPAddressId")} hidden>
         <Input />
       </Form.Item>
-      <Form.Item label="主域名">
+      <Form.Item label={text("nodeSettings.primaryDomain")}>
         <Space orientation="vertical" size={4}>
           <Text>{dnsDomainName || "-"}</Text>
-          <Text type="secondary">由当前节点所属集群设置</Text>
+          <Text type="secondary">{text("nodeSettings.domainFromCluster")}</Text>
         </Space>
       </Form.Item>
-      <Form.Item label="IP地址" name={fieldName("ipAddr")} rules={[{ required: requireIPAddress, message: "请输入IP地址" }]}>
+      <Form.Item
+        label={text("common.ipAddress")}
+        name={fieldName("ipAddr")}
+        rules={[{ required: requireIPAddress, message: text("nodeSettings.ipRequired") }]}
+      >
         <Input
-          placeholder="用于域名解析的节点IP地址"
+          placeholder={text("nodeSettings.ipPlaceholder")}
           onPressEnter={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -72,32 +79,32 @@ export function NodeDNSSettingsFields({
         />
       </Form.Item>
       <Form.Item
-        label="线路"
+        label={text("nodeSettings.routes")}
         name={fieldName("routes")}
         extra={
           dnsDomainId !== "0" ? (
             <Space size={4}>
-              {availableRoutes.length > 0 ? <Text type="secondary">当前节点IP对应的线路</Text> : null}
+              {availableRoutes.length > 0 ? <Text type="secondary">{text("nodeSettings.routesForIp")}</Text> : null}
               <Button type="link" size="small" style={{ paddingInline: 0 }} loading={syncingRoutes} onClick={() => void handleSyncRoutes()}>
-                {availableRoutes.length > 0 ? "重新获取线路" : "获取线路"}
+                {text(availableRoutes.length > 0 ? "nodeSettings.refreshRoutes" : "nodeSettings.fetchRoutes")}
               </Button>
             </Space>
           ) : undefined
         }
       >
         {dnsDomainId === "0" ? (
-          <Text type="secondary">当前集群没有选择域名</Text>
+          <Text type="secondary">{text("nodeSettings.noDomain")}</Text>
         ) : routesQuery.isPending || availableRoutes.length > 0 ? (
           <Select
             mode="multiple"
             options={availableRoutes.map((route) => ({ label: route.name || route.code || "-", value: `${route.code ?? ""}@${dnsDomainId}` }))}
-            placeholder="选择DNS线路"
+            placeholder={text("nodeSettings.selectRoutes")}
             loading={routesQuery.isPending}
             showSearch={{ optionFilterProp: "label" }}
             allowClear
           />
         ) : (
-          <Text type="secondary">没有可选的线路</Text>
+          <Text type="secondary">{text("nodeSettings.noRoutes")}</Text>
         )}
       </Form.Item>
     </>

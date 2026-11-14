@@ -29,7 +29,7 @@ import {
 import { PageContainer } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
-import { request, useNavigate, useSearchParams } from "@umijs/max";
+import { request, useIntl, useNavigate, useSearchParams } from "@umijs/max";
 import { serverQueryKeys } from "@/queries/keys";
 import { listAccessLogs } from "@/services/servers";
 import dayjs, { Dayjs } from "dayjs";
@@ -41,15 +41,15 @@ import "./accesslogs.css";
 
 export const defaultPageParams = { day: dayjs().format("YYYYMMDD"), size: 50, domain: "", keyword: "", ip: "", hourFrom: "" };
 const keywordHelpItems = [
-  { label: "单个状态码", value: "status:200" },
-  { label: "状态码范围", value: "status:500-504" },
-  { label: "查询IP", value: "ip:192.168.1.100" },
-  { label: "查询URL", value: "https://cdn1.com/docs" },
-  { label: "查询路径部分", value: "requestPath:/hello/world" },
-  { label: "查询协议版本", value: "proto:HTTP/1.1" },
-  { label: "协议", value: "scheme:http" },
-  { label: "请求方法", value: "method:POST" },
-  { label: "请求来源", value: "referer:example.com" },
+  { label: "keywordStatus", value: "status:200" },
+  { label: "keywordStatusRange", value: "status:500-504" },
+  { label: "keywordIp", value: "ip:192.168.1.100" },
+  { label: "keywordUrl", value: "https://cdn1.com/docs" },
+  { label: "keywordPath", value: "requestPath:/hello/world" },
+  { label: "keywordProto", value: "proto:HTTP/1.1" },
+  { label: "keywordScheme", value: "scheme:http" },
+  { label: "keywordMethod", value: "method:POST" },
+  { label: "keywordReferer", value: "referer:example.com" },
 ];
 
 interface SearchFormValues {
@@ -83,12 +83,12 @@ const sortedCookies = (cookies: HTTPAccessLog["cookie"]): Array<{ name: string; 
       if (aPrivate !== bPrivate) return aPrivate ? -1 : 1;
       return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
     });
-const decodeBody = (body: Uint8Array): string => {
+const decodeBody = (body: Uint8Array, invalidBody: string): string => {
   if (!body?.length) return "";
   try {
     return new TextDecoder().decode(body);
   } catch {
-    return "[无法按 UTF-8 解码的二进制内容]";
+    return invalidBody;
   }
 };
 
@@ -127,6 +127,8 @@ const ExternalLink = ({
   );
 
 export const SearchForm = ({ onSearch }: { onSearch: () => void }): React.ReactNode => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id: `accessLog.${id}` });
   const { token } = theme.useToken();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -160,13 +162,13 @@ export const SearchForm = ({ onSearch }: { onSearch: () => void }): React.ReactN
     <Card style={{ marginBottom: 16 }}>
       <Form form={form} layout="inline" onFinish={handleSearch} initialValues={initialValues}>
         <div className="access-log-search">
-          <Form.Item name="keyword" label="关键词" className="access-log-keyword-field">
+          <Form.Item name="keyword" label={intl.formatMessage({ id: "common.keyword" })} className="access-log-keyword-field">
             <Input
-              placeholder="搜索关键词"
+              placeholder={text("searchKeyword")}
               allowClear
               suffix={
                 <QuestionCircleOutlined
-                  title="系统帮助"
+                  title={text("help")}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => setHelpModalOpen(true)}
                   style={{ color: token.colorTextTertiary, cursor: "pointer" }}
@@ -175,18 +177,18 @@ export const SearchForm = ({ onSearch }: { onSearch: () => void }): React.ReactN
             />
           </Form.Item>
           <div className="access-log-search-row">
-            <Form.Item name="domain" label="域名">
-              <Input placeholder="搜索域名" allowClear />
+            <Form.Item name="domain" label={intl.formatMessage({ id: "entity.domain" })}>
+              <Input placeholder={text("searchDomain")} allowClear />
             </Form.Item>
-            <Form.Item name="ip" label="IP地址">
-              <Input placeholder="搜索IP地址" allowClear />
+            <Form.Item name="ip" label={intl.formatMessage({ id: "common.ipAddress" })}>
+              <Input placeholder={text("searchIp")} allowClear />
             </Form.Item>
-            <Form.Item name="date" label="日期">
+            <Form.Item name="date" label={text("date")}>
               <DatePicker format="YYYY-MM-DD" />
             </Form.Item>
-            <Form.Item name="hourFrom" label="小时">
+            <Form.Item name="hourFrom" label={text("hour")}>
               <Select
-                placeholder="选择小时"
+                placeholder={text("selectHour")}
                 allowClear
                 style={{ width: 120 }}
                 options={Array.from({ length: 24 }, (_, i) => ({ label: `${String(i).padStart(2, "0")}:00`, value: String(i).padStart(2, "0") }))}
@@ -195,20 +197,20 @@ export const SearchForm = ({ onSearch }: { onSearch: () => void }): React.ReactN
             <Form.Item>
               <Space>
                 <Button type="primary" htmlType="submit">
-                  搜索
+                  {text("search")}
                 </Button>
-                <Button onClick={handleReset}>重置</Button>
+                <Button onClick={handleReset}>{intl.formatMessage({ id: "waf.reset" })}</Button>
               </Space>
             </Form.Item>
           </div>
         </div>
       </Form>
-      <Modal title="系统帮助" open={helpModalOpen} footer={null} onCancel={() => setHelpModalOpen(false)} width={640} destroyOnHidden>
+      <Modal title={text("help")} open={helpModalOpen} footer={null} onCancel={() => setHelpModalOpen(false)} width={640} destroyOnHidden>
         <Space direction="vertical" size={12} style={{ width: "100%" }}>
-          <div style={{ color: token.colorTextSecondary }}>一些特殊的关键词：</div>
+          <div style={{ color: token.colorTextSecondary }}>{text("specialKeywords")}</div>
           {keywordHelpItems.map((item) => (
             <div key={item.label} className="access-log-help-row">
-              <span style={{ color: token.colorTextSecondary }}>{item.label}</span>
+              <span style={{ color: token.colorTextSecondary }}>{text(item.label)}</span>
               <code style={{ background: token.colorFillQuaternary, color: token.colorText }}>{item.value}</code>
             </div>
           ))}
@@ -224,8 +226,9 @@ const HeaderTable = ({
 }: {
   headers: Array<{ name: string; values: string[]; isGeneral: boolean }>;
   emptyText: string;
-}): React.ReactNode =>
-  headers.length === 0 ? (
+}): React.ReactNode => {
+  const intl = useIntl();
+  return headers.length === 0 ? (
     <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyText} />
   ) : (
     <Table
@@ -242,7 +245,7 @@ const HeaderTable = ({
           render: (value: string, record) => <span style={{ fontStyle: record.isGeneral ? "normal" : "italic" }}>{value}</span>,
         },
         {
-          title: "值",
+          title: intl.formatMessage({ id: "common.value" }),
           dataIndex: "value",
           key: "value",
           render: (value: string) => <Typography.Text className="access-log-breakable">{value}</Typography.Text>,
@@ -250,11 +253,14 @@ const HeaderTable = ({
       ]}
     />
   );
+};
 
 export const LogDetailModal = ({ log, open, onClose }: { log: HTTPAccessLog | null; open: boolean; onClose: () => void }): React.ReactNode => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id: `accessLog.${id}` });
   if (!log) return null;
   const cacheStatus = log.attrs?.["cache.status"] || "";
-  const body = decodeBody(log.requestBody);
+  const body = decodeBody(log.requestBody, text("invalidBody"));
   const nodeId = stringifyId(log.node?.id) || stringifyId(log.nodeId);
   const clusterId = stringifyId(log.node?.nodeCluster?.id);
   const nodePath = nodeId ? `/#/clusters/nodes/${nodeId}/details` : "";
@@ -262,104 +268,104 @@ export const LogDetailModal = ({ log, open, onClose }: { log: HTTPAccessLog | nu
   const wafPath = wafPolicyPath(log);
   const summary = (
     <Descriptions bordered size="small" column={{ xs: 1, sm: 2 }}>
-      <Descriptions.Item label="请求概要" span={2}>
+      <Descriptions.Item label={text("requestSummary")} span={2}>
         {displayValue(log.request)}
       </Descriptions.Item>
-      <Descriptions.Item label="请求ID">{displayValue(log.requestId)}</Descriptions.Item>
-      <Descriptions.Item label="ISO8601时间">{displayValue(log.timeISO8601)}</Descriptions.Item>
-      <Descriptions.Item label="本地时间">{displayValue(log.timeLocal)}</Descriptions.Item>
-      <Descriptions.Item label="耗时">{formatCost(log.requestTime)}</Descriptions.Item>
-      <Descriptions.Item label="请求方法">
+      <Descriptions.Item label={text("requestId")}>{displayValue(log.requestId)}</Descriptions.Item>
+      <Descriptions.Item label={text("isoTime")}>{displayValue(log.timeISO8601)}</Descriptions.Item>
+      <Descriptions.Item label={text("localTime")}>{displayValue(log.timeLocal)}</Descriptions.Item>
+      <Descriptions.Item label={text("cost")}>{formatCost(log.requestTime)}</Descriptions.Item>
+      <Descriptions.Item label={text("requestMethod")}>
         <Tag>{displayValue(log.requestMethod)}</Tag>
       </Descriptions.Item>
-      <Descriptions.Item label="协议">{displayValue(log.proto || log.serverProtocol)}</Descriptions.Item>
-      <Descriptions.Item label="请求URI" span={2}>
+      <Descriptions.Item label={intl.formatMessage({ id: "common.protocol" })}>{displayValue(log.proto || log.serverProtocol)}</Descriptions.Item>
+      <Descriptions.Item label={text("requestUri")} span={2}>
         <Typography.Text className="access-log-breakable">{displayValue(log.requestURI || log.requestPath)}</Typography.Text>
       </Descriptions.Item>
       <Descriptions.Item label="Host" span={2}>
         {displayValue(log.host || log.hostname)}
       </Descriptions.Item>
-      <Descriptions.Item label="完整请求地址" span={2}>
-        <ExternalLink href={requestUrl(log)} title="新窗口打开请求地址">
+      <Descriptions.Item label={text("requestUrl")} span={2}>
+        <ExternalLink href={requestUrl(log)} title={text("openRequest")}>
           <Typography.Text className="access-log-breakable">{displayValue(requestUrl(log))}</Typography.Text>
         </ExternalLink>
       </Descriptions.Item>
-      <Descriptions.Item label="终端地址">
+      <Descriptions.Item label={text("clientAddress")}>
         {displayValue(log.remoteAddr)}:{log.remotePort || 0}
       </Descriptions.Item>
-      <Descriptions.Item label="原始IP">{displayValue(log.rawRemoteAddr)}</Descriptions.Item>
-      <Descriptions.Item label="用户">{displayValue(log.remoteUser)}</Descriptions.Item>
-      <Descriptions.Item label="请求来源" span={2}>
-        {displayValue(log.referer, "[没有设置]")}
+      <Descriptions.Item label={text("rawIp")}>{displayValue(log.rawRemoteAddr)}</Descriptions.Item>
+      <Descriptions.Item label={text("user")}>{displayValue(log.remoteUser)}</Descriptions.Item>
+      <Descriptions.Item label={text("referer")} span={2}>
+        {displayValue(log.referer, text("notSet"))}
       </Descriptions.Item>
       <Descriptions.Item label="User-Agent" span={2}>
-        <Typography.Text className="access-log-breakable">{displayValue(log.userAgent, "[没有设置]")}</Typography.Text>
+        <Typography.Text className="access-log-breakable">{displayValue(log.userAgent, text("notSet"))}</Typography.Text>
       </Descriptions.Item>
-      <Descriptions.Item label="状态">
+      <Descriptions.Item label={intl.formatMessage({ id: "common.status" })}>
         <Tag color={statusColor(log.status)}>
           {log.status} {log.statusMessage}
         </Tag>
       </Descriptions.Item>
-      <Descriptions.Item label="源站状态">{log.originStatus > 0 ? log.originStatus : "未访问源站"}</Descriptions.Item>
-      <Descriptions.Item label="文件类型">{displayValue(log.contentType)}</Descriptions.Item>
-      <Descriptions.Item label="下行流量">
+      <Descriptions.Item label={text("originStatus")}>{log.originStatus > 0 ? log.originStatus : text("noOrigin")}</Descriptions.Item>
+      <Descriptions.Item label={text("contentType")}>{displayValue(log.contentType)}</Descriptions.Item>
+      <Descriptions.Item label={text("traffic")}>
         {formatBytesSimple(log.bytesSent)}（{log.bytesSent.toString()} Bytes）
       </Descriptions.Item>
-      <Descriptions.Item label="Body流量">
+      <Descriptions.Item label={text("bodyTraffic")}>
         {formatBytesSimple(log.bodyBytesSent)}（{log.bodyBytesSent.toString()} Bytes）
       </Descriptions.Item>
-      <Descriptions.Item label="源站地址" span={2}>
-        {displayValue(log.originAddress, "未访问源站")}
+      <Descriptions.Item label={text("originAddress")} span={2}>
+        {displayValue(log.originAddress, text("noOrigin"))}
       </Descriptions.Item>
-      <Descriptions.Item label="缓存状态">
+      <Descriptions.Item label={text("cacheStatus")}>
         {cacheStatus ? <Tag color={cacheStatus === "HIT" ? "success" : cacheStatus === "STALE" ? "warning" : "default"}>{cacheStatus}</Tag> : "-"}
       </Descriptions.Item>
-      <Descriptions.Item label="节点">
+      <Descriptions.Item label={intl.formatMessage({ id: "entity.node" })}>
         {nodePath ? (
-          <ExternalLink href={nodePath} title="新窗口查看节点详情">
+          <ExternalLink href={nodePath} title={text("nodeLink")}>
             {displayValue(log.node?.name || nodeId)}
           </ExternalLink>
         ) : (
           "-"
         )}
       </Descriptions.Item>
-      <Descriptions.Item label="集群">
+      <Descriptions.Item label={intl.formatMessage({ id: "entity.cluster" })}>
         {clusterPath ? (
-          <ExternalLink href={clusterPath} title="新窗口查看集群看板">
+          <ExternalLink href={clusterPath} title={text("clusterLink")}>
             {displayValue(log.node?.nodeCluster?.name || clusterId)}
           </ExternalLink>
         ) : (
           "-"
         )}
       </Descriptions.Item>
-      <Descriptions.Item label="WAF策略">
+      <Descriptions.Item label={text("wafPolicy")}>
         {wafPath ? (
-          <ExternalLink href={wafPath} title="新窗口查看 WAF 策略">
+          <ExternalLink href={wafPath} title={text("wafLink")}>
             {displayValue(log.firewallPolicy?.name || stringifyId(log.firewallPolicyId))}
           </ExternalLink>
         ) : (
           "-"
         )}
       </Descriptions.Item>
-      <Descriptions.Item label="WAF规则组">
+      <Descriptions.Item label={text("wafGroup")}>
         {wafPath ? (
-          <ExternalLink href={wafPath} title="新窗口查看 WAF 规则组">
+          <ExternalLink href={wafPath} title={text("wafLink")}>
             {displayValue(log.firewallRuleGroup?.name)}
           </ExternalLink>
         ) : (
           "-"
         )}
       </Descriptions.Item>
-      <Descriptions.Item label="WAF规则集">
+      <Descriptions.Item label={text("wafSet")}>
         {wafPath ? (
-          <ExternalLink href={wafPath} title="新窗口查看 WAF 规则集">
+          <ExternalLink href={wafPath} title={text("wafLink")}>
             {displayValue(log.firewallRuleSet?.name)}
           </ExternalLink>
         ) : (
           "-"
         )}
       </Descriptions.Item>
-      <Descriptions.Item label="WAF动作" span={2}>
+      <Descriptions.Item label={text("wafAction")} span={2}>
         {log.firewallActions.length > 0
           ? log.firewallActions.map((action) => (
               <Tag key={action} color="error">
@@ -368,10 +374,10 @@ export const LogDetailModal = ({ log, open, onClose }: { log: HTTPAccessLog | nu
             ))
           : "-"}
       </Descriptions.Item>
-      <Descriptions.Item label="标签" span={2}>
+      <Descriptions.Item label={text("tags")} span={2}>
         {log.tags.length > 0 ? log.tags.map((tag) => <Tag key={tag}>{tag}</Tag>) : "-"}
       </Descriptions.Item>
-      <Descriptions.Item label="错误信息" span={2}>
+      <Descriptions.Item label={text("errors")} span={2}>
         {log.errors.length > 0 ? (
           <div className="access-log-error-list">
             {log.errors.map((error, index) => (
@@ -388,10 +394,10 @@ export const LogDetailModal = ({ log, open, onClose }: { log: HTTPAccessLog | nu
   );
   const cookies = sortedCookies(log.cookie);
   const tabs = [
-    { key: "summary", label: "综合信息", children: summary },
+    { key: "summary", label: text("summary"), children: summary },
     {
       key: "response",
-      label: "响应数据（Response）",
+      label: text("response"),
       children: (
         <Space direction="vertical" size={12} style={{ width: "100%" }}>
           <Descriptions bordered size="small" column={1}>
@@ -399,20 +405,20 @@ export const LogDetailModal = ({ log, open, onClose }: { log: HTTPAccessLog | nu
               {log.status} {log.statusMessage}
             </Descriptions.Item>
           </Descriptions>
-          <HeaderTable headers={sortedHeaders(log.sentHeader)} emptyText="暂时没有响应 Header。" />
+          <HeaderTable headers={sortedHeaders(log.sentHeader)} emptyText={text("noResponseHeaders")} />
         </Space>
       ),
     },
     {
       key: "request",
-      label: "请求数据（Request）",
+      label: text("request"),
       children: (
         <Space direction="vertical" size={12} style={{ width: "100%" }}>
-          <HeaderTable headers={sortedHeaders(log.header)} emptyText="暂时没有请求 Header。" />
+          <HeaderTable headers={sortedHeaders(log.header)} emptyText={text("noRequestHeaders")} />
           <Descriptions bordered size="small" column={1}>
-            <Descriptions.Item label="请求内容长度">{log.requestLength.toString()} Bytes</Descriptions.Item>
+            <Descriptions.Item label={text("requestLength")}>{log.requestLength.toString()} Bytes</Descriptions.Item>
           </Descriptions>
-          {body ? <pre className="access-log-body">{body}</pre> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂时没有请求内容。" />}
+          {body ? <pre className="access-log-body">{body}</pre> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={text("noBody")} />}
         </Space>
       ),
     },
@@ -427,9 +433,9 @@ export const LogDetailModal = ({ log, open, onClose }: { log: HTTPAccessLog | nu
             rowKey="name"
             dataSource={cookies}
             columns={[
-              { title: "名称", dataIndex: "name", key: "name", width: "34%" },
+              { title: intl.formatMessage({ id: "common.name" }), dataIndex: "name", key: "name", width: "34%" },
               {
-                title: "值",
+                title: intl.formatMessage({ id: "common.value" }),
                 dataIndex: "value",
                 key: "value",
                 render: (value: string) => <Typography.Text className="access-log-breakable">{value}</Typography.Text>,
@@ -437,28 +443,28 @@ export const LogDetailModal = ({ log, open, onClose }: { log: HTTPAccessLog | nu
             ]}
           />
         ) : (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂时没有 Cookie 数据。" />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={text("noCookies")} />
         ),
     },
     {
       key: "client",
-      label: "终端信息",
+      label: text("client"),
       children: (
         <Descriptions bordered size="small" column={{ xs: 1, sm: 2 }}>
           <Descriptions.Item label="User-Agent" span={2}>
-            <Typography.Text className="access-log-breakable">{displayValue(log.userAgent, "[没有设置]")}</Typography.Text>
+            <Typography.Text className="access-log-breakable">{displayValue(log.userAgent, text("notSet"))}</Typography.Text>
           </Descriptions.Item>
           <Descriptions.Item label="IP">{displayValue(log.remoteAddr)}</Descriptions.Item>
-          <Descriptions.Item label="原始IP">{displayValue(log.rawRemoteAddr)}</Descriptions.Item>
-          <Descriptions.Item label="端口">{log.remotePort || 0}</Descriptions.Item>
-          <Descriptions.Item label="区域">{displayValue(log.region)}</Descriptions.Item>
+          <Descriptions.Item label={text("rawIp")}>{displayValue(log.rawRemoteAddr)}</Descriptions.Item>
+          <Descriptions.Item label={intl.formatMessage({ id: "common.port" })}>{log.remotePort || 0}</Descriptions.Item>
+          <Descriptions.Item label={intl.formatMessage({ id: "common.region" })}>{displayValue(log.region)}</Descriptions.Item>
         </Descriptions>
       ),
     },
   ];
   return (
     <Modal
-      title={`访问日志详情 · ${log.requestId}`}
+      title={intl.formatMessage({ id: "accessLog.details" }, { id: log.requestId })}
       open={open}
       onCancel={onClose}
       footer={null}
@@ -482,6 +488,8 @@ export const LogItem = ({
   onClick: (log: HTTPAccessLog) => void;
   striped?: boolean;
 }): React.ReactNode => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id: `accessLog.${id}` });
   const { token } = theme.useToken();
   const nodeId = stringifyId(log.node?.id) || stringifyId(log.nodeId);
   const clusterId = stringifyId(log.node?.nodeCluster?.id);
@@ -501,7 +509,7 @@ export const LogItem = ({
       className={`access-log-row${striped ? " access-log-row-striped" : ""}`}
       role="button"
       tabIndex={0}
-      aria-label={`查看访问日志 ${log.requestId || "详情"}`}
+      aria-label={intl.formatMessage({ id: "accessLog.view" }, { id: log.requestId || intl.formatMessage({ id: "common.details" }) })}
       onClick={openDetail}
       onKeyDown={handleKeyDown}
       style={{
@@ -521,30 +529,34 @@ export const LogItem = ({
         </span>
         {log.region && <Tag bordered={false}>{log.region}</Tag>}
         {nodeId && (
-          <ExternalLink href={`/#/clusters/nodes/${nodeId}/details`} title="新窗口查看节点详情" onClick={(event) => event.stopPropagation()}>
+          <ExternalLink href={`/#/clusters/nodes/${nodeId}/details`} title={text("nodeLink")} onClick={(event) => event.stopPropagation()}>
             <Tag icon={<CloudServerOutlined />} bordered={false}>
-              {displayValue(log.node?.name, `节点 ${nodeId}`)}
+              {displayValue(log.node?.name, intl.formatMessage({ id: "accessLog.nodeFallback" }, { id: nodeId }))}
             </Tag>
           </ExternalLink>
         )}
         {clusterId && (
-          <ExternalLink href={`/#/clusters/${clusterId}/dashboard`} title="新窗口查看集群看板" onClick={(event) => event.stopPropagation()}>
+          <ExternalLink href={`/#/clusters/${clusterId}/dashboard`} title={text("clusterLink")} onClick={(event) => event.stopPropagation()}>
             <Tag icon={<NodeIndexOutlined />} bordered={false}>
-              {displayValue(log.node?.nodeCluster?.name, `集群 ${clusterId}`)}
+              {displayValue(log.node?.nodeCluster?.name, intl.formatMessage({ id: "accessLog.clusterFallback" }, { id: clusterId }))}
             </Tag>
           </ExternalLink>
         )}
         {log.serverId > 0n && (
-          <ExternalLink href={`/#/servers/${log.serverId}/accesslogs`} title="新窗口查看网站访问日志" onClick={(event) => event.stopPropagation()}>
+          <ExternalLink href={`/#/servers/${log.serverId}/accesslogs`} title={text("siteLink")} onClick={(event) => event.stopPropagation()}>
             <Tag icon={<ThunderboltOutlined />} bordered={false}>
-              {displayValue(log.serverName, "网站")}
+              {displayValue(log.serverName, intl.formatMessage({ id: "entity.server" }))}
             </Tag>
           </ExternalLink>
         )}
-        {log.originStatus > 0 && log.originStatus !== log.status && <span className="access-log-origin-status">源站 {log.originStatus}</span>}
+        {log.originStatus > 0 && log.originStatus !== log.status && (
+          <span className="access-log-origin-status">
+            {text("origin")} {log.originStatus}
+          </span>
+        )}
         {cacheStatus && (
           <Tag color={cacheStatus === "HIT" ? "success" : cacheStatus === "STALE" ? "warning" : "default"} bordered={false}>
-            缓存 {cacheStatus.toLowerCase()}
+            {text("cache")} {cacheStatus.toLowerCase()}
           </Tag>
         )}
         {log.firewallActions.length > 0 && (
@@ -553,7 +565,7 @@ export const LogItem = ({
           </Tag>
         )}
         {log.firewallPolicyId > 0n && (
-          <ExternalLink href={wafPolicyPath(log)} title="新窗口查看 WAF 规则详情" onClick={(event) => event.stopPropagation()}>
+          <ExternalLink href={wafPolicyPath(log)} title={text("wafLink")} onClick={(event) => event.stopPropagation()}>
             <Tag bordered={false}>WAF{log.firewallRuleSet?.name ? ` · ${log.firewallRuleSet.name}` : ""}</Tag>
           </ExternalLink>
         )}
@@ -566,7 +578,9 @@ export const LogItem = ({
             ))}
           </span>
         )}
-        <span className="access-log-cost">耗时 {formatCost(log.requestTime)}</span>
+        <span className="access-log-cost">
+          {text("cost")} {formatCost(log.requestTime)}
+        </span>
       </div>
       <div className="access-log-request">
         <span className="access-log-request-text">
@@ -581,7 +595,7 @@ export const LogItem = ({
             href={href}
             target="_blank"
             rel="noreferrer"
-            title="新窗口打开请求地址"
+            title={text("openRequest")}
             onClick={(event) => event.stopPropagation()}
           >
             <ExportOutlined />
@@ -602,6 +616,7 @@ interface AccessLogListProps {
   onLogClick: (log: HTTPAccessLog) => void;
 }
 export const AccessLogList = ({ logs, keyword, hasMore, loading, onLoadMore, onLogClick }: AccessLogListProps): React.ReactNode => {
+  const intl = useIntl();
   const loadingRef = useRef(false);
   const listContainerRef = useRef<HTMLDivElement>(null);
   const [listHeight, setListHeight] = useState(400);
@@ -626,7 +641,7 @@ export const AccessLogList = ({ logs, keyword, hasMore, loading, onLoadMore, onL
   return (
     <div ref={listContainerRef} className="access-log-list">
       {logs.length === 0 ? (
-        <Empty description="暂无数据" />
+        <Empty description={intl.formatMessage({ id: "common.noData" })} />
       ) : (
         <>
           <div className="access-log-list-viewport" style={{ height: listHeight }}>
@@ -646,7 +661,13 @@ export const AccessLogList = ({ logs, keyword, hasMore, loading, onLoadMore, onL
               </div>
             )}
           </div>
-          <div className="access-log-list-footer">{!loading && !hasMore ? "没有更多数据" : !loading ? "继续滚动加载更多" : ""}</div>
+          <div className="access-log-list-footer">
+            {!loading && !hasMore
+              ? intl.formatMessage({ id: "accessLog.noMore" })
+              : !loading
+                ? intl.formatMessage({ id: "accessLog.scrollMore" })
+                : ""}
+          </div>
         </>
       )}
     </div>
@@ -654,6 +675,7 @@ export const AccessLogList = ({ logs, keyword, hasMore, loading, onLoadMore, onL
 };
 
 export const AccessLogs = (): React.ReactNode => {
+  const intl = useIntl();
   const [searchParams] = useSearchParams();
   const params = { ...defaultPageParams, ...Object.fromEntries(searchParams.entries()), hourTo: searchParams.get("hourFrom") || "" };
   const query = useQuery<ListHTTPAccessLogsResponse>({
@@ -683,7 +705,7 @@ export const AccessLogs = (): React.ReactNode => {
           hasMore: response.hasMore || false,
         });
     } catch (error) {
-      message.error(formatErrorMessage("加载更多失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "common.loadMoreFailed" }), error));
     } finally {
       setLoadingMore(false);
     }
@@ -695,7 +717,7 @@ export const AccessLogs = (): React.ReactNode => {
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
-      header={{ title: "访问日志" }}
+      header={{ title: intl.formatMessage({ id: "menu.servers.accessLogs" }) }}
       loading={loading && !data}
     >
       <SearchForm onSearch={() => setLoadedLogState({ baseRequestId: "", logs: [], requestId: "", hasMore: false })} />

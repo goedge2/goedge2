@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Card, Select, Button, Modal, Form, Input, InputNumber, Switch, Space, Tag, Popconfirm, message } from "antd";
 import { PageContainer, ProTable, type ProColumns } from "@ant-design/pro-components";
-import { request, useLocation, useNavigate } from "@umijs/max";
+import { request, useIntl, useLocation, useNavigate } from "@umijs/max";
 import { settingQueryKeys } from "@/queries/keys";
 import {
   listAccessLogDBNodes,
@@ -15,7 +15,7 @@ import type { ReadAccessLogStorageResponse } from "@/pb/service_sys_setting_pb";
 import { BleveStorageFields, SearchStorageFields, searchStorageFormValues, type SearchStorageFormValues } from "./_shared/access-log-storage-forms";
 import { ClickHouseStorageFields, clickHouseStorageFormValues, type ClickHouseStorageFormValues } from "./_shared/clickhouse-storage-form";
 import { FormOutlined, DeleteOutlined, PlusOutlined } from "@ant-design/icons";
-import { advSettingTabList } from "./_shared/advSettingTabList";
+import { useAdvancedSettingTabs } from "./_shared/useAdvancedSettingTabs";
 import { formatErrorMessage } from "@/utils";
 import { buildPageBreadcrumb } from "@/runtime/breadcrumbs";
 import PasswordInput from "@/components/PasswordInput";
@@ -69,6 +69,7 @@ interface DBNodeFormModalProps {
 }
 
 const DBNodeFormModal = ({ open, node, onCancel, onOk }: DBNodeFormModalProps) => {
+  const intl = useIntl();
   const [form] = Form.useForm<DBNodeFormValues>();
   const [submitting, setSubmitting] = useState(false);
   const isEdit = !!node;
@@ -81,13 +82,13 @@ const DBNodeFormModal = ({ open, node, onCancel, onOk }: DBNodeFormModalProps) =
           method: "PUT",
           data: { ...values, dbNodeId: node.id },
         });
-        message.success("修改成功");
+        message.success(intl.formatMessage({ id: "common.updateSucceeded" }));
       } else {
         await request("/api/db-nodes", {
           method: "POST",
           data: values,
         });
-        message.success("创建成功");
+        message.success(intl.formatMessage({ id: "common.createSucceeded" }));
       }
       onOk();
     } catch (error) {
@@ -101,7 +102,7 @@ const DBNodeFormModal = ({ open, node, onCancel, onOk }: DBNodeFormModalProps) =
   return (
     <Modal
       open={open}
-      title={isEdit ? "修改日志数据库" : "创建日志数据库"}
+      title={intl.formatMessage({ id: isEdit ? "advanced.logEdit" : "advanced.logCreate" })}
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
@@ -134,39 +135,63 @@ const DBNodeFormModal = ({ open, node, onCancel, onOk }: DBNodeFormModalProps) =
           charset: "utf8mb4",
         }}
       >
-        <Form.Item name="name" label="名称" rules={[{ required: true, message: "请输入名称" }]}>
-          <Input placeholder="请输入名称" />
+        <Form.Item
+          name="name"
+          label={intl.formatMessage({ id: "common.name" })}
+          rules={[{ required: true, message: intl.formatMessage({ id: "advanced.enterName" }) }]}
+        >
+          <Input placeholder={intl.formatMessage({ id: "advanced.enterName" })} />
         </Form.Item>
 
-        <Form.Item name="description" label="描述">
-          <Input.TextArea rows={3} placeholder="请输入描述" />
+        <Form.Item name="description" label={intl.formatMessage({ id: "common.description" })}>
+          <Input.TextArea rows={3} placeholder={intl.formatMessage({ id: "advanced.enterDescription" })} />
         </Form.Item>
 
-        <Form.Item name="isOn" label="启用" valuePropName="checked">
-          <Switch checkedChildren="启用" unCheckedChildren="禁用" />
+        <Form.Item name="isOn" label={intl.formatMessage({ id: "common.enable" })} valuePropName="checked">
+          <Switch checkedChildren={intl.formatMessage({ id: "common.enable" })} unCheckedChildren={intl.formatMessage({ id: "common.disable" })} />
         </Form.Item>
 
-        <Form.Item name="host" label="主机地址" rules={[{ required: true, message: "请输入主机地址" }]}>
+        <Form.Item
+          name="host"
+          label={intl.formatMessage({ id: "advanced.host" })}
+          rules={[{ required: true, message: intl.formatMessage({ id: "advanced.enterHost" }) }]}
+        >
           <Input placeholder="127.0.0.1" />
         </Form.Item>
 
-        <Form.Item name="port" label="端口" rules={[{ required: true, message: "请输入端口" }]}>
+        <Form.Item
+          name="port"
+          label={intl.formatMessage({ id: "advanced.port" })}
+          rules={[{ required: true, message: intl.formatMessage({ id: "advanced.enterPort" }) }]}
+        >
           <InputNumber min={1} max={65535} style={{ width: "100%" }} />
         </Form.Item>
 
-        <Form.Item name="database" label="数据库名" rules={[{ required: true, message: "请输入数据库名" }]}>
-          <Input placeholder="请输入数据库名" />
+        <Form.Item
+          name="database"
+          label={intl.formatMessage({ id: "advanced.database" })}
+          rules={[{ required: true, message: intl.formatMessage({ id: "advanced.enterDatabase" }) }]}
+        >
+          <Input placeholder={intl.formatMessage({ id: "advanced.enterDatabase" })} />
         </Form.Item>
 
-        <Form.Item name="username" label="用户名" rules={[{ required: true, message: "请输入用户名" }]}>
-          <Input placeholder="请输入用户名" />
+        <Form.Item
+          name="username"
+          label={intl.formatMessage({ id: "advanced.username" })}
+          rules={[{ required: true, message: intl.formatMessage({ id: "advanced.enterUsername" }) }]}
+        >
+          <Input placeholder={intl.formatMessage({ id: "advanced.enterUsername" })} />
         </Form.Item>
 
-        <Form.Item name="password" label="密码" rules={isEdit ? [] : [{ required: true, message: "请输入密码" }]}>
-          <PasswordInput placeholder={isEdit ? "不修改请留空" : "请输入密码"} />
+        <Form.Item
+          name="password"
+          label={intl.formatMessage({ id: "advanced.password" })}
+          rules={isEdit ? [] : [{ required: true, message: intl.formatMessage({ id: "advanced.enterPassword" }) }]}
+        >
+          <PasswordInput placeholder={intl.formatMessage({ id: isEdit ? "advanced.keepPassword" : "advanced.enterPassword" })} />
         </Form.Item>
 
-        <Form.Item name="charset" label="字符集">
+        <Form.Item name="charset" label={intl.formatMessage({ id: "advanced.charset" })}>
           <Input placeholder="utf8mb4" />
         </Form.Item>
       </Form>
@@ -175,6 +200,7 @@ const DBNodeFormModal = ({ open, node, onCancel, onOk }: DBNodeFormModalProps) =
 };
 
 function MySQLStorageTable({ hasPrimaryMySQL }: { hasPrimaryMySQL: boolean }) {
+  const intl = useIntl();
   const query = useQuery<{ dbNodes: DBNode[]; total: number }>({
     queryKey: settingQueryKeys.accessLogDB(),
     queryFn: () => listAccessLogDBNodes(),
@@ -188,7 +214,7 @@ function MySQLStorageTable({ hasPrimaryMySQL }: { hasPrimaryMySQL: boolean }) {
   const handleDelete = async (nodeId: number) => {
     try {
       await request(`/api/db-nodes/${nodeId}`, { method: "DELETE" });
-      message.success("删除成功");
+      message.success(intl.formatMessage({ id: "common.deleteSucceeded" }));
       void query.refetch();
     } catch (error) {
       message.error(formatErrorMessage("删除失败", error));
@@ -197,35 +223,40 @@ function MySQLStorageTable({ hasPrimaryMySQL }: { hasPrimaryMySQL: boolean }) {
 
   const columns: ProColumns<DBNode>[] = [
     {
-      title: "名称",
+      title: intl.formatMessage({ id: "common.name" }),
       dataIndex: "name",
     },
     {
-      title: "连接地址",
+      title: intl.formatMessage({ id: "advanced.connectAddress" }),
       key: "hostPort",
       render: (_, record) => `${record.host}:${record.port}`,
     },
     {
-      title: "数据库名",
+      title: intl.formatMessage({ id: "advanced.database" }),
       dataIndex: "database",
     },
     {
-      title: "版本",
+      title: intl.formatMessage({ id: "update.version" }),
       key: "version",
       render: (_, record) => record.status?.version || "-",
     },
     {
-      title: "用量",
+      title: intl.formatMessage({ id: "advanced.usage" }),
       key: "size",
       render: (_, record) => (record.status?.size != null ? formatBytes(record.status.size) : "-"),
     },
     {
-      title: "状态",
+      title: intl.formatMessage({ id: "common.status" }),
       key: "status",
-      render: (_, record) => (record.status?.isOk ? <Tag color="green">正常</Tag> : <Tag color="red">异常</Tag>),
+      render: (_, record) =>
+        record.status?.isOk ? (
+          <Tag color="green">{intl.formatMessage({ id: "advanced.normal" })}</Tag>
+        ) : (
+          <Tag color="red">{intl.formatMessage({ id: "advanced.abnormal" })}</Tag>
+        ),
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       key: "action",
       render: (_, record) => (
         <Space size="middle">
@@ -237,7 +268,7 @@ function MySQLStorageTable({ hasPrimaryMySQL }: { hasPrimaryMySQL: boolean }) {
               setModalOpen(true);
             }}
           />
-          <Popconfirm title="确定删除吗？" onConfirm={() => handleDelete(record.id)}>
+          <Popconfirm title={intl.formatMessage({ id: "common.confirmDelete" })} onConfirm={() => handleDelete(record.id)}>
             <Button danger icon={<DeleteOutlined />} size="small" />
           </Popconfirm>
         </Space>
@@ -247,9 +278,16 @@ function MySQLStorageTable({ hasPrimaryMySQL }: { hasPrimaryMySQL: boolean }) {
 
   return (
     <>
-      {query.isError && <Alert type="error" title="读取日志数据库失败" description={formatErrorMessage("读取失败", query.error)} showIcon />}
+      {query.isError && (
+        <Alert
+          type="error"
+          title={intl.formatMessage({ id: "advanced.logReadFailed" })}
+          description={formatErrorMessage(intl.formatMessage({ id: "advanced.readFailed" }), query.error)}
+          showIcon
+        />
+      )}
       <ProTable<DBNode>
-        headerTitle="MySQL 日志数据库"
+        headerTitle={intl.formatMessage({ id: "advanced.mysqlLog" })}
         columns={columns}
         dataSource={dbNodes}
         rowKey="id"
@@ -271,7 +309,7 @@ function MySQLStorageTable({ hasPrimaryMySQL }: { hasPrimaryMySQL: boolean }) {
               setModalOpen(true);
             }}
           >
-            创建日志数据库
+            {intl.formatMessage({ id: "advanced.createLog" })}
           </Button>,
         ]}
       />
@@ -279,9 +317,7 @@ function MySQLStorageTable({ hasPrimaryMySQL }: { hasPrimaryMySQL: boolean }) {
         <Alert
           showIcon
           type={hasPrimaryMySQL ? "info" : "warning"}
-          title={
-            hasPrimaryMySQL ? "未配置日志节点时，使用当前主 MySQL 数据库。" : "当前主数据库不是 MySQL，请添加 MySQL 日志节点或选择其他存储引擎。"
-          }
+          title={intl.formatMessage({ id: hasPrimaryMySQL ? "advanced.primaryMysql" : "advanced.mysqlRequired" })}
         />
       )}
 
@@ -315,6 +351,7 @@ function StorageSettingsForm({
   config: ReadAccessLogStorageResponse;
   onSaved: () => Promise<unknown>;
 }) {
+  const intl = useIntl();
   const [form] = Form.useForm<SearchStorageFormValues & ClickHouseStorageFormValues & { bleveDirectory: string }>();
   const [submitting, setSubmitting] = useState<"test" | "save" | undefined>();
   const settings = engine === "elasticsearch" ? config.elasticsearch : engine === "opensearch" ? config.opensearch : undefined;
@@ -351,11 +388,11 @@ function StorageSettingsForm({
         };
       }
       await saveAccessLogStorage(input, test);
-      if (test) message.success("连接测试成功");
+      if (test) message.success(intl.formatMessage({ id: "advanced.connectionSuccess" }));
       else {
         await onSaved();
         form.setFieldsValue({ password: "", apiKey: "", clearPassword: false, clearApiKey: false });
-        message.success("保存成功，存储引擎已启用");
+        message.success(intl.formatMessage({ id: "advanced.storageEnabled" }));
       }
     } catch (error) {
       if (error && typeof error === "object" && "errorFields" in error) return;
@@ -365,20 +402,26 @@ function StorageSettingsForm({
     }
   };
   return (
-    <Card title={`${engineOptions.find((option) => option.value === engine)?.label} 存储设置`} style={{ marginTop: 16 }}>
+    <Card
+      title={intl.formatMessage(
+        { id: "advanced.storageSettings" },
+        { engine: engineOptions.find((option) => option.value === engine)?.label ?? engine },
+      )}
+      style={{ marginTop: 16 }}
+    >
       {engine === "mysql" && <MySQLStorageTable hasPrimaryMySQL={config.hasPrimaryMySQL} />}
       {engine === "bleve" && (
         <Alert
           type="warning"
           showIcon
-          title={`仅由主 API ${config.primaryApiNodeName || "节点"} 读写本地索引`}
+          title={intl.formatMessage(
+            { id: "advanced.blevePrimary" },
+            { node: config.primaryApiNodeName || intl.formatMessage({ id: "entity.node" }) },
+          )}
           description={
             <>
-              <p>
-                建议仅用于小型系统。建议每天 HTTP 访问日志少于 100 万条，主 API 至少配置 4 核 CPU、8 GB 内存和本地 SSD，日志保留 7 天以内。
-                此为保守选型建议，实际容量取决于日志大小、写入峰值和查询负载；大量请求体或频繁并发查询时，建议选择其他存储引擎。
-              </p>
-              <p style={{ marginBottom: 0 }}>其他 API 自动转发日志请求。更换主 API 机器后将使用新主节点的本地目录，历史数据不会自动迁移。</p>
+              <p>{intl.formatMessage({ id: "advanced.bleveAdvice" })}</p>
+              <p style={{ marginBottom: 0 }}>{intl.formatMessage({ id: "advanced.bleveMigration" })}</p>
             </>
           }
           style={{ marginBottom: 24 }}
@@ -398,10 +441,10 @@ function StorageSettingsForm({
         {(engine === "elasticsearch" || engine === "opensearch") && <SearchStorageFields settings={settings} />}
         <Space style={{ marginTop: 16 }}>
           <Button disabled={!!submitting} loading={submitting === "test"} onClick={() => void submit(true)}>
-            测试连接
+            {intl.formatMessage({ id: "advanced.testConnection" })}
           </Button>
           <Button type="primary" disabled={!!submitting} loading={submitting === "save"} onClick={() => void submit(false)}>
-            保存并启用
+            {intl.formatMessage({ id: "advanced.saveEnable" })}
           </Button>
         </Space>
       </Form>
@@ -410,6 +453,8 @@ function StorageSettingsForm({
 }
 
 export default function AccessLogDB() {
+  const intl = useIntl();
+  const advSettingTabList = useAdvancedSettingTabs();
   const location = useLocation();
   const navigate = useNavigate();
   const query = useQuery({ queryKey: settingQueryKeys.accessLogStorage(), queryFn: readAccessLogStorage });
@@ -419,7 +464,7 @@ export default function AccessLogDB() {
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: location.pathname, tabList: advSettingTabList })}
-      header={{ title: "高级设置" }}
+      header={{ title: intl.formatMessage({ id: "menu.settings.apiNodes" }) }}
       tabList={advSettingTabList}
       tabActiveKey={location.pathname}
       onTabChange={(key) => navigate(key)}
@@ -429,9 +474,9 @@ export default function AccessLogDB() {
         <Alert
           showIcon
           type="error"
-          title="读取存储设置失败"
-          description={formatErrorMessage("读取失败", query.error)}
-          action={<Button onClick={() => void query.refetch()}>重试</Button>}
+          title={intl.formatMessage({ id: "advanced.storageReadFailed" })}
+          description={formatErrorMessage(intl.formatMessage({ id: "advanced.readFailed" }), query.error)}
+          action={<Button onClick={() => void query.refetch()}>{intl.formatMessage({ id: "common.retry" })}</Button>}
         />
       )}
       {config && (
@@ -439,17 +484,27 @@ export default function AccessLogDB() {
           <Card>
             <Space wrap>
               <span>
-                当前存储引擎：<Tag>{engineOptions.find((option) => option.value === config.engine)?.label ?? config.engine}</Tag>
+                {intl.formatMessage({ id: "advanced.currentEngine" })}
+                <Tag>{engineOptions.find((option) => option.value === config.engine)?.label ?? config.engine}</Tag>
               </span>
-              <Select aria-label="存储引擎" value={engine} options={engineOptions} style={{ width: 180 }} onChange={setSelectedEngine} />
+              <Select
+                aria-label={intl.formatMessage({ id: "advanced.storageEngine" })}
+                value={engine}
+                options={engineOptions}
+                style={{ width: 180 }}
+                onChange={setSelectedEngine}
+              />
             </Space>
-            <Alert
-              style={{ marginTop: 16 }}
-              type="info"
-              showIcon
-              title="选择引擎后点击“保存并启用”生效。切换后仅查询当前引擎，旧配置与历史数据保留，可切回查看。"
-            />
-            {!config.isAvailable && <Alert style={{ marginTop: 16 }} type="warning" showIcon title="当前存储不可用" description={config.error} />}
+            <Alert style={{ marginTop: 16 }} type="info" showIcon title={intl.formatMessage({ id: "advanced.engineAria" })} />
+            {!config.isAvailable && (
+              <Alert
+                style={{ marginTop: 16 }}
+                type="warning"
+                showIcon
+                title={intl.formatMessage({ id: "advanced.unavailable" })}
+                description={config.error}
+              />
+            )}
           </Card>
           <StorageSettingsForm
             key={engine}

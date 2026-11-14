@@ -32,6 +32,7 @@ import {
   StopOutlined,
 } from "@ant-design/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIntl } from "@umijs/max";
 import { App, Button, Drawer, Dropdown, Empty, Input, Modal, Popconfirm, Space, Spin, Tag, Tooltip, Typography } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import remarkBreaks from "remark-breaks";
@@ -84,13 +85,13 @@ type AIAgentThreadProps = {
 };
 
 const toolLabels: Record<string, string> = {
-  request_automatic_certificate: "申请自动证书",
-  create_server: "创建网站",
-  update_site_config: "更新网站配置",
-  purge_site_cache: "清理网站缓存",
-  create_node_grant: "创建节点凭证",
-  create_node: "创建节点",
-  install_node: "安装节点",
+  request_automatic_certificate: "aiAgent.tool.requestCertificate",
+  create_server: "aiAgent.tool.createServer",
+  update_site_config: "aiAgent.tool.updateSite",
+  purge_site_cache: "aiAgent.tool.purgeCache",
+  create_node_grant: "aiAgent.tool.createGrant",
+  create_node: "aiAgent.tool.createNode",
+  install_node: "aiAgent.tool.installNode",
 };
 
 function getLastUserText(messages: readonly ThreadMessage[]): string {
@@ -119,10 +120,11 @@ function UserMessageText() {
 }
 
 function ThinkingIndicator() {
+  const intl = useIntl();
   return (
-    <div className="edge-ai-thinking" role="status" aria-label="AI 正在思考">
+    <div className="edge-ai-thinking" role="status" aria-label={intl.formatMessage({ id: "aiAgent.thinking" })}>
       <Spin size="small" />
-      <span>正在思考</span>
+      <span>{intl.formatMessage({ id: "aiAgent.thinking" })}</span>
       <span className="edge-ai-thinking-dots" aria-hidden="true">
         <i />
         <i />
@@ -133,9 +135,10 @@ function ThinkingIndicator() {
 }
 
 function AIAgentReasoningSection({ children, running }: { children: React.ReactNode; running: boolean }) {
+  const intl = useIntl();
   return (
     <details className={`edge-ai-reasoning${running ? " edge-ai-reasoning-running" : ""}`} open={running}>
-      <summary>{running ? "正在分析" : "推理摘要"}</summary>
+      <summary>{intl.formatMessage({ id: running ? "aiAgent.analyzing" : "aiAgent.reasoningSummary" })}</summary>
       <div className="edge-ai-reasoning-content">{children}</div>
     </details>
   );
@@ -195,6 +198,9 @@ function AIAgentThread({
   onBusyActionChange,
   onCancelAction,
 }: AIAgentThreadProps) {
+  const intl = useIntl();
+  const intlRef = useRef(intl);
+  intlRef.current = intl;
   const confirmationActionRef = useRef<AIAgentAction | null>(null);
   const chatModel = useMemo<ChatModelAdapter>(
     () => ({
@@ -239,7 +245,7 @@ function AIAgentThread({
               yield {
                 content: [
                   ...(reasoningText ? [{ type: "reasoning" as const, text: reasoningText }] : []),
-                  { type: "text" as const, text: responseText || "请确认以下操作后继续。" },
+                  { type: "text" as const, text: responseText || intlRef.current.formatMessage({ id: "aiAgent.confirmPrompt" }) },
                   {
                     type: "tool-call" as const,
                     toolCallId: event.actionId ?? event.messageId ?? "pending-action",
@@ -253,10 +259,10 @@ function AIAgentThread({
             }
           }
           if (responseText.length === 0 && !emittedActionPlaceholder) {
-            yield { content: [{ type: "text", text: "操作已处理。" }] };
+            yield { content: [{ type: "text", text: intlRef.current.formatMessage({ id: "aiAgent.processed" }) }] };
           }
         } catch (error) {
-          yield { content: [{ type: "text", text: formatErrorMessage("AI Agent 请求失败", error) }] };
+          yield { content: [{ type: "text", text: formatErrorMessage(intlRef.current.formatMessage({ id: "aiAgent.requestFailed" }), error) }] };
         } finally {
           await onRunComplete(shouldReloadConversationAfterRun(events, Boolean(confirmationAction)));
           if (confirmationAction) {
@@ -293,8 +299,8 @@ function AIAgentThread({
               <div className="edge-ai-empty-icon">
                 <RobotOutlined />
               </div>
-              <Typography.Title level={5}>从一句话开始</Typography.Title>
-              <Typography.Text type="secondary">例如：为 example.com 申请证书，或在默认集群创建一个网站。</Typography.Text>
+              <Typography.Title level={5}>{intl.formatMessage({ id: "aiAgent.startTitle" })}</Typography.Title>
+              <Typography.Text type="secondary">{intl.formatMessage({ id: "aiAgent.startDescription" })}</Typography.Text>
             </div>
           </AuiIf>
           <ThreadPrimitive.Messages>{() => <AIAgentThreadMessage />}</ThreadPrimitive.Messages>
@@ -303,15 +309,19 @@ function AIAgentThread({
               <ComposerPrimitive.Input
                 cancelOnEscape
                 className="edge-ai-composer-input"
-                placeholder="描述你想创建的网站或证书…"
+                placeholder={intl.formatMessage({ id: "aiAgent.inputPlaceholder" })}
                 rows={1}
                 submitMode="enter"
               />
               <AuiIf condition={(state) => !state.thread.isRunning}>
-                <ComposerPrimitive.Send render={<Button type="primary" shape="circle" icon={<SendOutlined />} aria-label="发送消息" />} />
+                <ComposerPrimitive.Send
+                  render={<Button type="primary" shape="circle" icon={<SendOutlined />} aria-label={intl.formatMessage({ id: "aiAgent.send" })} />}
+                />
               </AuiIf>
               <AuiIf condition={(state) => state.thread.isRunning}>
-                <ComposerPrimitive.Cancel render={<Button danger shape="circle" icon={<StopOutlined />} aria-label="停止生成" />} />
+                <ComposerPrimitive.Cancel
+                  render={<Button danger shape="circle" icon={<StopOutlined />} aria-label={intl.formatMessage({ id: "aiAgent.stop" })} />}
+                />
               </AuiIf>
             </ComposerPrimitive.Root>
           </ThreadPrimitive.ViewportFooter>
@@ -322,6 +332,7 @@ function AIAgentThread({
 }
 
 function ResourceLinks({ result }: { result?: Record<string, unknown> }) {
+  const intl = useIntl();
   if (!result) {
     return null;
   }
@@ -334,11 +345,11 @@ function ResourceLinks({ result }: { result?: Record<string, unknown> }) {
       {links.map((link) =>
         link.type === "server" ? (
           <Button key={`server-${link.id}`} type="link" size="small" icon={<LinkOutlined />} href={`#/servers/${link.id}/dashboard`}>
-            查看网站 #{link.id}
+            {intl.formatMessage({ id: "aiAgent.viewServer" }, { id: link.id })}
           </Button>
         ) : (
           <Button key={`certificate-${link.id}`} type="link" size="small" icon={<LinkOutlined />} href="#/servers/certs">
-            查看证书 #{link.id}
+            {intl.formatMessage({ id: "aiAgent.viewCertificate" }, { id: link.id })}
           </Button>
         ),
       )}
@@ -354,15 +365,16 @@ type AIAgentToolUIProps = ToolCallMessagePartProps & {
 };
 
 function AIAgentToolUI({ action, args, isError, result, status, toolCallId, toolName, busy, onConfirmAction, onCancelAction }: AIAgentToolUIProps) {
+  const intl = useIntl();
   const actionStatus =
     action?.status ??
     (status.type === "requires-action" ? "pending" : status.type === "running" ? "running" : isError ? "failed" : result ? "succeeded" : "running");
   const statusDisplay = {
-    pending: { color: "warning", text: "等待确认" },
-    running: { color: "processing", text: "执行中" },
-    succeeded: { color: "success", text: "已完成" },
-    failed: { color: "error", text: "执行失败" },
-    cancelled: { color: "default", text: "已取消" },
+    pending: { color: "warning", text: intl.formatMessage({ id: "aiAgent.status.pending" }) },
+    running: { color: "processing", text: intl.formatMessage({ id: "aiAgent.status.running" }) },
+    succeeded: { color: "success", text: intl.formatMessage({ id: "aiAgent.status.succeeded" }) },
+    failed: { color: "error", text: intl.formatMessage({ id: "aiAgent.status.failed" }) },
+    cancelled: { color: "default", text: intl.formatMessage({ id: "aiAgent.status.cancelled" }) },
   }[actionStatus] ?? { color: "default", text: actionStatus };
   const error = action?.error ?? (typeof result === "object" && result && "error" in result && typeof result.error === "string" ? result.error : "");
   const displayArguments = useMemo(() => formatAIAgentActionArguments(toolName, args as Record<string, unknown>), [args, toolName]);
@@ -373,10 +385,11 @@ function AIAgentToolUI({ action, args, isError, result, status, toolCallId, tool
     argumentsJSON: args as Record<string, unknown>,
     status: actionStatus,
   };
+  const toolLabel = toolLabels[toolName] ? intl.formatMessage({ id: toolLabels[toolName] }) : toolName;
   return (
-    <section className={`edge-ai-tool edge-ai-tool-${actionStatus}`} aria-label={`${toolLabels[toolName] ?? toolName}：${statusDisplay.text}`}>
+    <section className={`edge-ai-tool edge-ai-tool-${actionStatus}`} aria-label={`${toolLabel}: ${statusDisplay.text}`}>
       <div className="edge-ai-tool-heading">
-        <Typography.Text strong>{toolLabels[toolName] ?? toolName}</Typography.Text>
+        <Typography.Text strong>{toolLabel}</Typography.Text>
         <Tag color={statusDisplay.color}>{statusDisplay.text}</Tag>
       </div>
       <pre className="edge-ai-tool-arguments">{JSON.stringify(displayArguments, null, 2)}</pre>
@@ -385,16 +398,16 @@ function AIAgentToolUI({ action, args, isError, result, status, toolCallId, tool
       {busy && actionStatus !== "pending" ? (
         <div className="edge-ai-tool-replying" role="status">
           <Spin size="small" />
-          <span>正在回复</span>
+          <span>{intl.formatMessage({ id: "aiAgent.replying" })}</span>
         </div>
       ) : null}
       {actionStatus === "pending" ? (
         <Space className="edge-ai-tool-actions">
           <Button type="primary" size="small" onClick={() => onConfirmAction(renderedAction)} loading={busy}>
-            批准
+            {intl.formatMessage({ id: "aiAgent.approve" })}
           </Button>
           <Button size="small" onClick={() => onCancelAction(renderedAction)} disabled={busy}>
-            拒绝
+            {intl.formatMessage({ id: "aiAgent.reject" })}
           </Button>
         </Space>
       ) : null}
@@ -436,6 +449,10 @@ function useAIAgentToolkit({
 }
 
 export default function AIAgentPanel({ onClose }: AIAgentPanelProps) {
+  const intl = useIntl();
+  const intlRef = useRef(intl);
+  intlRef.current = intl;
+  const text = (id: string) => intl.formatMessage({ id });
   const [selectedSessionId, setSelectedSessionId] = useState("");
   const [sessionsOpen, setSessionsOpen] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -478,7 +495,7 @@ export default function AIAgentPanel({ onClose }: AIAgentPanelProps) {
           await queryClient.invalidateQueries({ queryKey: aiAgentQueryKeys.sessions });
           selectSession(session.id);
         })
-        .catch((error) => message.error(formatErrorMessage("创建会话失败", error)));
+        .catch((error) => message.error(formatErrorMessage(intlRef.current.formatMessage({ id: "aiAgent.createSessionFailed" }), error)));
       return;
     }
     if (!selectedSessionId || !sessions.some((session) => session.id === selectedSessionId)) {
@@ -493,7 +510,11 @@ export default function AIAgentPanel({ onClose }: AIAgentPanelProps) {
   const currentSession = sessionsQuery.data?.find((session) => session.id === selectedSessionId);
   const telegramReady = Boolean(configQuery.data?.telegramEnabled && configQuery.data.hasTelegramToken && configQuery.data.telegramBotUsername);
   const initialMessages = useMemo(
-    () => attachAIAgentActionsToMessages(decodeStoredMessages(conversationQuery.data?.messages ?? []), conversationQuery.data?.actions ?? []),
+    () =>
+      attachAIAgentActionsToMessages(
+        decodeStoredMessages(conversationQuery.data?.messages ?? [], intlRef.current.formatMessage({ id: "aiAgent.generationFailed" })),
+        conversationQuery.data?.actions ?? [],
+      ),
     [conversationQuery.data?.actions, conversationQuery.data?.messages],
   );
 
@@ -503,20 +524,20 @@ export default function AIAgentPanel({ onClose }: AIAgentPanelProps) {
       await queryClient.invalidateQueries({ queryKey: aiAgentQueryKeys.sessions });
       selectSession(session.id);
     } catch (error) {
-      message.error(formatErrorMessage("创建会话失败", error));
+      message.error(formatErrorMessage(text("aiAgent.createSessionFailed"), error));
     }
   };
 
   const handleRename = (session: AIAgentSession) => {
     let title = session.title;
     modal.confirm({
-      title: "重命名对话",
+      title: text("aiAgent.renameSession"),
       content: <Input defaultValue={session.title} maxLength={255} autoFocus onChange={(event) => (title = event.target.value)} />,
-      okText: "保存",
-      cancelText: "取消",
+      okText: text("aiAgent.save"),
+      cancelText: text("aiAgent.cancel"),
       onOk: async () => {
         if (!title.trim()) {
-          throw new Error("对话名称不能为空");
+          throw new Error(intlRef.current.formatMessage({ id: "aiAgent.sessionNameRequired" }));
         }
         await renameAIAgentSession(session.id, title.trim());
         await queryClient.invalidateQueries({ queryKey: aiAgentQueryKeys.sessions });
@@ -532,7 +553,7 @@ export default function AIAgentPanel({ onClose }: AIAgentPanelProps) {
       }
       await queryClient.invalidateQueries({ queryKey: aiAgentQueryKeys.sessions });
     } catch (error) {
-      message.error(formatErrorMessage("删除对话失败", error));
+      message.error(formatErrorMessage(text("aiAgent.deleteSessionFailed"), error));
     }
   };
 
@@ -545,9 +566,9 @@ export default function AIAgentPanel({ onClose }: AIAgentPanelProps) {
       setActions([]);
       await queryClient.invalidateQueries({ queryKey: aiAgentQueryKeys.conversation(selectedSessionId) });
       setRevision((value) => value + 1);
-      message.success("当前对话已清空");
+      message.success(text("aiAgent.clearSuccess"));
     } catch (error) {
-      message.error(formatErrorMessage("清空对话失败", error));
+      message.error(formatErrorMessage(text("aiAgent.clearFailed"), error));
     }
   };
 
@@ -558,9 +579,9 @@ export default function AIAgentPanel({ onClose }: AIAgentPanelProps) {
       const result = await createTelegramBinding(selectedSessionId);
       setTelegramBindingLink(result.bindURL);
       await queryClient.invalidateQueries({ queryKey: aiAgentQueryKeys.telegramBinding });
-      message.success("绑定链接已生成，请在 10 分钟内打开");
+      message.success(text("aiAgent.bindingCreated"));
     } catch (error) {
-      message.error(formatErrorMessage("生成 Telegram 绑定链接失败", error));
+      message.error(formatErrorMessage(text("aiAgent.bindingCreateFailed"), error));
     } finally {
       setTelegramBindingBusy(false);
     }
@@ -572,9 +593,9 @@ export default function AIAgentPanel({ onClose }: AIAgentPanelProps) {
       await deleteTelegramBinding();
       setTelegramBindingLink("");
       await queryClient.invalidateQueries({ queryKey: aiAgentQueryKeys.telegramBinding });
-      message.success("Telegram 绑定已解除");
+      message.success(text("aiAgent.bindingRemoved"));
     } catch (error) {
-      message.error(formatErrorMessage("解除 Telegram 绑定失败", error));
+      message.error(formatErrorMessage(text("aiAgent.bindingRemoveFailed"), error));
     } finally {
       setTelegramBindingBusy(false);
     }
@@ -604,7 +625,7 @@ export default function AIAgentPanel({ onClose }: AIAgentPanelProps) {
       await cancelAIAgentAction(selectedSessionId, action.id);
       setActions((current) => current.map((item) => (item.id === action.id ? { ...item, status: "cancelled" } : item)));
     } catch (error) {
-      message.error(formatErrorMessage("取消操作失败", error));
+      message.error(formatErrorMessage(text("aiAgent.cancelActionFailed"), error));
     }
   };
 
@@ -612,22 +633,27 @@ export default function AIAgentPanel({ onClose }: AIAgentPanelProps) {
     <div className="edge-ai-panel">
       <header className="edge-ai-panel-header edge-ai-drag-handle">
         <Space size={10}>
-          <button type="button" className="edge-ai-header-icon edge-ai-no-drag" onClick={() => setSessionsOpen(true)} aria-label="打开会话列表">
+          <button
+            type="button"
+            className="edge-ai-header-icon edge-ai-no-drag"
+            onClick={() => setSessionsOpen(true)}
+            aria-label={text("aiAgent.openSessions")}
+          >
             <MenuOutlined />
           </button>
           <div>
             <Typography.Text strong className="edge-ai-panel-title">
               AI Agent
             </Typography.Text>
-            <div className="edge-ai-panel-subtitle">{currentSession?.title || "准备新对话"}</div>
+            <div className="edge-ai-panel-subtitle">{currentSession?.title || text("aiAgent.prepareSession")}</div>
           </div>
         </Space>
         <Space size={2} className="edge-ai-no-drag">
           {telegramReady ? (
-            <Tooltip title="绑定 Telegram BOT（需在系统设置中启用并配置有效 Token）">
+            <Tooltip title={text("aiAgent.bindTelegramTip")}>
               <Dropdown
                 menu={{
-                  items: [{ key: "telegram", label: "绑定 Telegram" }],
+                  items: [{ key: "telegram", label: text("aiAgent.bindTelegram") }],
                   onClick: () => {
                     setTelegramBindingOpen(true);
                     setTelegramBindingLink("");
@@ -635,24 +661,24 @@ export default function AIAgentPanel({ onClose }: AIAgentPanelProps) {
                 }}
                 trigger={["click"]}
               >
-                <Button type="text" size="small" icon={<LinkOutlined />} aria-label="绑定 Telegram" />
+                <Button type="text" size="small" icon={<LinkOutlined />} aria-label={text("aiAgent.bindTelegram")} />
               </Dropdown>
             </Tooltip>
           ) : null}
-          <Tooltip title="新建对话">
+          <Tooltip title={text("aiAgent.newSession")}>
             <Button type="text" size="small" icon={<PlusOutlined />} onClick={() => void handleNewSession()} disabled={running} />
           </Tooltip>
           <Popconfirm
-            title="清空当前对话？"
-            description="消息和待确认操作将一并删除。"
+            title={text("aiAgent.clearSessionTitle")}
+            description={text("aiAgent.clearSessionDescription")}
             onConfirm={() => void handleClear()}
             disabled={!selectedSessionId || running}
           >
-            <Tooltip title="清空当前对话">
+            <Tooltip title={text("aiAgent.clearSession")}>
               <Button type="text" size="small" icon={<DeleteOutlined />} disabled={!selectedSessionId || running} />
             </Tooltip>
           </Popconfirm>
-          <Button type="text" size="small" icon={<CloseOutlined />} onClick={onClose} aria-label="关闭 AI Agent" />
+          <Button type="text" size="small" icon={<CloseOutlined />} onClick={onClose} aria-label={text("aiAgent.close")} />
         </Space>
       </header>
 
@@ -677,7 +703,7 @@ export default function AIAgentPanel({ onClose }: AIAgentPanelProps) {
             />
           </>
         ) : (
-          <Empty description="暂时没有可用会话" />
+          <Empty description={text("aiAgent.noSessions")} />
         )}
       </main>
 
@@ -685,7 +711,7 @@ export default function AIAgentPanel({ onClose }: AIAgentPanelProps) {
         title={
           <Space>
             <HistoryOutlined />
-            对话记录
+            {text("aiAgent.sessionHistory")}
           </Space>
         }
         open={sessionsOpen}
@@ -708,17 +734,19 @@ export default function AIAgentPanel({ onClose }: AIAgentPanelProps) {
               </button>
               <Space size={0}>
                 <Button type="text" size="small" icon={<EditOutlined />} onClick={() => handleRename(session)} disabled={running} />
-                <Popconfirm title="删除这个对话？" onConfirm={() => void handleDelete(session)} disabled={running}>
+                <Popconfirm title={text("aiAgent.deleteSession")} onConfirm={() => void handleDelete(session)} disabled={running}>
                   <Button type="text" danger size="small" icon={<DeleteOutlined />} disabled={running} />
                 </Popconfirm>
               </Space>
             </div>
           ))}
-          {(sessionsQuery.data?.length ?? 0) === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无对话" /> : null}
+          {(sessionsQuery.data?.length ?? 0) === 0 ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={text("aiAgent.noConversation")} />
+          ) : null}
         </div>
       </Drawer>
       <Modal
-        title="绑定 Telegram BOT"
+        title={text("aiAgent.telegramTitle")}
         open={telegramBindingOpen}
         zIndex={1100}
         onCancel={() => setTelegramBindingOpen(false)}
@@ -726,30 +754,31 @@ export default function AIAgentPanel({ onClose }: AIAgentPanelProps) {
         destroyOnHidden
       >
         <Space orientation="vertical" style={{ width: "100%" }} size={12}>
-          <Typography.Paragraph type="secondary">
-            仅支持 Telegram 私聊。生成链接后打开并点击开始，即可将当前管理员账号绑定到该 Telegram 用户。
-          </Typography.Paragraph>
+          <Typography.Paragraph type="secondary">{text("aiAgent.telegramDescription")}</Typography.Paragraph>
           {telegramBindingQuery.data?.binding?.bound ? (
             <Typography.Text>
-              当前绑定：@{telegramBindingQuery.data.binding.telegramUsername || telegramBindingQuery.data.binding.telegramUserId}
+              {intl.formatMessage(
+                { id: "aiAgent.currentBinding" },
+                { user: telegramBindingQuery.data.binding.telegramUsername || telegramBindingQuery.data.binding.telegramUserId },
+              )}
             </Typography.Text>
           ) : (
-            <Typography.Text type="secondary">当前尚未绑定 Telegram 用户。</Typography.Text>
+            <Typography.Text type="secondary">{text("aiAgent.noBinding")}</Typography.Text>
           )}
           {telegramBindingLink ? (
             <Space.Compact block>
               <Input value={telegramBindingLink} readOnly />
-              <Button onClick={() => void navigator.clipboard?.writeText(telegramBindingLink)}>复制</Button>
+              <Button onClick={() => void navigator.clipboard?.writeText(telegramBindingLink)}>{text("aiAgent.copy")}</Button>
             </Space.Compact>
           ) : null}
           <Space>
             <Button type="primary" onClick={() => void handleCreateTelegramBinding()} loading={telegramBindingBusy} disabled={!selectedSessionId}>
-              {telegramBindingLink ? "重新生成链接" : "生成绑定链接"}
+              {text(telegramBindingLink ? "aiAgent.regenerateLink" : "aiAgent.generateLink")}
             </Button>
             {telegramBindingQuery.data?.binding?.bound ? (
-              <Popconfirm title="解除 Telegram 绑定？" onConfirm={() => void handleDeleteTelegramBinding()}>
+              <Popconfirm title={text("aiAgent.removeBindingConfirm")} onConfirm={() => void handleDeleteTelegramBinding()}>
                 <Button danger loading={telegramBindingBusy}>
-                  解除绑定
+                  {text("aiAgent.removeBinding")}
                 </Button>
               </Popconfirm>
             ) : null}

@@ -1,6 +1,6 @@
 import { Button, DatePicker, Form, Input, List, Space, Card } from "antd";
 import { PageContainer } from "@ant-design/pro-components";
-import { useNavigate, useSearchParams } from "@umijs/max";
+import { useIntl, useNavigate, useSearchParams } from "@umijs/max";
 import { useQuery } from "@tanstack/react-query";
 import { buildPageBreadcrumb, getCurrentBreadcrumbPathname } from "@/runtime/breadcrumbs";
 import { useDefaultPageSize } from "@/runtime/shellQueries";
@@ -30,6 +30,7 @@ const defaultPageParams = {
 
 // 审计日志
 export default function Logs() {
+  const intl = useIntl();
   const navigate = useNavigate();
 
   const [searchParams] = useSearchParams();
@@ -70,7 +71,7 @@ export default function Logs() {
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
-      header={{ title: "审计日志" }}
+      header={{ title: intl.formatMessage({ id: "logs.audit" }) }}
       loading={pageContainerLoading}
     >
       <Card>
@@ -80,10 +81,10 @@ export default function Logs() {
               <DatePicker.RangePicker style={{ width: "100%", minWidth: "300px" }} />
             </Form.Item>
             <Form.Item name="keyword" noStyle>
-              <Input placeholder="关键词" allowClear />
+              <Input placeholder={intl.formatMessage({ id: "common.keyword" })} allowClear />
             </Form.Item>
             <Button type="primary" htmlType="submit">
-              查询
+              {intl.formatMessage({ id: "logs.search" })}
             </Button>
           </Space.Compact>
         </Form>
@@ -116,6 +117,7 @@ export default function Logs() {
 }
 
 const LogDescription = ({ description }: { description: string }) => {
+  const intl = useIntl();
   const [showMore, setShowMore] = useState(false);
   const [desc, more] = description.split("===DIFF===");
 
@@ -124,7 +126,7 @@ const LogDescription = ({ description }: { description: string }) => {
       <span>{desc}</span>
       {more && (
         <>
-          <a onClick={() => setShowMore(!showMore)}>{showMore ? "收起<<<" : "显示更多>>>"}</a>
+          <a onClick={() => setShowMore(!showMore)}>{intl.formatMessage({ id: showMore ? "logs.collapse" : "logs.more" })}</a>
           {showMore && (
             <div style={{ width: "100%", maxWidth: "100%", minWidth: 0, overflowX: "auto", overflowY: "hidden" }}>
               <LazySyntaxHighlighter

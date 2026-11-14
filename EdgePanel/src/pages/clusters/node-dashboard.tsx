@@ -1,7 +1,7 @@
 import { PageContainer, StatisticCard } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
 import { Badge, Col, Row, Space, theme } from "antd";
-import { useLocation, useNavigate, useParams } from "@umijs/max";
+import { useIntl, useLocation, useNavigate, useParams } from "@umijs/max";
 import { getNodeTabList } from "./_shared/nodeTabList";
 import type { ComposeServerStatNodeBoardResponse } from "@/pb/service_server_stat_board_pb";
 import type { Node } from "@/pb/models/model_node_pb";
@@ -23,6 +23,7 @@ const responsiveProps = { xs: 24, sm: 12, md: 8, lg: 6, xl: { flex: 1 } };
 const firstRowResponsiveProps = { xs: 24, sm: 12, md: 6, lg: 6, xl: 6 };
 
 export default function NodeDashboard() {
+  const intl = useIntl();
   const { nodeId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -68,10 +69,10 @@ export default function NodeDashboard() {
       breadcrumb={buildPageBreadcrumb({
         pathname: location.pathname,
         entityName: node?.name,
-        fallbackEntityLabel: "节点",
+        fallbackEntityLabel: intl.formatMessage({ id: "entity.node" }),
         tabList: getNodeTabList(nodeId!),
       })}
-      header={{ title: node?.name || "节点看板" }}
+      header={{ title: node?.name || intl.formatMessage({ id: "page.nodeDashboard" }) }}
       tabList={getNodeTabList(nodeId!)}
       tabActiveKey={location.pathname}
       loading={pageContainerLoading}
@@ -83,8 +84,8 @@ export default function NodeDashboard() {
             <StatisticCard
               style={dashboardCardStyle}
               statistic={{
-                title: "节点状态",
-                value: isActive ? "运行中" : "离线",
+                title: intl.formatMessage({ id: "dashboard.nodeStatus" }),
+                value: intl.formatMessage({ id: isActive ? "dashboard.running" : "dashboard.offline" }),
                 styles: dashboardStatisticStyles,
                 valueRender: (val) => (
                   <Space>
@@ -105,14 +106,16 @@ export default function NodeDashboard() {
             <StatisticCard
               style={dashboardCardStyle}
               statistic={{
-                title: "内存",
+                title: intl.formatMessage({ id: "dashboard.memory" }),
                 value: `${(Number(memoryUsage || 0) * 100).toFixed(2)}%`,
                 styles: dashboardStatisticStyles,
                 valueRender: (val) => (
                   <Space size={6} align="baseline">
                     <span>{val}</span>
                     {memoryTotalSize ? (
-                      <span style={{ color: token.colorTextSecondary, fontSize: 12 }}>总内存 {formatBytesSimple(memoryTotalSize)}</span>
+                      <span style={{ color: token.colorTextSecondary, fontSize: 12 }}>
+                        {intl.formatMessage({ id: "dashboard.totalMemory" }, { value: formatBytesSimple(memoryTotalSize) })}
+                      </span>
                     ) : null}
                   </Space>
                 ),
@@ -122,29 +125,33 @@ export default function NodeDashboard() {
           <Col {...firstRowResponsiveProps}>
             <StatisticCard
               style={dashboardCardStyle}
-              statistic={{ title: "负载", value: load ? load.toFixed(2) : "0.00", styles: dashboardStatisticStyles }}
+              statistic={{
+                title: intl.formatMessage({ id: "dashboard.load" }),
+                value: load ? load.toFixed(2) : "0.00",
+                styles: dashboardStatisticStyles,
+              }}
             />
           </Col>
         </Row>
 
         <Row gutter={[16, 16]}>
           {[
-            ["总请求量", Number(countRequests || 0).toLocaleString()],
-            ["攻击请求", Number(countAttackRequests || 0).toLocaleString()],
-            ["并发连接", Number(countConnections || 0).toLocaleString()],
-            ["接收流量", formatBytesSimple(trafficInBytes || 0)],
-            ["发送流量", formatBytesSimple(trafficOutBytes || 0)],
-          ].map(([title, value]) => (
-            <Col key={title} {...responsiveProps}>
+            ["dashboard.totalRequests", Number(countRequests || 0).toLocaleString()],
+            ["dashboard.attackRequests", Number(countAttackRequests || 0).toLocaleString()],
+            ["dashboard.connections", Number(countConnections || 0).toLocaleString()],
+            ["dashboard.receivedTraffic", formatBytesSimple(trafficInBytes || 0)],
+            ["dashboard.sentTraffic", formatBytesSimple(trafficOutBytes || 0)],
+          ].map(([titleId, value]) => (
+            <Col key={titleId} {...responsiveProps}>
               <StatisticCard
                 style={dashboardCardStyle}
                 statistic={{
-                  title,
+                  title: intl.formatMessage({ id: titleId }),
                   value,
                   styles: {
                     content: {
                       ...dashboardStatisticValueStyle,
-                      ...(title === "攻击请求" && (countAttackRequests || 0) > 0 ? { color: "#cf1322" } : {}),
+                      ...(titleId === "dashboard.attackRequests" && (countAttackRequests || 0) > 0 ? { color: "#cf1322" } : {}),
                     },
                   },
                 }}
@@ -155,19 +162,27 @@ export default function NodeDashboard() {
 
         <Row gutter={[16, 16]}>
           {[
-            ["当月流量", formatBytesSimple(monthlyTrafficBytes || 0)],
-            ["当日流量", formatBytesSimple(dailyTrafficBytes || 0)],
-            ["昨日流量", formatBytesSimple(lastDailyTrafficBytes || 0)],
-            ["缓存磁盘", formatBytesSimple(cacheDiskSize || 0)],
-            ["缓存内存", formatBytesSimple(cacheMemorySize || 0)],
-          ].map(([title, value]) => (
-            <Col key={title} {...responsiveProps}>
-              <StatisticCard style={dashboardCardStyle} statistic={{ title, value, styles: dashboardStatisticStyles }} />
+            ["dashboard.monthTraffic", formatBytesSimple(monthlyTrafficBytes || 0)],
+            ["dashboard.todayTrafficShort", formatBytesSimple(dailyTrafficBytes || 0)],
+            ["dashboard.yesterdayTraffic", formatBytesSimple(lastDailyTrafficBytes || 0)],
+            ["dashboard.cacheDisk", formatBytesSimple(cacheDiskSize || 0)],
+            ["dashboard.cacheMemory", formatBytesSimple(cacheMemorySize || 0)],
+          ].map(([titleId, value]) => (
+            <Col key={titleId} {...responsiveProps}>
+              <StatisticCard
+                style={dashboardCardStyle}
+                statistic={{ title: intl.formatMessage({ id: titleId }), value, styles: dashboardStatisticStyles }}
+              />
             </Col>
           ))}
         </Row>
 
-        <NodeValueChart title="资源监控" cpuValues={board.cpuNodeValues} memoryValues={board.memoryNodeValues} loadValues={board.loadNodeValues} />
+        <NodeValueChart
+          title={intl.formatMessage({ id: "dashboard.nodeResource" })}
+          cpuValues={board.cpuNodeValues}
+          memoryValues={board.memoryNodeValues}
+          loadValues={board.loadNodeValues}
+        />
 
         <TrafficTrendChart hourlyTrafficStats={board.hourlyTrafficStats} dailyTrafficStats={board.dailyTrafficStats} />
 

@@ -2,15 +2,10 @@ import { DesktopOutlined, MoonOutlined, SunOutlined } from "@ant-design/icons";
 import { Button, Dropdown, Tooltip } from "antd";
 import type { MenuProps } from "antd";
 import type { ReactNode } from "react";
+import { useIntl } from "@umijs/max";
 
 import useThemeStore from "@/stores/themeStore";
 import type { ThemeMode } from "@/stores/themeStore";
-
-const themeModeLabels: Record<ThemeMode, string> = {
-  light: "明亮模式",
-  dark: "暗黑模式",
-  auto: "跟随系统",
-};
 
 const themeModeIcons: Record<ThemeMode, ReactNode> = {
   light: <SunOutlined />,
@@ -19,13 +14,16 @@ const themeModeIcons: Record<ThemeMode, ReactNode> = {
 };
 
 export default function ThemeModeSelector() {
+  const intl = useIntl();
   const themeMode = useThemeStore((state) => state.themeMode);
   const setThemeMode = useThemeStore((state) => state.setThemeMode);
+  const themeModeLabel = (mode: ThemeMode) => intl.formatMessage({ id: `theme.${mode}` });
+  const currentLabel = intl.formatMessage({ id: "theme.current" }, { mode: themeModeLabel(themeMode) });
 
   const menuItems: MenuProps["items"] = (["light", "dark", "auto"] as const).map((mode) => ({
     key: mode,
     icon: themeModeIcons[mode],
-    label: themeModeLabels[mode],
+    label: themeModeLabel(mode),
   }));
 
   return (
@@ -38,8 +36,8 @@ export default function ThemeModeSelector() {
         onClick: ({ key }) => setThemeMode(key as ThemeMode),
       }}
     >
-      <Tooltip title={`主题模式：${themeModeLabels[themeMode]}`}>
-        <Button type="text" icon={themeModeIcons[themeMode]} aria-label={`主题模式：${themeModeLabels[themeMode]}`} />
+      <Tooltip title={currentLabel}>
+        <Button type="text" icon={themeModeIcons[themeMode]} aria-label={currentLabel} />
       </Tooltip>
     </Dropdown>
   );

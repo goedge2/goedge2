@@ -16,7 +16,7 @@ import {
   TableProps,
   message,
 } from "antd";
-import { Outlet, request, useLocation, useNavigate, useParams, useSearchParams } from "@umijs/max";
+import { Outlet, request, useIntl, useLocation, useNavigate, useParams, useSearchParams } from "@umijs/max";
 import { PageContainer, ProTable, ProColumns } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
 import { clusterQueryKeys } from "@/queries/keys";
@@ -45,14 +45,23 @@ const defaultPageParams = {
   keyword: "",
 };
 
+type MonitorText = (id: string, values?: Record<string, string | number>) => string;
+
+function useMonitorText() {
+  const intl = useIntl();
+  const text: MonitorText = (id, values) => intl.formatMessage({ id: `monitor.${id}` }, values);
+  return { intl, text };
+}
+
 export const MonitorLayout = () => {
+  const { text } = useMonitorText();
   const location = useLocation();
   const navigate = useNavigate();
 
   const tabList = [
-    { key: "/clusters/monitor", tab: "终端" },
-    { key: "/clusters/monitor/groups", tab: "分组" },
-    { key: "/clusters/monitor/settings", tab: "设置" },
+    { key: "/clusters/monitor", tab: text("nodes") },
+    { key: "/clusters/monitor/groups", tab: text("groups") },
+    { key: "/clusters/monitor/settings", tab: text("settings") },
   ];
 
   const activeKey = tabList.find((t) => location.pathname === t.key)?.key || "/clusters/monitor";
@@ -67,7 +76,7 @@ export const MonitorLayout = () => {
         pathname: location.pathname,
         tabList,
       })}
-      header={{ title: "区域监控" }}
+      header={{ title: text("title") }}
       tabActiveKey={activeKey}
       onTabChange={handleTabChange}
       tabList={tabList}
@@ -84,28 +93,29 @@ interface NodeFormUIProps {
 }
 
 const NodeFormUI = ({ groups }: NodeFormUIProps) => {
+  const { text } = useMonitorText();
   return (
     <>
-      <Form.Item name="name" label="终端名称" rules={[{ required: true, message: "请输入终端名称" }]}>
-        <Input placeholder="请输入终端名称" />
+      <Form.Item name="name" label={text("nodeName")} rules={[{ required: true, message: text("nodeNameRequired") }]}>
+        <Input placeholder={text("nodeNameRequired")} />
       </Form.Item>
 
-      <Form.Item name="location" label="区域">
-        <Input placeholder="请输入区域" />
+      <Form.Item name="location" label={text("location")}>
+        <Input placeholder={text("locationPlaceholder")} />
       </Form.Item>
 
-      <Form.Item name="isp" label="网络提供商">
-        <Input placeholder="请输入网络提供商" />
+      <Form.Item name="isp" label={text("isp")}>
+        <Input placeholder={text("ispPlaceholder")} />
       </Form.Item>
 
-      <Form.Item name="isOn" label="是否启用" valuePropName="checked">
+      <Form.Item name="isOn" label={text("enabledQuestion")} valuePropName="checked">
         <Switch />
       </Form.Item>
 
-      <Form.Item name="reportNodeGroupIds" label="分组">
+      <Form.Item name="reportNodeGroupIds" label={text("groupsLabel")}>
         <Select
           mode="multiple"
-          placeholder="请选择分组"
+          placeholder={text("selectGroup")}
           options={groups.map((g) => ({
             label: g.name,
             value: g.id,
@@ -113,8 +123,8 @@ const NodeFormUI = ({ groups }: NodeFormUIProps) => {
         />
       </Form.Item>
 
-      <Form.Item name="allowIPs" label="允许的终端IP" rules={[{ validator: validateIPs }]}>
-        <MultiLineArrayTextArea placeholder="每行填写一个IP地址" />
+      <Form.Item name="allowIPs" label={text("allowedIps")} rules={[{ validator: (_, value) => validateIPs(_, value, text) }]}>
+        <MultiLineArrayTextArea placeholder={text("allowedIpPlaceholder")} />
       </Form.Item>
     </>
   );
@@ -158,6 +168,7 @@ interface NodeModalProps {
 }
 
 const NodeModal = ({ nodeId, groups, onClose, onSuccess }: NodeModalProps) => {
+  const { text } = useMonitorText();
   const [form] = Form.useForm();
   const [confirmLoading, setConfirmLoading] = useState(false);
 
@@ -219,7 +230,7 @@ const NodeModal = ({ nodeId, groups, onClose, onSuccess }: NodeModalProps) => {
       onSuccess();
     } catch (error) {
       console.error("操作失败:", error);
-      message.error(formatErrorMessage(nodeId ? "更新监控终端失败" : "创建监控终端失败", error));
+      message.error(formatErrorMessage(text(nodeId ? "updateNodeFailed" : "createNodeFailed"), error));
       setConfirmLoading(false);
     }
   };
@@ -231,7 +242,7 @@ const NodeModal = ({ nodeId, groups, onClose, onSuccess }: NodeModalProps) => {
 
   return (
     <Modal
-      title={nodeId ? "编辑监控终端" : "创建监控终端"}
+      title={text(nodeId ? "editNode" : "createNode")}
       open={true}
       onCancel={onClose}
       afterClose={onClose}
@@ -260,6 +271,7 @@ interface GroupModalProps {
 }
 
 const GroupModal = ({ groupId, onClose, onSuccess }: GroupModalProps) => {
+  const { text } = useMonitorText();
   const [form] = Form.useForm();
   const [confirmLoading, setConfirmLoading] = useState(false);
 
@@ -295,14 +307,14 @@ const GroupModal = ({ groupId, onClose, onSuccess }: GroupModalProps) => {
       onSuccess();
     } catch (error) {
       console.error("操作失败:", error);
-      message.error(formatErrorMessage(groupId ? "更新分组失败" : "创建分组失败", error));
+      message.error(formatErrorMessage(text(groupId ? "updateGroupFailed" : "createGroupFailed"), error));
       setConfirmLoading(false);
     }
   };
 
   return (
     <Modal
-      title={groupId ? "编辑分组" : "创建分组"}
+      title={text(groupId ? "editGroup" : "createGroup")}
       open={true}
       onCancel={onClose}
       afterClose={onClose}
@@ -318,30 +330,30 @@ const GroupModal = ({ groupId, onClose, onSuccess }: GroupModalProps) => {
       }}
     >
       <Form form={form} layout="vertical" onFinish={onFinish}>
-        <Form.Item name="name" label="分组名称" rules={[{ required: true, message: "请输入分组名称" }]}>
-          <Input placeholder="请输入分组名称" />
+        <Form.Item name="name" label={text("groupName")} rules={[{ required: true, message: text("groupNameRequired") }]}>
+          <Input placeholder={text("groupNameRequired")} />
         </Form.Item>
       </Form>
     </Modal>
   );
 };
 
-function validateIPs(_: unknown, value: string[] | undefined) {
+function validateIPs(_: unknown, value: string[] | undefined, text: MonitorText) {
   if (!value || value.length === 0) {
     return Promise.resolve();
   }
   const ipRegex = /^(\d{1,3}\.){3}\d{1,3}(\/\d+)?$/;
   for (const ip of value) {
     if (ip && !ipRegex.test(ip)) {
-      return Promise.reject(new Error(`无效的IP地址: ${ip}`));
+      return Promise.reject(new Error(text("nodeIpInvalid", { ip })));
     }
   }
   return Promise.resolve();
 }
 
-function getStatusTag(node: ReportNode) {
+function getStatusTag(node: ReportNode, text: MonitorText) {
   if (!node.isOn) {
-    return <Tag color="default">禁用</Tag>;
+    return <Tag color="default">{text("disabled")}</Tag>;
   }
 
   const now = dayjs();
@@ -349,13 +361,14 @@ function getStatusTag(node: ReportNode) {
   const isRecentlyUpdated = now.diff(updatedAt, "minute") <= 5;
 
   if (node.isActive && isRecentlyUpdated) {
-    return <Tag color="green">在线</Tag>;
+    return <Tag color="green">{text("online")}</Tag>;
   }
 
-  return <Tag color="orange">离线</Tag>;
+  return <Tag color="orange">{text("offline")}</Tag>;
 }
 
 export const MonitorNodesPage = () => {
+  const { text } = useMonitorText();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const defaultPageSize = useDefaultPageSize();
@@ -401,7 +414,7 @@ export const MonitorNodesPage = () => {
       search: false,
     },
     {
-      title: "名称",
+      title: text("name"),
       dataIndex: "name",
       render: (dom, node) => (
         <Space size="small" orientation="vertical">
@@ -417,26 +430,26 @@ export const MonitorNodesPage = () => {
       ),
     },
     {
-      title: "区域",
+      title: text("location"),
       dataIndex: "location",
       render: (dom, node) => dom || node.status?.location || "-",
       search: false,
     },
     {
-      title: "网络提供商",
+      title: text("isp"),
       dataIndex: "isp",
       render: (dom, node) => dom || node.status?.isp || "-",
       search: false,
     },
     {
-      title: "状态",
+      title: text("status"),
       dataIndex: "isOn",
-      render: (_, node) => getStatusTag(node),
+      render: (_, node) => getStatusTag(node, text),
       width: 100,
       search: false,
     },
     {
-      title: "最后更新",
+      title: text("lastUpdated"),
       dataIndex: "status",
       render: (_, node) => {
         if (!node.status?.updatedAt) return "-";
@@ -445,14 +458,14 @@ export const MonitorNodesPage = () => {
       search: false,
     },
     {
-      title: "操作",
+      title: text("actions"),
       valueType: "option",
       width: 130,
       render: (_, node) => (
         <Space size="small">
-          <TableActionIcon tooltip="详情" icon={<EyeOutlined />} onClick={() => navigate(`/clusters/monitor/nodes/${node.id}`)} />
-          <Popconfirm title="确定删除吗？" onConfirm={() => onDelete(node.id)}>
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+          <TableActionIcon tooltip={text("details")} icon={<EyeOutlined />} onClick={() => navigate(`/clusters/monitor/nodes/${node.id}`)} />
+          <Popconfirm title={text("deleteConfirm")} onConfirm={() => onDelete(node.id)}>
+            <TableActionIcon tooltip={text("delete")} icon={<DeleteOutlined />} danger />
           </Popconfirm>
         </Space>
       ),
@@ -465,7 +478,7 @@ export const MonitorNodesPage = () => {
       void query.refetch();
     } catch (error) {
       console.error("删除失败:", error);
-      message.error(formatErrorMessage("删除监控终端失败", error));
+      message.error(formatErrorMessage(text("deleteNodeFailed"), error));
     }
   };
 
@@ -515,7 +528,7 @@ export const MonitorNodesPage = () => {
         }}
         toolBarRender={() => [
           <Button key="add" type="primary" icon={<PlusOutlined />} onClick={() => setPopupCreateNode(true)}>
-            添加终端
+            {text("addNode")}
           </Button>,
         ]}
       />
@@ -535,6 +548,7 @@ export const MonitorNodesPage = () => {
 };
 
 export const MonitorNodeDetailPage = () => {
+  const { text } = useMonitorText();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const nodeId = id || "0";
@@ -569,7 +583,7 @@ export const MonitorNodeDetailPage = () => {
       await query.refetch();
     } catch (error) {
       console.error("保存失败:", error);
-      message.error(formatErrorMessage("保存失败", error));
+      message.error(formatErrorMessage(text("saveFailed"), error));
     } finally {
       setEditLoading(false);
     }
@@ -578,53 +592,53 @@ export const MonitorNodeDetailPage = () => {
   const items = [
     {
       key: "1",
-      label: `${node.name} - 详情`,
+      label: `${node.name} - ${text("details")}`,
       children: (
         <div>
-          <Card title="基本信息" style={{ marginBottom: "16px" }}>
+          <Card title={text("basicInfo")} style={{ marginBottom: "16px" }}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "16px" }}>
               <div>
-                <div style={{ fontSize: "12px", color: "#666" }}>名称</div>
+                <div style={{ fontSize: "12px", color: "#666" }}>{text("name")}</div>
                 <div>{node.name}</div>
               </div>
               <div>
-                <div style={{ fontSize: "12px", color: "#666" }}>状态</div>
-                <div>{getStatusTag(node)}</div>
+                <div style={{ fontSize: "12px", color: "#666" }}>{text("status")}</div>
+                <div>{getStatusTag(node, text)}</div>
               </div>
               <div>
-                <div style={{ fontSize: "12px", color: "#666" }}>分组</div>
+                <div style={{ fontSize: "12px", color: "#666" }}>{text("groupsLabel")}</div>
                 <div>{node.reportNodeGroups.map((g: ReportNodeGroup) => g.name).join(", ") || "-"}</div>
               </div>
               <div>
-                <div style={{ fontSize: "12px", color: "#666" }}>区域</div>
+                <div style={{ fontSize: "12px", color: "#666" }}>{text("location")}</div>
                 <div>{node.location || node.status?.location || "-"}</div>
               </div>
               <div>
-                <div style={{ fontSize: "12px", color: "#666" }}>网络提供商</div>
+                <div style={{ fontSize: "12px", color: "#666" }}>{text("isp")}</div>
                 <div>{node.isp || node.status?.isp || "-"}</div>
               </div>
               <div>
-                <div style={{ fontSize: "12px", color: "#666" }}>版本号</div>
+                <div style={{ fontSize: "12px", color: "#666" }}>{text("version")}</div>
                 <div>{node.status?.buildVersion || "-"}</div>
               </div>
               <div style={{ gridColumn: "1 / -1" }}>
-                <div style={{ fontSize: "12px", color: "#666" }}>允许的终端IP</div>
+                <div style={{ fontSize: "12px", color: "#666" }}>{text("allowedIps")}</div>
                 <div>{node.allowIPs.length > 0 ? node.allowIPs.map((ip: string, idx: number) => <Tag key={idx}>{ip}</Tag>) : <span>-</span>}</div>
               </div>
             </div>
           </Card>
-          <Card title="安装信息">
+          <Card title={text("installInfo")}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "16px" }}>
               <div>
-                <div style={{ fontSize: "12px", color: "#666" }}>节点ID</div>
+                <div style={{ fontSize: "12px", color: "#666" }}>{text("nodeId")}</div>
                 <div style={{ wordBreak: "break-all" }}>{node.uniqueId}</div>
               </div>
               <div>
-                <div style={{ fontSize: "12px", color: "#666" }}>节点Secret</div>
+                <div style={{ fontSize: "12px", color: "#666" }}>{text("nodeSecret")}</div>
                 <div style={{ wordBreak: "break-all", fontFamily: "monospace" }}>{node.secret}</div>
               </div>
               <div style={{ gridColumn: "1 / -1" }}>
-                <div style={{ fontSize: "12px", color: "#666" }}>配置文件</div>
+                <div style={{ fontSize: "12px", color: "#666" }}>{text("configFile")}</div>
                 <div>configs/api_reporter.yaml</div>
               </div>
             </div>
@@ -634,23 +648,23 @@ export const MonitorNodeDetailPage = () => {
     },
     {
       key: "2",
-      label: "监控结果",
+      label: text("results"),
       children: <MonitorResultsTab nodeId={nodeId} />,
     },
     {
       key: "3",
-      label: "运行日志",
+      label: text("logs"),
       children: <RunLogsTab nodeId={nodeId} />,
     },
     {
       key: "4",
-      label: "修改",
+      label: text("modify"),
       children: (
         <div>
           <NodeForm nodeId={nodeId} groups={groups} form={editForm} />
           <Form.Item style={{ marginTop: "16px" }}>
             <Button type="primary" onClick={onEditSubmit} loading={editLoading}>
-              保存
+              {text("save")}
             </Button>
           </Form.Item>
         </div>
@@ -663,12 +677,12 @@ export const MonitorNodeDetailPage = () => {
       breadcrumb={buildPageBreadcrumb({
         pathname: getCurrentBreadcrumbPathname(),
         entityName: node?.name,
-        fallbackEntityLabel: "终端",
+        fallbackEntityLabel: text("nodes"),
       })}
-      header={{ title: "终端详情" }}
+      header={{ title: text("nodeDetails") }}
       extra={[
         <Button key="back" onClick={() => navigate("/clusters/monitor")}>
-          返回
+          {text("back")}
         </Button>,
       ]}
     >
@@ -678,6 +692,7 @@ export const MonitorNodeDetailPage = () => {
 };
 
 const MonitorResultsTab = ({ nodeId }: { nodeId: string }) => {
+  const { text } = useMonitorText();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const defaultPageSize = useDefaultPageSize();
@@ -718,26 +733,26 @@ const MonitorResultsTab = ({ nodeId }: { nodeId: string }) => {
 
   const columns: ProColumns<ReportResult>[] = [
     {
-      title: "类型",
+      title: text("type"),
       dataIndex: "type",
-      render: (_, entity) => (entity.type === "ipAddr" ? "IP地址" : entity.type),
+      render: (_, entity) => (entity.type === "ipAddr" ? text("ipAddress") : entity.type),
       width: 100,
       search: false,
     },
     {
-      title: "对象",
+      title: text("object"),
       dataIndex: "targetDesc",
       search: false,
     },
     {
-      title: "级别",
+      title: text("level"),
       dataIndex: "level",
       valueType: "select",
       valueEnum: {
-        error: { text: "错误", status: "Error" },
-        warning: { text: "警告", status: "Warning" },
-        info: { text: "信息", status: "Processing" },
-        success: { text: "成功", status: "Success" },
+        error: { text: text("result.error"), status: "Error" },
+        warning: { text: text("result.warning"), status: "Warning" },
+        info: { text: text("result.info"), status: "Processing" },
+        success: { text: text("result.success"), status: "Success" },
       },
       render: (_, entity) => {
         const colors: { [key: string]: string } = {
@@ -746,22 +761,22 @@ const MonitorResultsTab = ({ nodeId }: { nodeId: string }) => {
           info: "blue",
           success: "green",
         };
-        return <Tag color={colors[entity.level] || "default"}>{entity.level}</Tag>;
+        return <Tag color={colors[entity.level] || "default"}>{colors[entity.level] ? text(`result.${entity.level}`) : entity.level}</Tag>;
       },
     },
     {
-      title: "耗时(ms)",
+      title: text("duration"),
       dataIndex: "costMs",
       width: 100,
       search: false,
     },
     {
-      title: "错误信息",
+      title: text("error"),
       dataIndex: "error",
       search: false,
     },
     {
-      title: "检测时间",
+      title: text("checkTime"),
       dataIndex: "updatedAt",
       render: (_, entity) => dayjs.unix(Number(entity.updatedAt)).format("YYYY-MM-DD HH:mm:ss"),
       search: false,
@@ -812,6 +827,7 @@ const MonitorResultsTab = ({ nodeId }: { nodeId: string }) => {
 };
 
 const RunLogsTab = ({ nodeId }: { nodeId: string }) => {
+  const { intl, text } = useMonitorText();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const defaultPageSize = useDefaultPageSize();
@@ -861,32 +877,39 @@ const RunLogsTab = ({ nodeId }: { nodeId: string }) => {
 
   const columns: ProColumns<NodeLog>[] = [
     {
-      title: "时间",
+      title: intl.formatMessage({ id: "common.time" }),
       dataIndex: "createdAt",
       render: (_, entity) => dayjs.unix(Number(entity.createdAt)).format("YYYY-MM-DD HH:mm:ss"),
       width: 180,
       search: false,
     },
     {
-      title: "关键词",
+      title: intl.formatMessage({ id: "common.keyword" }),
       dataIndex: "keyword",
       hideInTable: true,
     },
     {
-      title: "级别",
+      title: text("level"),
       dataIndex: "level",
       valueType: "select",
       valueEnum: {
-        错误: { text: "错误", status: "Error" },
-        警告: { text: "警告", status: "Warning" },
-        信息: { text: "信息", status: "Processing" },
-        成功: { text: "成功", status: "Success" },
+        错误: { text: text("log.error"), status: "Error" },
+        警告: { text: text("log.warning"), status: "Warning" },
+        信息: { text: text("log.info"), status: "Processing" },
+        成功: { text: text("log.success"), status: "Success" },
       },
-      render: (_, record) => <span style={{ color: getLevelColor(record.level), fontWeight: "bold" }}>{record.level}</span>,
+      render: (_, record) => {
+        const levelIds: Record<string, string> = { 错误: "error", 警告: "warning", 信息: "info", 成功: "success" };
+        return (
+          <span style={{ color: getLevelColor(record.level), fontWeight: "bold" }}>
+            {levelIds[record.level] ? text(`log.${levelIds[record.level]}`) : record.level}
+          </span>
+        );
+      },
       width: 80,
     },
     {
-      title: "内容",
+      title: text("content"),
       dataIndex: "description",
       render: (_, record) => <span style={{ color: getLevelColor(record.level) }}>{record.description}</span>,
       search: false,
@@ -940,6 +963,7 @@ const RunLogsTab = ({ nodeId }: { nodeId: string }) => {
 };
 
 export const MonitorGroupsPage = () => {
+  const { text } = useMonitorText();
   const query = useQuery<FindAllEnabledReportNodeGroupsResponse>({
     queryKey: clusterQueryKeys.monitorGroups(),
     queryFn: () => listMonitorGroups(),
@@ -962,19 +986,19 @@ export const MonitorGroupsPage = () => {
       search: false,
     },
     {
-      title: "分组名称",
+      title: text("groupName"),
       dataIndex: "name",
       search: false,
     },
     {
-      title: "操作",
+      title: text("actions"),
       valueType: "option",
       width: 130,
       render: (_, group) => (
         <Space size="small">
-          <TableActionIcon tooltip="编辑" icon={<EditOutlined />} onClick={() => setPopupEditGroupId(group.id)} />
-          <Popconfirm title="确定删除吗？" onConfirm={() => onDelete(group.id)}>
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+          <TableActionIcon tooltip={text("edit")} icon={<EditOutlined />} onClick={() => setPopupEditGroupId(group.id)} />
+          <Popconfirm title={text("deleteConfirm")} onConfirm={() => onDelete(group.id)}>
+            <TableActionIcon tooltip={text("delete")} icon={<DeleteOutlined />} danger />
           </Popconfirm>
         </Space>
       ),
@@ -987,7 +1011,7 @@ export const MonitorGroupsPage = () => {
       refresh();
     } catch (error) {
       console.error("删除失败:", error);
-      message.error(formatErrorMessage("删除分组失败", error));
+      message.error(formatErrorMessage(text("deleteGroupFailed"), error));
     }
   };
 
@@ -1007,7 +1031,7 @@ export const MonitorGroupsPage = () => {
         pagination={false}
         toolBarRender={() => [
           <Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => setPopupCreateGroup(true)}>
-            创建分组
+            {text("createGroupAction")}
           </Button>,
         ]}
       />
@@ -1037,6 +1061,7 @@ export const MonitorGroupsPage = () => {
 };
 
 export const MonitorSettingsPage = () => {
+  const { text } = useMonitorText();
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const query = useQuery<ReadReportNodeGlobalSettingResponse>({
@@ -1065,36 +1090,34 @@ export const MonitorSettingsPage = () => {
           notifyWebHookURL: values.notifyWebHookURL,
         },
       });
-      message.success("设置保存成功");
+      message.success(text("settingsSaved"));
     } catch (error) {
       console.error("保存失败:", error);
-      message.error(formatErrorMessage("保存失败", error));
+      message.error(formatErrorMessage(text("saveFailed"), error));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Card title="全局设置">
+    <Card title={text("globalSettings")}>
       <Spin spinning={pageLoading}>
         <Form form={form} layout="vertical" onFinish={onFinish} style={{ maxWidth: "400px" }}>
-          <Form.Item name="minNotifyConnectivity" label="最小通知连通值" rules={[{ required: true, message: "请输入最小通知连通值" }]}>
-            <InputNumber
-              min={0}
-              max={100}
-              step={1}
-              placeholder="取值0到100，当单个被监控对象连通性低于此值时（不包含此值）发送消息提醒。"
-              style={{ width: "100%" }}
-            />
+          <Form.Item
+            name="minNotifyConnectivity"
+            label={text("minConnectivity")}
+            rules={[{ required: true, message: text("minConnectivityRequired") }]}
+          >
+            <InputNumber min={0} max={100} step={1} placeholder={text("minConnectivityPlaceholder")} style={{ width: "100%" }} />
           </Form.Item>
 
-          <Form.Item name="notifyWebHookURL" label="通知WebHook地址" rules={[{ required: false, message: "请输入WebHook地址" }]}>
+          <Form.Item name="notifyWebHookURL" label={text("webhook")} rules={[{ required: false, message: text("webhookRequired") }]}>
             <Input placeholder="https://example.com/webhook" type="url" />
           </Form.Item>
 
           <Form.Item>
             <Button type="primary" htmlType="submit" loading={loading}>
-              保存设置
+              {text("saveSettings")}
             </Button>
           </Form.Item>
         </Form>

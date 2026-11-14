@@ -1,7 +1,7 @@
 import { Select, Spin } from "antd";
 import type { DefaultOptionType } from "antd/es/select";
 import { debounce } from "lodash-es";
-import { request } from "@umijs/max";
+import { request, useIntl } from "@umijs/max";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { ListEnabledNodeClustersResponse } from "@/pb/service_node_cluster_pb";
@@ -17,6 +17,7 @@ function buildClusterOption(cluster?: NodeCluster) {
 }
 
 export const ClusterSelector = ({ value, onChange }: CustomFormItemProps<string>) => {
+  const intl = useIntl();
   const [loading, setLoading] = useState(false);
   const [options, setOptions] = useState<DefaultOptionType[]>([]);
 
@@ -118,8 +119,8 @@ export const ClusterSelector = ({ value, onChange }: CustomFormItemProps<string>
       value={value}
       onChange={onChange}
       loading={loading}
-      notFoundContent={loading ? <Spin size="small" /> : "没有数据"}
-      placeholder="选择一个集群"
+      notFoundContent={loading ? <Spin size="small" /> : intl.formatMessage({ id: "common.noData" })}
+      placeholder={intl.formatMessage({ id: "selector.cluster" })}
       options={options}
       showSearch
       onSearch={onSearch}

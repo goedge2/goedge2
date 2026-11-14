@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIntl } from "@umijs/max";
 import { Button, Card, Empty, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Spin, Switch, Table, Tag, Typography, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 
@@ -18,6 +19,7 @@ import {
   updateNodeThreshold,
 } from "@/services/clusterSettings";
 import { formatErrorMessage } from "@/utils";
+import { hasPanelMessage } from "@/runtime/i18n";
 
 import { decodeThresholdValue, encodeThresholdValue } from "../settingsHelpers";
 
@@ -41,7 +43,19 @@ function findOperatorDefinition(operators: NodeThresholdOperatorDefinition[], op
   return operators.find((operator) => operator.code === operatorCode);
 }
 
+function thresholdDefinitionText(
+  intl: ReturnType<typeof useIntl>,
+  kind: "item" | "param" | "operator" | "itemHelp" | "paramHelp",
+  code: string | undefined,
+  fallback?: string,
+) {
+  const id = `thresholdEnum.${kind}.${code}`;
+  return code && hasPanelMessage(id) ? intl.formatMessage({ id }) : fallback || "";
+}
+
 export function ThresholdSettingsPanel(props: ThresholdSettingsPanelProps) {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id });
   const [form] = Form.useForm<ThresholdFormValues>();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingThresholdId, setEditingThresholdId] = useState<string>();
@@ -133,10 +147,10 @@ export function ThresholdSettingsPanel(props: ThresholdSettingsPanelProps) {
   const handleDelete = async (record: ThresholdTableRecord) => {
     try {
       await deleteNodeThreshold(stringifyId(record.id));
-      message.success("阈值已删除");
+      message.success(text("threshold.deleted"));
       await reloadThresholds();
     } catch (error) {
-      message.error(formatErrorMessage("删除阈值失败", error));
+      message.error(formatErrorMessage(text("threshold.deleteFailed"), error));
     }
   };
 
@@ -146,15 +160,15 @@ export function ThresholdSettingsPanel(props: ThresholdSettingsPanelProps) {
       const valueJSON = encodeThresholdValue(values.value ?? "");
       if (editingThresholdId) {
         await updateNodeThreshold(editingThresholdId, values, valueJSON);
-        message.success("阈值已保存");
+        message.success(text("threshold.saved"));
       } else {
         await createNodeThreshold(props, values, valueJSON);
-        message.success("阈值已创建");
+        message.success(text("threshold.created"));
       }
       closeModal();
       await reloadThresholds();
     } catch (error) {
-      message.error(formatErrorMessage(editingThresholdId ? "保存阈值失败" : "创建阈值失败", error));
+      message.error(formatErrorMessage(text(editingThresholdId ? "threshold.saveFailed" : "threshold.createFailed"), error));
     } finally {
       setSubmitting(false);
     }
@@ -162,35 +176,44 @@ export function ThresholdSettingsPanel(props: ThresholdSettingsPanelProps) {
 
   const columns: ColumnsType<ThresholdTableRecord> = [
     {
-      title: "监控项",
+      title: text("threshold.item"),
       key: "item",
       render: (_, record) => {
         const item = findItemDefinition(itemDefinitions, record.item);
         const recordNode = record.node as Node | undefined;
         return (
           <Space direction="vertical" size={4}>
-            <span>{item?.name || record.item || "-"}</span>
-            {props.scope === "cluster" && recordNode?.id ? <Tag color="processing">节点专属: {recordNode.name}</Tag> : null}
+            <span>{thresholdDefinitionText(intl, "item", record.item, item?.name || record.item) || "-"}</span>
+            {props.scope === "cluster" && recordNode?.id ? (
+              <Tag color="processing">{intl.formatMessage({ id: "threshold.nodeSpecific" }, { name: recordNode.name })}</Tag>
+            ) : null}
           </Space>
         );
       },
     },
     {
-      title: "参数",
+      title: text("threshold.param"),
       key: "param",
       render: (_, record) => {
         const item = findItemDefinition(itemDefinitions, record.item);
-        return item?.params.find((param) => param.code === record.param)?.name || record.param || "-";
+        const param = item?.params.find((candidate) => candidate.code === record.param);
+        return thresholdDefinitionText(intl, "param", `${record.item}.${record.param}`, param?.name || record.param) || "-";
       },
     },
     {
-      title: "操作符",
+      title: text("threshold.operator"),
       key: "operator",
       width: 120,
-      render: (_, record) => findOperatorDefinition(operatorDefinitions, record.operator)?.name || record.operator || "-",
+      render: (_, record) =>
+        thresholdDefinitionText(
+          intl,
+          "operator",
+          record.operator,
+          findOperatorDefinition(operatorDefinitions, record.operator)?.name || record.operator,
+        ) || "-",
     },
     {
-      title: "对比值",
+      title: text("threshold.value"),
       key: "value",
       width: 140,
       render: (_, record) => {
@@ -201,29 +224,29 @@ export function ThresholdSettingsPanel(props: ThresholdSettingsPanelProps) {
       },
     },
     {
-      title: "统计时间段",
+      title: text("threshold.duration"),
       key: "duration",
       width: 140,
-      render: (_, record) => `${record.duration}分钟`,
+      render: (_, record) => intl.formatMessage({ id: "threshold.minutes" }, { count: record.duration }),
     },
     {
-      title: "状态",
+      title: text("common.status"),
       key: "isOn",
       width: 100,
-      render: (_, record) => (record.isOn ? <Tag color="success">启用</Tag> : <Tag>禁用</Tag>),
+      render: (_, record) => (record.isOn ? <Tag color="success">{text("common.enable")}</Tag> : <Tag>{text("common.disable")}</Tag>),
     },
     {
-      title: "操作",
+      title: text("common.actions"),
       key: "action",
       width: 180,
       render: (_, record) => (
         <Space size="small">
           <Button type="link" onClick={() => openEditModal(record)}>
-            修改
+            {text("common.edit")}
           </Button>
-          <Popconfirm title="确定删除当前阈值吗？" onConfirm={() => handleDelete(record)}>
+          <Popconfirm title={text("threshold.confirmDelete")} onConfirm={() => handleDelete(record)}>
             <Button type="link" danger>
-              删除
+              {text("common.delete")}
             </Button>
           </Popconfirm>
         </Space>
@@ -239,24 +262,24 @@ export function ThresholdSettingsPanel(props: ThresholdSettingsPanelProps) {
   return (
     <>
       <Card
-        title="阈值设置"
+        title={text("clusterSettings.threshold")}
         extra={
           <Button type="primary" onClick={openCreateModal}>
-            添加阈值
+            {text("threshold.add")}
           </Button>
         }
       >
         {thresholdsQuery.isPending || definitionsQuery.isPending ? (
           <Spin />
         ) : tableData.length === 0 ? (
-          <Empty description="暂时还没有设置阈值" />
+          <Empty description={text("threshold.empty")} />
         ) : (
           <Table columns={columns} dataSource={tableData} pagination={false} scroll={{ x: 900 }} />
         )}
       </Card>
 
       <Modal
-        title={editingThresholdId ? "修改阈值" : "添加阈值"}
+        title={text(editingThresholdId ? "threshold.edit" : "threshold.add")}
         open={modalOpen}
         onCancel={closeModal}
         onOk={() => form.submit()}
@@ -267,49 +290,91 @@ export function ThresholdSettingsPanel(props: ThresholdSettingsPanelProps) {
           <Spin />
         ) : (
           <Form form={form} layout="vertical" onFinish={handleSubmit}>
-            <Form.Item name="item" label="监控项" rules={[{ required: true, message: "请选择监控项" }]}>
+            <Form.Item name="item" label={text("threshold.item")} rules={[{ required: true, message: text("threshold.selectItem") }]}>
               <Select
-                options={itemDefinitions.map((item) => ({ label: item.name, value: item.code }))}
+                options={itemDefinitions.map((item) => ({ label: thresholdDefinitionText(intl, "item", item.code, item.name), value: item.code }))}
                 onChange={(value) => {
                   const selectedItem = findItemDefinition(itemDefinitions, value);
                   form.setFieldValue("param", selectedItem?.params[0]?.code ?? "");
                 }}
               />
             </Form.Item>
-            <Typography.Text type="secondary">{currentItem?.description || "请选择一个监控项。"}</Typography.Text>
+            <Typography.Text type="secondary">
+              {thresholdDefinitionText(intl, "itemHelp", currentItem?.code, currentItem?.description) || text("threshold.selectItemHelp")}
+            </Typography.Text>
 
-            <Form.Item name="param" label="参数" rules={[{ required: true, message: "请选择参数" }]} style={{ marginTop: 16 }}>
-              <Select options={(currentItem?.params ?? []).map((param) => ({ label: param.name, value: param.code }))} />
+            <Form.Item
+              name="param"
+              label={text("threshold.param")}
+              rules={[{ required: true, message: text("threshold.selectParam") }]}
+              style={{ marginTop: 16 }}
+            >
+              <Select
+                options={(currentItem?.params ?? []).map((param) => ({
+                  label: thresholdDefinitionText(intl, "param", `${currentItem?.code}.${param.code}`, param.name),
+                  value: param.code,
+                }))}
+              />
             </Form.Item>
-            <Typography.Text type="secondary">{currentParam?.description || "请选择一个参数。"}</Typography.Text>
+            <Typography.Text type="secondary">
+              {thresholdDefinitionText(intl, "paramHelp", `${currentItem?.code}.${currentParam?.code}`, currentParam?.description) ||
+                text("threshold.selectParamHelp")}
+            </Typography.Text>
 
-            <Form.Item name="operator" label="操作符" rules={[{ required: true, message: "请选择操作符" }]} style={{ marginTop: 16 }}>
-              <Select options={operatorDefinitions.map((operator) => ({ label: operator.name, value: operator.code }))} />
+            <Form.Item
+              name="operator"
+              label={text("threshold.operator")}
+              rules={[{ required: true, message: text("threshold.selectOperator") }]}
+              style={{ marginTop: 16 }}
+            >
+              <Select
+                options={operatorDefinitions.map((operator) => ({
+                  label: thresholdDefinitionText(intl, "operator", operator.code, operator.name),
+                  value: operator.code,
+                }))}
+              />
             </Form.Item>
-            {currentOperator ? <Typography.Text type="secondary">当前操作符: {currentOperator.name}</Typography.Text> : null}
+            {currentOperator ? (
+              <Typography.Text type="secondary">
+                {intl.formatMessage(
+                  { id: "threshold.currentOperator" },
+                  { name: thresholdDefinitionText(intl, "operator", currentOperator.code, currentOperator.name) },
+                )}
+              </Typography.Text>
+            ) : null}
 
-            <Form.Item name="value" label="对比值" rules={[{ required: true, message: "请输入对比值" }]} style={{ marginTop: 16 }}>
+            <Form.Item
+              name="value"
+              label={text("threshold.value")}
+              rules={[{ required: true, message: text("threshold.enterValue") }]}
+              style={{ marginTop: 16 }}
+            >
               <Input addonAfter={currentParam?.isPercent ? "%" : undefined} maxLength={10} />
             </Form.Item>
 
-            <Form.Item name="duration" label="统计时间段" extra="当前仅支持按分钟统计。" rules={[{ required: true, message: "请输入统计时间段" }]}>
+            <Form.Item
+              name="duration"
+              label={text("threshold.duration")}
+              extra={text("threshold.durationHelp")}
+              rules={[{ required: true, message: text("threshold.enterDuration") }]}
+            >
               <InputNumber min={1} style={{ width: "100%" }} />
             </Form.Item>
 
-            <Form.Item name="message" label="消息" extra="触发阈值时的消息提示">
+            <Form.Item name="message" label={text("threshold.message")} extra={text("threshold.messageHelp")}>
               <Input.TextArea rows={2} maxLength={100} />
             </Form.Item>
 
             <Form.Item
               name="notifyDuration"
-              label="消息通知间隔"
-              extra="在此间隔内将不会重复发送跟此阈值相关的消息"
-              rules={[{ required: true, message: "请输入消息通知间隔" }]}
+              label={text("threshold.notifyDuration")}
+              extra={text("threshold.notifyDurationHelp")}
+              rules={[{ required: true, message: text("threshold.enterNotifyDuration") }]}
             >
               <InputNumber min={0} style={{ width: "100%" }} />
             </Form.Item>
 
-            <Form.Item name="isOn" label="启用当前阈值" valuePropName="checked">
+            <Form.Item name="isOn" label={text("threshold.enable")} valuePropName="checked">
               <Switch />
             </Form.Item>
           </Form>

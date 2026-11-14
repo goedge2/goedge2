@@ -1,3 +1,5 @@
+import { translatePanelText } from "../runtime/i18n.ts";
+
 export type MessageLevelStatus = "error" | "warning" | "success" | "info";
 
 export type MessagePresentation = {
@@ -54,9 +56,10 @@ export function getMessagePresentation(type: string, level: string, body: string
   const fallbackTitle = body.split(/\r?\n/, 1)[0]?.trim() || "系统消息";
 
   return {
-    title: messageType?.title ?? (type || fallbackTitle),
-    typeLabel: messageType?.typeLabel ?? (type || "系统消息"),
-    ...messageLevel,
+    title: messageType ? translatePanelText(messageType.title) : type || (body.trim() ? fallbackTitle : translatePanelText("系统消息")),
+    typeLabel: messageType ? translatePanelText(messageType.typeLabel) : type || translatePanelText("系统消息"),
+    levelLabel: translatePanelText(messageLevel.levelLabel),
+    levelStatus: messageLevel.levelStatus,
   };
 }
 

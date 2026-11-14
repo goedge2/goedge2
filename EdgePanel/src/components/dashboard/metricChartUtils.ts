@@ -4,11 +4,11 @@ import type { MetricStat } from "@/pb/models/model_metric_stat_pb";
 
 export type FormatMetricChartBytes = (bytes: number) => string;
 
-const metricValueNames: Record<string, { name: string; isTraffic: boolean }> = {
-  "${countRequest}": { name: "请求数", isTraffic: false },
-  "${countConnection}": { name: "连接数", isTraffic: false },
-  "${countTrafficOut}": { name: "下行流量", isTraffic: true },
-  "${countTrafficIn}": { name: "上行流量", isTraffic: true },
+const metricValueNames: Record<string, { name: string; nameId: string; isTraffic: boolean }> = {
+  "${countRequest}": { name: "请求数", nameId: "dashboard.metricRequests", isTraffic: false },
+  "${countConnection}": { name: "连接数", nameId: "dashboard.metricConnections", isTraffic: false },
+  "${countTrafficOut}": { name: "下行流量", nameId: "dashboard.metricTrafficOut", isTraffic: true },
+  "${countTrafficIn}": { name: "上行流量", nameId: "dashboard.metricTrafficIn", isTraffic: true },
 };
 
 export interface MetricChartViewModel {
@@ -19,6 +19,7 @@ export interface MetricChartViewModel {
   type: string;
   stats: MetricStat[];
   valueName: string;
+  valueNameId: string;
   isTraffic: boolean;
 }
 
@@ -45,6 +46,7 @@ export const prepareMetricChart = (metricChart: MetricChart | undefined, metricS
     type: metricChart?.type || "bar",
     stats: limit > 0 ? stats.slice(0, limit) : stats.slice(0, 10),
     valueName: valueDefinition?.name || "",
+    valueNameId: valueDefinition?.nameId || "",
     isTraffic: valueDefinition?.isTraffic || false,
   };
 };
@@ -53,15 +55,16 @@ export const buildMetricChartOption = (
   metricChart: MetricChartViewModel,
   colorPrimary: string,
   formatBytes: FormatMetricChartBytes,
+  otherLabel = "其他",
 ): EChartsOption => {
   const { chart, isTraffic, stats, title, type } = metricChart;
   const valueFormatter = (value: unknown) => (isTraffic ? formatBytes(Number(value)) : String(value ?? ""));
 
   if (type === "pie") {
-    const data = stats.map((stat) => ({ name: stat.keys[0] || "其他", value: Number(stat.value) }));
+    const data = stats.map((stat) => ({ name: stat.keys[0] || otherLabel, value: Number(stat.value) }));
     const total = Number(stats[0]?.sumTotal || 0);
     const currentSum = data.reduce((sum, item) => sum + item.value, 0);
-    if (total > currentSum) data.push({ name: "其他", value: total - currentSum });
+    if (total > currentSum) data.push({ name: otherLabel, value: total - currentSum });
 
     return {
       tooltip: { trigger: "item", valueFormatter },
@@ -106,7 +109,7 @@ export const buildMetricChartOption = (
   return {
     tooltip: { trigger: "axis", valueFormatter },
     grid: { left: 30, right: 20, bottom: 20, containLabel: true },
-    xAxis: { type: "category", data: stats.map((stat) => stat.keys[0] || "其他"), axisLabel: { interval: 0, rotate: 30 } },
+    xAxis: { type: "category", data: stats.map((stat) => stat.keys[0] || otherLabel), axisLabel: { interval: 0, rotate: 30 } },
     yAxis: { type: "value", axisLabel: isTraffic ? { formatter: formatBytes } : undefined },
     series: [{ name: title, type: "bar", data: stats.map((stat) => Number(stat.value)), itemStyle: { color: colorPrimary } }],
   };

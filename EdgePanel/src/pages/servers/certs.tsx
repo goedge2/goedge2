@@ -3,7 +3,7 @@ import { PageContainer, ProTable, type ProColumns } from "@ant-design/pro-compon
 import { useQuery } from "@tanstack/react-query";
 import { useFetchData } from "@/utils";
 import dayjs from "dayjs";
-import { request, useSearchParams } from "@umijs/max";
+import { request, useIntl, useSearchParams } from "@umijs/max";
 import { serverQueryKeys } from "@/queries/keys";
 import { listCerts } from "@/services/servers";
 import { buildPageBreadcrumb, getCurrentBreadcrumbPathname } from "@/runtime/breadcrumbs";
@@ -27,6 +27,9 @@ const defaultPageParams = {
 };
 
 export default function Certs() {
+  const intl = useIntl();
+  const text = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id: `cert.${id}` }, values);
+  const common = (id: string) => intl.formatMessage({ id: `common.${id}` });
   const [searchParams, setSearchParams] = useSearchParams();
   const defaultPageSize = useDefaultPageSize();
   const searchParamsWithoutUser = new URLSearchParams(searchParams);
@@ -51,20 +54,20 @@ export default function Certs() {
 
   const columns: ProColumns<SSLCert>[] = [
     {
-      title: "是否有效",
+      title: text("validityFilter"),
       dataIndex: "isAvailable",
       hideInTable: true,
       valueType: "select",
       valueEnum: {
-        "1": { text: "有效中", status: "Success" },
-        "0": { text: "已过期", status: "Error" },
+        "1": { text: text("valid"), status: "Success" },
+        "0": { text: text("expired"), status: "Error" },
       },
     },
     {
-      title: "关键词",
+      title: text("keyword"),
       dataIndex: "keyword",
       hideInTable: true,
-      fieldProps: { placeholder: "证书说明、域名、发行组织" },
+      fieldProps: { placeholder: text("keywordPlaceholder") },
     },
     {
       title: "ID",
@@ -73,7 +76,7 @@ export default function Certs() {
       search: false,
     },
     {
-      title: "证书说明",
+      title: text("name"),
       dataIndex: "name",
       search: false,
       render: (_, cert) => (
@@ -84,35 +87,35 @@ export default function Certs() {
       ),
     },
     {
-      title: "证书发行组织",
+      title: text("issuer"),
       dataIndex: "issuerName",
       search: false,
     },
     {
-      title: "域名",
+      title: text("domains"),
       dataIndex: "dnsNames",
       search: false,
       render: (_, cert) => <DomainPreviewCell domains={cert.dnsNames} previewCount={5} />,
     },
     {
-      title: "开始日期",
+      title: text("startDate"),
       dataIndex: "timeBeginAt",
       search: false,
       render: (_, cert) => dayjs.unix(Number(cert.timeBeginAt)).format("YYYY-MM-DD"),
     },
     {
-      title: "结束日期",
+      title: text("endDate"),
       dataIndex: "timeEndAt",
       search: false,
       render: (_, cert) => dayjs.unix(Number(cert.timeEndAt)).format("YYYY-MM-DD"),
     },
     {
-      title: "引用网站",
+      title: text("websites"),
       dataIndex: "countServers",
       search: false,
     },
     {
-      title: "状态",
+      title: text("status"),
       dataIndex: "isOn",
       search: false,
       render: (_, cert) => {
@@ -127,21 +130,21 @@ export default function Certs() {
                 });
               }}
             >
-              任务失败
+              {text("failed")}
             </Tag>
           );
         }
         if (dayjs.unix(Number(cert.timeEndAt)).isBefore(dayjs())) {
-          return <Tag color="red">已过期</Tag>;
+          return <Tag color="red">{text("expired")}</Tag>;
         }
         if (cert.issuerName === "SelfSigned") {
-          return <Tag color="orange">自签名证书</Tag>;
+          return <Tag color="orange">{text("selfSigned")}</Tag>;
         }
-        return cert.isOn ? <Tag color="green">有效中</Tag> : <Tag color="blue">未启用</Tag>;
+        return cert.isOn ? <Tag color="green">{text("valid")}</Tag> : <Tag color="blue">{text("disabled")}</Tag>;
       },
     },
     {
-      title: "操作",
+      title: common("actions"),
       key: "action",
       valueType: "option",
       width: 130,
@@ -150,9 +153,9 @@ export default function Certs() {
         if (certId == null) return null;
         return (
           <Space size="small">
-            <TableActionIcon tooltip="设置" icon={<SettingOutlined />} onClick={() => setPopupCertId(Number(certId))} />
-            <Popconfirm title="确定删除吗？" onConfirm={() => onDelete(certId)}>
-              <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+            <TableActionIcon tooltip={text("settings")} icon={<SettingOutlined />} onClick={() => setPopupCertId(Number(certId))} />
+            <Popconfirm title={text("deleteConfirm")} onConfirm={() => onDelete(certId)}>
+              <TableActionIcon tooltip={common("delete")} icon={<DeleteOutlined />} danger />
             </Popconfirm>
           </Space>
         );
@@ -191,7 +194,7 @@ export default function Certs() {
       })
       .catch((error) => {
         console.error("删除证书失败:", error);
-        message.error(formatErrorMessage("删除证书失败", error));
+        message.error(formatErrorMessage(text("deleteFailed"), error));
       });
   };
 
@@ -212,7 +215,7 @@ export default function Certs() {
         console.error(`delete cert error for ${certIds[i]}:`, error);
         failCount++;
         if (firstErrorMessage === "") {
-          firstErrorMessage = getErrorMessage(error, "未知错误");
+          firstErrorMessage = getErrorMessage(error, text("unknownError"));
         }
       }
       setBatchProgress({ current: i + 1, total });
@@ -224,11 +227,11 @@ export default function Certs() {
     if (failCount > 0) {
       message.warning(
         firstErrorMessage
-          ? `操作完成: ${successCount} 成功, ${failCount} 失败。首个错误: ${firstErrorMessage}`
-          : `操作完成: ${successCount} 成功, ${failCount} 失败`,
+          ? text("completedWithError", { success: successCount, failed: failCount, error: firstErrorMessage })
+          : text("completed", { success: successCount, failed: failCount }),
       );
     } else {
-      message.success(`已删除 ${successCount} 个证书`);
+      message.success(text("deleted", { count: successCount }));
     }
 
     setSelectedRowKeys([]);
@@ -244,10 +247,10 @@ export default function Certs() {
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
       header={{
-        title: "SSL证书",
+        title: text("pageTitle"),
         extra: [
           <Button key="create" type="primary" onClick={() => setPopupCreateCert(true)}>
-            上传/申请证书
+            {text("create")}
           </Button>,
         ],
       }}
@@ -312,25 +315,25 @@ export default function Certs() {
         toolBarRender={() => [
           selectedRowKeys.length > 0 && (
             <Space key="batch-actions" wrap>
-              <span style={{ marginRight: 8 }}>已选择 {selectedRowKeys.length} 项</span>
+              <span style={{ marginRight: 8 }}>{text("selected", { count: selectedRowKeys.length })}</span>
               {batchLoading && (
                 <span style={{ marginRight: 8 }}>
-                  <Spin size="small" /> 处理中 {batchProgress.current}/{batchProgress.total}
+                  <Spin size="small" /> {text("processing")} {batchProgress.current}/{batchProgress.total}
                 </span>
               )}
               <Popconfirm
-                title={`确定删除选中的 ${selectedRowKeys.length} 个证书吗？`}
+                title={text("batchDeleteConfirm", { count: selectedRowKeys.length })}
                 onConfirm={() => {
                   onBatchDelete(selectedRowKeys as string[]);
                 }}
                 disabled={batchLoading}
               >
                 <Button type="link" danger disabled={batchLoading} style={{ padding: "4px 8px" }}>
-                  批量删除
+                  {text("batchDelete")}
                 </Button>
               </Popconfirm>
               <Button type="link" onClick={() => setSelectedRowKeys([])} style={{ padding: "4px 8px" }}>
-                取消
+                {common("cancel")}
               </Button>
             </Space>
           ),
@@ -356,13 +359,15 @@ type CertDetailProps = {
 };
 
 export const CertDetailPopup = ({ certId, onCancel }: CertDetailProps) => {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id: `cert.${id}` });
   const { data, loading } = useFetchData<FindEnabledSSLCertConfigResponse>(`/api/cert/${certId}`);
   const [form] = Form.useForm();
 
   return (
     <Modal
       open={true}
-      title="证书详情"
+      title={text("details")}
       onCancel={onCancel}
       footer={null}
       loading={loading}
@@ -379,32 +384,32 @@ export const CertDetailPopup = ({ certId, onCancel }: CertDetailProps) => {
         <Form.Item name="id" hidden>
           <Input />
         </Form.Item>
-        <Form.Item name="name" label="证书说明" layout="horizontal">
-          <Input placeholder="请输入证书说明" />
+        <Form.Item name="name" label={text("name")} layout="horizontal">
+          <Input placeholder={text("namePlaceholder")} />
         </Form.Item>
-        <Form.Item label="有效期" layout="horizontal">
+        <Form.Item label={text("validity")} layout="horizontal">
           {dayjs.unix(Number(data?.cert?.timeBeginAt)).format("YYYY-MM-DD HH:mm:ss")}
           {} ~ {}
           {dayjs.unix(Number(data?.cert?.timeEndAt)).format("YYYY-MM-DD HH:mm:ss")}
         </Form.Item>
-        <Form.Item label="发行组织" layout="horizontal">
+        <Form.Item label={text("issuer")} layout="horizontal">
           {data?.cert?.issuerName}
         </Form.Item>
-        <Form.Item name="dnsNames" label="域名" help="每行一个域名">
+        <Form.Item name="dnsNames" label={text("domains")} help={text("domainsHelp")}>
           <MultiLineArrayTextArea autoSize={{ minRows: 2, maxRows: 6 }} spellCheck={false} />
         </Form.Item>
 
-        <Form.Item name="certData" label="证书内容">
-          <Input.TextArea placeholder="请输入证书内容" autoSize={{ minRows: 2, maxRows: 8 }} spellCheck={false} />
+        <Form.Item name="certData" label={text("certContent")}>
+          <Input.TextArea placeholder={text("certPlaceholder")} autoSize={{ minRows: 2, maxRows: 8 }} spellCheck={false} />
         </Form.Item>
-        <Form.Item name="keyData" label="私钥内容">
-          <Input.TextArea placeholder="请输入私钥内容" autoSize={{ minRows: 2, maxRows: 6 }} spellCheck={false} />
+        <Form.Item name="keyData" label={text("keyContent")}>
+          <Input.TextArea placeholder={text("keyPlaceholder")} autoSize={{ minRows: 2, maxRows: 6 }} spellCheck={false} />
         </Form.Item>
 
-        <Form.Item name="description" label="详细说明">
-          <Input.TextArea placeholder="请输入证书详细说明" autoSize={{ minRows: 2, maxRows: 6 }} />
+        <Form.Item name="description" label={text("description")}>
+          <Input.TextArea placeholder={text("descriptionPlaceholder")} autoSize={{ minRows: 2, maxRows: 6 }} />
         </Form.Item>
-        <Form.Item name="isOn" label="启用当前证书" valuePropName="checked">
+        <Form.Item name="isOn" label={text("enable")} valuePropName="checked">
           <Switch />
         </Form.Item>
       </Form>

@@ -9,13 +9,12 @@ import {
   SettingOutlined,
   SyncOutlined,
   TeamOutlined,
-  TranslationOutlined,
   UserOutlined,
 } from "@ant-design/icons";
 import type { MenuDataItem, Settings as LayoutSettings } from "@ant-design/pro-components";
 import { App as AntApp, Badge, Button, Dropdown, Tooltip, message } from "antd";
 import type { RequestConfig, RunTimeLayoutConfig } from "@umijs/max";
-import { Link, history, request as httpRequest, setLocale, useIntl } from "@umijs/max";
+import { Link, history, request as httpRequest, useIntl } from "@umijs/max";
 import { Suspense, lazy, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -31,12 +30,17 @@ import {
   registerRequestError,
 } from "./runtime/requestErrorFallback";
 import ThemeModeSelector from "./components/ThemeModeSelector";
+import LocaleSelector from "./components/LocaleSelector";
 import type { EdgeMenuIconKey, EdgeMenuItem } from "./runtime/menuData";
 import { edgeMenuData } from "./runtime/menuData";
 import { getRouteMenuOpenKey, reconcileMenuOpenKeys } from "./runtime/menuNavigation";
-import { SUPPORTED_PANEL_LOCALES, getLocaleLabel, normalizePanelLocale } from "./runtime/i18n";
+import { formatPanelMessage, readWindowBootPanelLocale } from "./runtime/i18n";
 import { getCachedUIConfig, useAdminProfileQuery, useGlobalTaskSummaryQuery, useShellUIConfigQuery } from "./runtime/shellQueries";
 import useThemeStore from "./stores/themeStore";
+
+export const locale = {
+  getLocale: readWindowBootPanelLocale,
+};
 
 const NodeTaskModal = lazy(() => import("./components/GlobalTasks").then((module) => ({ default: module.NodeTaskModal })));
 const DNSTaskModal = lazy(() => import("./components/GlobalTasks").then((module) => ({ default: module.DNSTaskModal })));
@@ -78,16 +82,15 @@ const menuIcons: Record<EdgeMenuIconKey, ReactNode> = {
 function buildMenuData(items: readonly EdgeMenuItem[]): MenuDataItem[] {
   return items.map(({ children, iconKey, ...item }) => ({
     ...item,
+    name: formatPanelMessage(item.locale, item.name),
     icon: iconKey ? menuIcons[iconKey] : undefined,
     children: children ? buildMenuData(children) : undefined,
   }));
 }
 
-const menuData: MenuDataItem[] = buildMenuData(edgeMenuData);
-
-function getProfileDisplayName(data: unknown): string {
+function getProfileDisplayName(data: unknown, fallback: string): string {
   if (typeof data !== "object" || data === null) {
-    return "Profile";
+    return fallback;
   }
 
   const responseLike = data as { admin?: { fullname?: string; username?: string } };
@@ -97,7 +100,7 @@ function getProfileDisplayName(data: unknown): string {
   }
 
   const username = responseLike.admin?.username?.trim();
-  return username || "Profile";
+  return username || fallback;
 }
 
 function getCurrentPathname(): string {
@@ -161,8 +164,7 @@ function ShellActions() {
   const [msgModalOpen, setMsgModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
 
-  const profileDisplayName = getProfileDisplayName(profileQuery.data);
-  const currentLocale = normalizePanelLocale(intl.locale);
+  const profileDisplayName = getProfileDisplayName(profileQuery.data, intl.formatMessage({ id: "shell.profile" }));
 
   const handleLogout = async () => {
     try {
@@ -180,7 +182,7 @@ function ShellActions() {
 
   return (
     <>
-      <Tooltip title="节点同步" key="node-sync">
+      <Tooltip title={intl.formatMessage({ id: "shell.nodeSync" })} key="node-sync">
         <Button
           type="text"
           icon={
@@ -192,7 +194,7 @@ function ShellActions() {
           onClick={() => setNodeModalOpen(true)}
         />
       </Tooltip>
-      <Tooltip title="DNS同步" key="dns-sync">
+      <Tooltip title={intl.formatMessage({ id: "shell.dnsSync" })} key="dns-sync">
         <Button
           type="text"
           icon={
@@ -204,38 +206,20 @@ function ShellActions() {
           onClick={() => setDnsModalOpen(true)}
         />
       </Tooltip>
-      <Tooltip title="消息" key="messages">
+      <Tooltip title={intl.formatMessage({ id: "shell.messages" })} key="messages">
         <Badge count={taskSummary?.unreadMessageCount || 0} size="small" offset={[-5, 5]}>
           <Button type="text" icon={<BellOutlined />} onClick={() => setMsgModalOpen(true)} />
         </Badge>
       </Tooltip>
       <ThemeModeSelector key="theme" />
-      <Dropdown
-        key="locale-switcher"
-        trigger={["click"]}
-        menu={{
-          selectable: true,
-          selectedKeys: [currentLocale],
-          items: SUPPORTED_PANEL_LOCALES.map((locale) => ({ key: locale, label: getLocaleLabel(locale) })),
-          onClick: ({ key }) => {
-            const nextLocale = normalizePanelLocale(String(key));
-            if (nextLocale !== currentLocale) {
-              setLocale(nextLocale, false);
-            }
-          },
-        }}
-      >
-        <Tooltip title={getLocaleLabel(currentLocale)}>
-          <Button type="text" icon={<TranslationOutlined />} aria-label={`Language ${getLocaleLabel(currentLocale)}`} />
-        </Tooltip>
-      </Dropdown>
+      <LocaleSelector key="locale-switcher" />
       <Dropdown
         key="user-menu"
         menu={{
           items: [
             { key: "profile", icon: <UserOutlined />, label: profileDisplayName },
             { type: "divider" },
-            { key: "logout", icon: <LogoutOutlined />, label: "退出登录", danger: true },
+            { key: "logout", icon: <LogoutOutlined />, label: intl.formatMessage({ id: "shell.logout" }), danger: true },
           ],
           onClick: ({ key }) => {
             if (key === "profile") {
@@ -248,7 +232,7 @@ function ShellActions() {
           },
         }}
       >
-        <Button type="text" icon={<UserOutlined />} aria-label="用户菜单" />
+        <Button type="text" icon={<UserOutlined />} aria-label={intl.formatMessage({ id: "shell.userMenu" })} />
       </Dropdown>
       <Suspense fallback={null}>
         {nodeModalOpen ? <NodeTaskModal open={nodeModalOpen} onClose={() => setNodeModalOpen(false)} /> : null}
@@ -368,7 +352,7 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
     breadcrumbRender: false,
     route: {
       path: "/",
-      routes: menuData,
+      routes: buildMenuData(edgeMenuData),
     },
     navTheme: initialState?.isDarkMode ? "realDark" : "light",
     menuItemRender: (item: MenuDataItem, dom: ReactNode) => <Link to={item.path || "/"}>{dom}</Link>,

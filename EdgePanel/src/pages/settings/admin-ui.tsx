@@ -2,12 +2,12 @@ import { useState, useEffect } from "react";
 import { Card, Form, Input, InputNumber, Select, Switch, Button, message } from "antd";
 import { FooterToolbar, PageContainer } from "@ant-design/pro-components";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { request, useLocation, useNavigate } from "@umijs/max";
+import { request, useIntl, useLocation, useNavigate } from "@umijs/max";
 import { TimeZoneSelector } from "@/components/SharedInput";
 import FileUploadInput from "@/components/FileUploadInput";
 import { settingQueryKeys, shellQueryKeys } from "@/queries/keys";
 import { readAdminUIConfig } from "@/services/settings";
-import { settingTabList } from "./_shared/settingTabList";
+import { useSettingTabs } from "./_shared/useSettingTabs";
 import { formatErrorMessage } from "@/utils";
 import { buildPageBreadcrumb } from "@/runtime/breadcrumbs";
 
@@ -30,6 +30,8 @@ interface AdminUIConfigData {
 }
 
 const AdminUIConfig = () => {
+  const intl = useIntl();
+  const settingTabList = useSettingTabs();
   const [form] = Form.useForm<AdminUIConfigData>();
   const [submitting, setSubmitting] = useState(false);
   const location = useLocation();
@@ -59,7 +61,7 @@ const AdminUIConfig = () => {
         },
       });
       await queryClient.invalidateQueries({ queryKey: shellQueryKeys.uiConfig() });
-      message.success("保存成功");
+      message.success(intl.formatMessage({ id: "common.saveSucceeded" }));
     } catch (err) {
       console.error("保存失败:", err);
       message.error(formatErrorMessage("保存失败", err));
@@ -74,67 +76,100 @@ const AdminUIConfig = () => {
         pathname: location.pathname,
         tabList: settingTabList,
       })}
-      header={{ title: "系统设置" }}
+      header={{ title: intl.formatMessage({ id: "settings.system" }) }}
       loading={pageContainerLoading}
       tabList={settingTabList}
       tabActiveKey={location.pathname}
       onTabChange={(key) => navigate(key)}
     >
       <Form form={form} layout="vertical" onFinish={onFinish}>
-        <Card title="界面设置" style={{ marginBottom: 16 }}>
-          <Form.Item name="productName" label="产品名称" help="可以使用变量 ${product.name} 在网页里展示此名称，建议仅包含英文和数字字符。">
-            <Input maxLength={100} placeholder="请输入产品名称" />
+        <Card title={intl.formatMessage({ id: "settings.ui" })} style={{ marginBottom: 16 }}>
+          <Form.Item
+            name="productName"
+            label={intl.formatMessage({ id: "settings.productName" })}
+            help={intl.formatMessage({ id: "settings.productNameHelp" }, { productName: "${product.name}" })}
+          >
+            <Input maxLength={100} placeholder={intl.formatMessage({ id: "settings.enterProductName" })} />
           </Form.Item>
 
-          <Form.Item name="adminSystemName" label="管理员系统名称" help="当前管理系统界面上显示的名称。">
-            <Input maxLength={100} placeholder="请输入管理员系统名称" />
+          <Form.Item
+            name="adminSystemName"
+            label={intl.formatMessage({ id: "settings.adminSystemName" })}
+            help={intl.formatMessage({ id: "settings.adminSystemNameHelp" })}
+          >
+            <Input maxLength={100} placeholder={intl.formatMessage({ id: "settings.enterAdminSystemName" })} />
           </Form.Item>
 
-          <Form.Item name="showOpenSourceInfo" hidden label="显示底部开源信息" valuePropName="checked">
+          <Form.Item name="showOpenSourceInfo" hidden label={intl.formatMessage({ id: "settings.showOpenSource" })} valuePropName="checked">
             <Switch />
           </Form.Item>
 
-          <Form.Item name="showVersion" hidden label="显示版本号" valuePropName="checked" help="选中后，在界面中显示系统版本号。">
+          <Form.Item
+            name="showVersion"
+            hidden
+            label={intl.formatMessage({ id: "settings.showVersion" })}
+            valuePropName="checked"
+            help={intl.formatMessage({ id: "settings.showVersionHelp" })}
+          >
             <Switch />
           </Form.Item>
 
-          <Form.Item name="version" hidden label="定制版本号" help="定制自己的版本号，留空表示使用系统自带的版本号。">
-            <Input maxLength={100} placeholder="留空使用系统自带版本号" />
+          <Form.Item
+            name="version"
+            hidden
+            label={intl.formatMessage({ id: "settings.customVersion" })}
+            help={intl.formatMessage({ id: "settings.customVersionHelp" })}
+          >
+            <Input maxLength={100} placeholder={intl.formatMessage({ id: "settings.defaultVersion" })} />
           </Form.Item>
 
-          <Form.Item name="showFinance" hidden label="显示财务相关功能" valuePropName="checked" help="选中后，表示在菜单中显示财务管理功能。">
+          <Form.Item
+            name="showFinance"
+            hidden
+            label={intl.formatMessage({ id: "settings.showFinance" })}
+            valuePropName="checked"
+            help={intl.formatMessage({ id: "settings.showFinanceHelp" })}
+          >
             <Switch />
           </Form.Item>
 
-          <Form.Item name="faviconFileId" label="浏览器图标">
-            <FileUploadInput accept="image/x-icon,image/png,image/svg+xml,image/ico" hint="上传图标" />
+          <Form.Item name="faviconFileId" label={intl.formatMessage({ id: "settings.favicon" })}>
+            <FileUploadInput accept="image/x-icon,image/png,image/svg+xml,image/ico" hint={intl.formatMessage({ id: "settings.uploadIcon" })} />
           </Form.Item>
 
           <Form.Item name="logoFileId" label="Logo">
-            <FileUploadInput accept="image/*" hint="上传Logo" />
+            <FileUploadInput accept="image/*" hint={intl.formatMessage({ id: "settings.uploadLogo" })} />
           </Form.Item>
         </Card>
 
-        <Card title="其他设置" style={{ marginBottom: 16 }}>
-          <Form.Item name="defaultPageSize" label="每页显示数" help="在有分页的地方每页显示数量；不能超过100。">
-            <InputNumber min={1} max={100} style={{ width: 120 }} placeholder="默认20" />
+        <Card title={intl.formatMessage({ id: "settings.other" })} style={{ marginBottom: 16 }}>
+          <Form.Item
+            name="defaultPageSize"
+            label={intl.formatMessage({ id: "settings.pageSize" })}
+            help={intl.formatMessage({ id: "settings.pageSizeHelp" })}
+          >
+            <InputNumber min={1} max={100} style={{ width: 120 }} placeholder={intl.formatMessage({ id: "settings.defaultPageSize" })} />
           </Form.Item>
 
-          <Form.Item name="timeZone" label="时区" help="当前管理系统显示时间使用的时区。">
+          <Form.Item
+            name="timeZone"
+            label={intl.formatMessage({ id: "settings.timeZone" })}
+            help={intl.formatMessage({ id: "settings.adminTimeZoneHelp" })}
+          >
             <TimeZoneSelector />
           </Form.Item>
 
           <Form.Item
             name={["dnsResolver", "type"]}
-            label="使用的DNS解析库"
-            help="当前管理系统使用的DNS解析库；修改此项配置后，需要重启管理系统进程才会生效；通常不需要修改；如要修改，请在专家指导下进行。"
+            label={intl.formatMessage({ id: "settings.dnsResolver" })}
+            help={intl.formatMessage({ id: "settings.adminDnsHelp" })}
           >
             <Select
               style={{ width: 160 }}
               options={[
-                { label: "默认", value: "default" },
+                { label: intl.formatMessage({ id: "common.default" }), value: "default" },
                 { label: "CGO", value: "cgo" },
-                { label: "Go原生", value: "goNative" },
+                { label: intl.formatMessage({ id: "settings.goNative" }), value: "goNative" },
               ]}
             />
           </Form.Item>
@@ -142,7 +177,7 @@ const AdminUIConfig = () => {
 
         <FooterToolbar>
           <Button type="primary" onClick={() => form.submit()} loading={submitting}>
-            保存
+            {intl.formatMessage({ id: "common.save" })}
           </Button>
         </FooterToolbar>
       </Form>

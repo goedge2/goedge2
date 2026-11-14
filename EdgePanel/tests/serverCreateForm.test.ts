@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildCreateServerPayloadFromForm, defaultPorts, validateCreateServerForm } from "../src/pages/servers/createForm.ts";
+import { buildCreateServerPayloadFromForm, defaultPorts, ServerCreateValidationError, validateCreateServerForm } from "../src/pages/servers/createForm.ts";
 import type { CreateServerFormValues, ServerCreateType } from "../src/pages/servers/createForm.ts";
 
 for (const type of ["httpProxy", "httpWeb"] as const) {
@@ -63,5 +63,16 @@ test("load balancers require explicit ports and TLS requires certificates", () =
   assert.throws(
     () => validateCreateServerForm("tcpProxy", { tlsListen: [{ protocol: "tls", portRange: "12345" }], originAddrs: ["127.0.0.1:12345"] } as CreateServerFormValues),
     /证书/,
+  );
+});
+
+test("creation errors identify local validation without changing origin input", () => {
+  assert.throws(
+    () => buildCreateServerPayloadFromForm("httpProxy", { originAddrs: ["udp://example.com:53"] }),
+    (error) => error instanceof ServerCreateValidationError && error.messageId === "serverCreate.originProtocol" && error.values?.protocols === "http, https",
+  );
+  assert.throws(
+    () => buildCreateServerPayloadFromForm("httpProxy", { originAddrs: ["http://"] }),
+    (error) => error instanceof ServerCreateValidationError && error.messageId === "serverCreate.invalidOrigin",
   );
 });

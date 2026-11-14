@@ -1,5 +1,5 @@
 import { Collapse, Form, FormInstance, FormProps, Grid, Input, InputNumber, Select, Switch } from "antd";
-import { request } from "@umijs/max";
+import { request, useIntl } from "@umijs/max";
 import { MultiLineArrayTextArea } from "../MultiLineArrayTextArea";
 import type { NetworkAddress } from "../../pb/models/model_network_address_pb";
 import { ChangeEvent } from "react";
@@ -23,6 +23,7 @@ const protocolOptions = [
 ];
 
 const AddrInput = ({ id, value, onChange }: CustomFormItemProps<NetworkAddress> & { id?: string }) => {
+  const intl = useIntl();
   const onProtocolChange = (protocol?: string) => {
     let portRange = value?.portRange;
     if (protocol === "https" && value?.portRange === "80") {
@@ -47,7 +48,7 @@ const AddrInput = ({ id, value, onChange }: CustomFormItemProps<NetworkAddress> 
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
       <Select
-        aria-label="源站协议"
+        aria-label={intl.formatMessage({ id: "origin.protocol" })}
         size="large"
         onChange={onProtocolChange}
         options={protocolOptions}
@@ -57,11 +58,11 @@ const AddrInput = ({ id, value, onChange }: CustomFormItemProps<NetworkAddress> 
       <CompactField
         addonAfter={
           <InputNumber
-            aria-label="源站端口"
+            aria-label={intl.formatMessage({ id: "origin.port" })}
             size="large"
             value={value?.portRange}
             onChange={onPortChange}
-            placeholder="端口"
+            placeholder={intl.formatMessage({ id: "origin.portPlaceholder" })}
             stringMode
             min="1"
             max="65535"
@@ -72,17 +73,31 @@ const AddrInput = ({ id, value, onChange }: CustomFormItemProps<NetworkAddress> 
         block
         style={{ flex: "1 1 240px", minWidth: 0 }}
       >
-        <Input id={id} size="large" onChange={onHostChange} value={value?.host} placeholder="IP或域名" style={{ minWidth: 0, flex: 1 }} />
+        <Input
+          id={id}
+          size="large"
+          onChange={onHostChange}
+          value={value?.host}
+          placeholder={intl.formatMessage({ id: "origin.hostPlaceholder" })}
+          style={{ minWidth: 0, flex: 1 }}
+        />
       </CompactField>
     </div>
   );
 };
 
 const OriginCertInput = ({ value, onChange }: CustomFormItemProps<Origin["certRef"]>) => {
+  const intl = useIntl();
   const form = Form.useFormInstance();
   const cert = Form.useWatch("cert", { form, preserve: true }) as SSLCert | undefined;
   const selected = value?.certId && value.certId !== "0";
-  const certificate = cert || ({ id: value?.certId, name: `证书 #${value?.certId}`, dnsNames: [] } as unknown as SSLCert);
+  const certificate =
+    cert ||
+    ({
+      id: value?.certId,
+      name: intl.formatMessage({ id: "origin.certificateFallback" }, { id: value?.certId }),
+      dnsNames: [],
+    } as unknown as SSLCert);
 
   return (
     <CertsSelector
@@ -98,6 +113,8 @@ const OriginCertInput = ({ value, onChange }: CustomFormItemProps<Origin["certRe
 };
 
 function OriginSettingsForm({ form, onSuccess, onError, ...props }: OriginSettingsFormProps & FormProps) {
+  const intl = useIntl();
+  const text = (id: string) => intl.formatMessage({ id: `origin.${id}` });
   const screens = Grid.useBreakpoint();
   const [originForm] = Form.useForm(form);
   const protocol = Form.useWatch(["addr", "protocol"], originForm);
@@ -144,17 +161,17 @@ function OriginSettingsForm({ form, onSuccess, onError, ...props }: OriginSettin
         <Input />
       </Form.Item>
       <Form.Item
-        label="源站地址"
+        label={text("address")}
         name="addr"
         required
-        extra="填写源站 IP 或域名，无需包含 http:// 或 https://。"
+        extra={text("addressHelp")}
         rules={[
           {
             validator: (_, addr?: NetworkAddress) => {
-              if (!addr?.host?.trim()) return Promise.reject(new Error("请输入源站 IP 或域名"));
-              if (/\s|:\/\/|[/?#]/.test(addr.host)) return Promise.reject(new Error("源站地址不能包含协议、路径或空格"));
+              if (!addr?.host?.trim()) return Promise.reject(new Error(text("hostRequired")));
+              if (/\s|:\/\/|[/?#]/.test(addr.host)) return Promise.reject(new Error(text("hostInvalid")));
               const port = Number(addr.portRange);
-              if (!Number.isInteger(port) || port < 1 || port > 65535) return Promise.reject(new Error("请输入 1 到 65535 之间的端口"));
+              if (!Number.isInteger(port) || port < 1 || port > 65535) return Promise.reject(new Error(text("portInvalid")));
               return Promise.resolve();
             },
           },
@@ -162,7 +179,7 @@ function OriginSettingsForm({ form, onSuccess, onError, ...props }: OriginSettin
       >
         <AddrInput />
       </Form.Item>
-      <Form.Item label="回源主机名" name="requestHost" help="可选。设置请求源站时的 Host，支持请求变量；访问域名与源站域名不一致时，请填写源站域名。">
+      <Form.Item label={text("requestHost")} name="requestHost" help={text("requestHostHelp")}>
         <Input placeholder="example.com" maxLength={100} />
       </Form.Item>
 
@@ -173,53 +190,33 @@ function OriginSettingsForm({ form, onSuccess, onError, ...props }: OriginSettin
         items={[
           {
             key: "more",
-            label: "更多选项...",
+            label: intl.formatMessage({ id: "forms.more" }),
             forceRender: true,
             children: (
               <>
-                <Form.Item
-                  label="HTTPS 客户端证书"
-                  name="certRef"
-                  hidden={protocol !== "https"}
-                  help="连接源站使用的客户端证书；除非源站要求双向认证，否则无需选择。"
-                >
+                <Form.Item label={text("clientCert")} name="certRef" hidden={protocol !== "https"} help={text("clientCertHelp")}>
                   <OriginCertInput />
                 </Form.Item>
-                <Form.Item
-                  label="专属域名"
-                  name="domains"
-                  help="默认不需要填写，表示支持所有域名。如果填写了专属域名，表示这些源站只会在所列的专属域名被访问时才生效。"
-                >
+                <Form.Item label={text("domains")} name="domains" help={text("domainsHelp")}>
                   <MultiLineArrayTextArea autoSize={{ minRows: 2, maxRows: 5 }} placeholder={"example.com\nwww.example.com"} />
                 </Form.Item>
-                <Form.Item
-                  label="端口跟随"
-                  name="followPort"
-                  valuePropName="checked"
-                  help="选中后表示源站的端口保持和用户访问的服务端口保持一致；此时的源站地址中的端口号可以任意填写。"
-                >
+                <Form.Item label={text("followPort")} name="followPort" valuePropName="checked" help={text("followPortHelp")}>
                   <Switch />
                 </Form.Item>
-                <Form.Item
-                  label="支持 HTTP/2"
-                  name="http2Enabled"
-                  hidden={protocol !== "https"}
-                  valuePropName="checked"
-                  help="选中后表示 HTTPS 源站支持 HTTP/2。"
-                >
+                <Form.Item label={text("http2")} name="http2Enabled" hidden={protocol !== "https"} valuePropName="checked" help={text("http2Help")}>
                   <Switch />
                 </Form.Item>
-                <Form.Item label="权重" name="weight" help="数字越大，代表分配的请求比例越多。">
+                <Form.Item label={text("weight")} name="weight" help={text("weightHelp")}>
                   <InputNumber min={0} max={9999} precision={0} placeholder="10" />
                 </Form.Item>
-                <Form.Item label="名称" name="name" help="给当前源站起一个容易识别的名称。">
+                <Form.Item label={text("name")} name="name" help={text("nameHelp")}>
                   <Input maxLength={100} />
                 </Form.Item>
                 <OriginConnectionFields />
-                <Form.Item label="备注" name="description">
+                <Form.Item label={text("description")} name="description">
                   <Input.TextArea rows={3} maxLength={100} showCount />
                 </Form.Item>
-                <Form.Item label="启用当前源站" name="isOn" valuePropName="checked">
+                <Form.Item label={text("enabled")} name="isOn" valuePropName="checked">
                   <Switch />
                 </Form.Item>
               </>

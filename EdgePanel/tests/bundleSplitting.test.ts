@@ -63,7 +63,7 @@ test("AuthGuard renders Outlet for nested protected routes", () => {
 test("route chunk loading fallback keeps the visible loading copy", () => {
   const source = readSource("src/loading.tsx");
 
-  assert.match(source, /页面加载中\.\.\./);
+  assert.match(source, /id:\s*["']common\.loading["']/);
   assert.match(source, /<Spin/);
   assert.doesNotMatch(source, /return\s+null;/);
 });

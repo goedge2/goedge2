@@ -3,7 +3,7 @@ import { FooterToolbar, PageContainer } from "@ant-design/pro-components";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Button, Card, Col, Form, Input, InputNumber, Row, Select, Space, Switch, Tag, Typography } from "antd";
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "@umijs/max";
+import { useIntl, useLocation, useNavigate } from "@umijs/max";
 
 import type { AIAgentAPIProtocol, AIAgentConfigForm, AIAgentProvider } from "@/components/AIAgent/model";
 import { buildConfigInput, defaultContextWindowTokens, getProviderPreset } from "@/components/AIAgent/model";
@@ -12,15 +12,7 @@ import { aiAgentQueryKeys, readAIAgentConfig, testAIAgentConfig, updateAIAgentCo
 import { formatErrorMessage } from "@/utils";
 import PasswordInput from "@/components/PasswordInput";
 
-import { advSettingTabList } from "./_shared/advSettingTabList";
-
-const providerOptions = [
-  { label: "OpenAI 兼容", value: "openaiCompatible" },
-  { label: "Anthropic Claude", value: "claude" },
-  { label: "Google Gemini", value: "gemini" },
-  { label: "火山方舟", value: "ark" },
-  { label: "阿里云百炼 / Qwen", value: "qwen" },
-];
+import { useAdvancedSettingTabs } from "./_shared/useAdvancedSettingTabs";
 
 const defaultValues: AIAgentConfigForm = {
   enabled: false,
@@ -37,6 +29,8 @@ const defaultValues: AIAgentConfigForm = {
 };
 
 export default function AIAgentSettings() {
+  const intl = useIntl();
+  const advSettingTabList = useAdvancedSettingTabs();
   const [form] = Form.useForm<AIAgentConfigForm>();
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -85,9 +79,9 @@ export default function AIAgentSettings() {
     setTesting(true);
     try {
       await testAIAgentConfig(await buildCurrentInput());
-      message.success("连接成功，模型可以正常响应");
+      message.success(intl.formatMessage({ id: "aiSettings.connectSuccess" }));
     } catch (error) {
-      message.error(formatErrorMessage("连接测试失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "aiSettings.connectFailed" }), error));
     } finally {
       setTesting(false);
     }
@@ -98,7 +92,7 @@ export default function AIAgentSettings() {
     try {
       await updateAIAgentConfig(await buildCurrentInput());
       await queryClient.invalidateQueries({ queryKey: aiAgentQueryKeys.config });
-      message.success("AI Agent 设置已保存");
+      message.success(intl.formatMessage({ id: "aiSettings.saved" }));
       setClearApiKey(false);
       setClearTelegramToken(false);
       form.setFieldValue("apiKey", "");
@@ -115,7 +109,7 @@ export default function AIAgentSettings() {
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: location.pathname, tabList: advSettingTabList })}
-      header={{ title: "系统设置" }}
+      header={{ title: intl.formatMessage({ id: "settings.system" }) }}
       loading={query.isPending && !query.data}
       tabList={advSettingTabList}
       tabActiveKey={location.pathname}
@@ -126,34 +120,41 @@ export default function AIAgentSettings() {
           title={
             <Space>
               <RobotOutlined />
-              内置 AI Agent
+              {intl.formatMessage({ id: "aiSettings.builtIn" })}
             </Space>
           }
-          extra={<Tag color={enabled ? "success" : "default"}>{enabled ? "已启用" : "未启用"}</Tag>}
+          extra={<Tag color={enabled ? "success" : "default"}>{intl.formatMessage({ id: enabled ? "common.enabled" : "aiSettings.disabled" })}</Tag>}
         >
-          <Typography.Paragraph type="secondary">
-            AI Agent 可以通过对话申请证书和创建网站。所有变更操作都会先展示参数，并在你明确确认后执行。
-          </Typography.Paragraph>
-          <Form.Item name="enabled" label="启用 AI Agent" valuePropName="checked">
-            <Switch checkedChildren="启用" unCheckedChildren="停用" />
+          <Typography.Paragraph type="secondary">{intl.formatMessage({ id: "aiSettings.description" })}</Typography.Paragraph>
+          <Form.Item name="enabled" label={intl.formatMessage({ id: "aiSettings.enable" })} valuePropName="checked">
+            <Switch checkedChildren={intl.formatMessage({ id: "common.enable" })} unCheckedChildren={intl.formatMessage({ id: "common.disable" })} />
           </Form.Item>
           <Row gutter={16}>
             <Col xs={24} md={8}>
-              <Form.Item name="provider" label="模型服务商" rules={[{ required: true }]}>
-                <Select options={providerOptions} onChange={handleProviderChange} />
+              <Form.Item name="provider" label={intl.formatMessage({ id: "aiSettings.provider" })} rules={[{ required: true }]}>
+                <Select
+                  options={[
+                    { label: intl.formatMessage({ id: "aiSettings.providerCompatible" }), value: "openaiCompatible" },
+                    { label: "Anthropic Claude", value: "claude" },
+                    { label: "Google Gemini", value: "gemini" },
+                    { label: intl.formatMessage({ id: "aiSettings.providerArk" }), value: "ark" },
+                    { label: intl.formatMessage({ id: "aiSettings.providerQwen" }), value: "qwen" },
+                  ]}
+                  onChange={handleProviderChange}
+                />
               </Form.Item>
             </Col>
             {provider === "openaiCompatible" ? (
               <Col xs={24} md={8}>
                 <Form.Item
                   name="apiProtocol"
-                  label="API 协议"
+                  label={intl.formatMessage({ id: "aiSettings.protocol" })}
                   rules={[{ required: true }]}
-                  extra="Responses API 用于只支持 Responses 协议的模型端点。"
+                  extra={intl.formatMessage({ id: "aiSettings.protocolHelp" })}
                 >
                   <Select
                     options={[
-                      { label: "Chat Completions（默认）", value: "chatCompletions" },
+                      { label: intl.formatMessage({ id: "aiSettings.chatDefault" }), value: "chatCompletions" },
                       { label: "Responses API", value: "responses" },
                     ]}
                   />
@@ -161,7 +162,11 @@ export default function AIAgentSettings() {
               </Col>
             ) : null}
             <Col xs={24} md={16}>
-              <Form.Item name="endpoint" label="Endpoint" rules={[{ required: true }, { type: "url", message: "请输入有效的 URL" }]}>
+              <Form.Item
+                name="endpoint"
+                label="Endpoint"
+                rules={[{ required: true }, { type: "url", message: intl.formatMessage({ id: "aiSettings.validUrl" }) }]}
+              >
                 <Input prefix={<ApiOutlined />} placeholder="https://api.example.com/v1" />
               </Form.Item>
             </Col>
@@ -175,22 +180,22 @@ export default function AIAgentSettings() {
                   hasStoredKey ? (
                     <Space size={8}>
                       <CheckCircleOutlined style={{ color: "#52c41a" }} />
-                      已保存密钥 {query.data?.apiKeyMask}
+                      {intl.formatMessage({ id: "aiSettings.savedKey" }, { mask: query.data?.apiKeyMask ?? "" })}
                       <Button type="link" danger size="small" icon={<DeleteOutlined />} onClick={() => setClearApiKey(true)}>
-                        清除
+                        {intl.formatMessage({ id: "aiSettings.clear" })}
                       </Button>
                     </Space>
                   ) : clearApiKey ? (
-                    "保存后会删除已有密钥；输入新密钥可直接替换。"
+                    intl.formatMessage({ id: "aiSettings.clearKeyHelp" })
                   ) : (
-                    "密钥会加密保存；留空时保留已有密钥。"
+                    intl.formatMessage({ id: "aiSettings.keyHelp" })
                   )
                 }
               >
                 <PasswordInput
                   prefix={<KeyOutlined />}
                   autoComplete="new-password"
-                  placeholder={hasStoredKey ? "留空以保留现有密钥" : "请输入 API Key"}
+                  placeholder={intl.formatMessage({ id: hasStoredKey ? "aiSettings.keepKey" : "aiSettings.enterKey" })}
                   onChange={(event) => {
                     if (event.target.value) {
                       setClearApiKey(false);
@@ -202,24 +207,24 @@ export default function AIAgentSettings() {
             <Col xs={24} md={12}>
               <Form.Item
                 name="model"
-                label="模型"
+                label={intl.formatMessage({ id: "aiSettings.model" })}
                 rules={[{ required: true }]}
-                extra={provider === "ark" ? "方舟需要填写已部署的 Endpoint ID。" : undefined}
+                extra={provider === "ark" ? intl.formatMessage({ id: "aiSettings.arkHelp" }) : undefined}
               >
-                <Input placeholder="请输入模型名称" />
+                <Input placeholder={intl.formatMessage({ id: "aiSettings.enterModel" })} />
               </Form.Item>
             </Col>
           </Row>
         </Card>
 
-        <Card title="上下文与生成参数" style={{ marginTop: 16 }}>
+        <Card title={intl.formatMessage({ id: "aiSettings.context" })} style={{ marginTop: 16 }}>
           <Row gutter={16}>
             <Col xs={24} md={12}>
               <Form.Item
                 name="contextWindowTokens"
-                label="上下文窗口"
-                rules={[{ required: true, message: "请输入上下文窗口大小" }]}
-                extra="单位为 tokens；未知模型默认 200,000，达到约 70% 时自动压缩较早的对话。"
+                label={intl.formatMessage({ id: "aiSettings.contextWindow" })}
+                rules={[{ required: true, message: intl.formatMessage({ id: "aiSettings.enterContext" }) }]}
+                extra={intl.formatMessage({ id: "aiSettings.contextHelp" })}
               >
                 <InputNumber<number>
                   min={8192}
@@ -234,7 +239,7 @@ export default function AIAgentSettings() {
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item name="maxOutputTokens" label="最大输出长度" rules={[{ required: true }]}>
+              <Form.Item name="maxOutputTokens" label={intl.formatMessage({ id: "aiSettings.output" })} rules={[{ required: true }]}>
                 <InputNumber min={256} max={131072} step={256} style={{ width: "100%" }} suffix="tokens" />
               </Form.Item>
             </Col>
@@ -242,11 +247,9 @@ export default function AIAgentSettings() {
         </Card>
 
         <Card title="Telegram BOT" style={{ marginTop: 16 }}>
-          <Typography.Paragraph type="secondary">
-            启用后，已绑定的 Telegram 私聊用户可以使用 AI Agent 查询和操作网站、集群与节点。BOT Token 会加密保存，留空时保留已有 Token。
-          </Typography.Paragraph>
-          <Form.Item name="telegramEnabled" label="启用 Telegram BOT" valuePropName="checked">
-            <Switch checkedChildren="启用" unCheckedChildren="停用" />
+          <Typography.Paragraph type="secondary">{intl.formatMessage({ id: "aiSettings.telegramHelp" })}</Typography.Paragraph>
+          <Form.Item name="telegramEnabled" label={intl.formatMessage({ id: "aiSettings.enableTelegram" })} valuePropName="checked">
+            <Switch checkedChildren={intl.formatMessage({ id: "common.enable" })} unCheckedChildren={intl.formatMessage({ id: "common.disable" })} />
           </Form.Item>
           <Row gutter={16}>
             <Col xs={24} md={12}>
@@ -257,21 +260,21 @@ export default function AIAgentSettings() {
                   hasStoredTelegramToken ? (
                     <Space size={8}>
                       <CheckCircleOutlined style={{ color: "#52c41a" }} />
-                      已保存 Token {query.data?.telegramTokenMask}
+                      {intl.formatMessage({ id: "aiSettings.savedToken" }, { mask: query.data?.telegramTokenMask ?? "" })}
                       <Button type="link" danger size="small" icon={<DeleteOutlined />} onClick={() => setClearTelegramToken(true)}>
-                        清除
+                        {intl.formatMessage({ id: "aiSettings.clear" })}
                       </Button>
                     </Space>
                   ) : clearTelegramToken ? (
-                    "保存后会删除已有 Token；输入新 Token 可直接替换。"
+                    intl.formatMessage({ id: "aiSettings.clearTokenHelp" })
                   ) : (
-                    "留空时保留已有 Token。"
+                    intl.formatMessage({ id: "aiSettings.tokenHelp" })
                   )
                 }
               >
                 <PasswordInput
                   autoComplete="new-password"
-                  placeholder={hasStoredTelegramToken ? "留空以保留现有 Token" : "请输入 @BotFather 提供的 Token"}
+                  placeholder={intl.formatMessage({ id: hasStoredTelegramToken ? "aiSettings.keepToken" : "aiSettings.enterToken" })}
                   onChange={(event) => {
                     if (event.target.value) setClearTelegramToken(false);
                   }}
@@ -281,9 +284,9 @@ export default function AIAgentSettings() {
             <Col xs={24} md={12}>
               <Form.Item
                 name="telegramProxyURL"
-                label="代理服务器（可选）"
-                rules={[{ type: "url", message: "请输入有效的代理 URL" }]}
-                extra="支持 http://、https:// 和 socks5://。"
+                label={intl.formatMessage({ id: "aiSettings.proxy" })}
+                rules={[{ type: "url", message: intl.formatMessage({ id: "aiSettings.validProxy" }) }]}
+                extra={intl.formatMessage({ id: "aiSettings.proxyHelp" })}
               >
                 <Input placeholder="socks5://127.0.0.1:1080" />
               </Form.Item>
@@ -295,10 +298,10 @@ export default function AIAgentSettings() {
         <FooterToolbar>
           <Space>
             <Button onClick={() => void handleTest()} loading={testing} disabled={saving}>
-              测试连接
+              {intl.formatMessage({ id: "advanced.testConnection" })}
             </Button>
             <Button type="primary" onClick={() => void handleSave()} loading={saving} disabled={testing}>
-              保存
+              {intl.formatMessage({ id: "common.save" })}
             </Button>
           </Space>
         </FooterToolbar>

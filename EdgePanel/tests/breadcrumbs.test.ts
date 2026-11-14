@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { getClusterTabList } from "../src/pages/clusters/_shared/clusterTabList.ts";
@@ -6,6 +6,27 @@ import { getNodeTabList } from "../src/pages/clusters/_shared/nodeTabList.ts";
 import { getServerTabList } from "../src/pages/servers/_shared/serverTabList.ts";
 import { advSettingTabList } from "../src/pages/settings/_shared/advSettingTabList.ts";
 import { buildPageBreadcrumb, resolveTabBreadcrumbLabel } from "../src/runtime/breadcrumbs.ts";
+
+let originalWindow: PropertyDescriptor | undefined;
+
+beforeEach(() => {
+  originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      navigator: { languages: ["zh-CN"], language: "zh-CN" },
+      localStorage: { getItem: () => "zh-CN" },
+    },
+  });
+});
+
+afterEach(() => {
+  if (originalWindow) {
+    Object.defineProperty(globalThis, "window", originalWindow);
+  } else {
+    Reflect.deleteProperty(globalThis, "window");
+  }
+});
 
 function simplifyBreadcrumb(pathname: string, options: Parameters<typeof buildPageBreadcrumb>[0] = { pathname }) {
   return (buildPageBreadcrumb({ pathname, ...options }).items ?? []).map((item) => ({
@@ -19,6 +40,21 @@ test("buildPageBreadcrumb resolves static menu routes", () => {
     { title: "网站管理", href: "#/servers" },
     { title: "网站列表", href: undefined },
   ]);
+});
+
+test("buildPageBreadcrumb uses English when the browser language is unsupported", () => {
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      navigator: { languages: ["fr-FR"], language: "fr-FR" },
+      localStorage: { getItem: () => null },
+    },
+  });
+  assert.deepEqual(simplifyBreadcrumb("/servers/create"), [
+    { title: "Websites", href: "#/servers" },
+    { title: "Create website", href: undefined },
+  ]);
+  assert.equal(resolveTabBreadcrumbLabel(getServerTabList("1"), "/servers/1/settings"), "Website settings");
 });
 
 test("buildPageBreadcrumb resolves notification media tabs under admins", () => {

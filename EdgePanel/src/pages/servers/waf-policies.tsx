@@ -1,7 +1,7 @@
 import { Space, Tag, Button, TableProps, Popconfirm, message } from "antd";
 import { PageContainer, ProTable, ProColumns } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
-import { Link, request, useNavigate, useSearchParams } from "@umijs/max";
+import { Link, request, useIntl, useNavigate, useSearchParams } from "@umijs/max";
 import { serverQueryKeys } from "@/queries/keys";
 import { useDefaultPageSize } from "@/runtime/shellQueries";
 import { withDefaultPageSize } from "@/services/pagination";
@@ -22,6 +22,7 @@ const defaultPageParams = {
 
 // 全局WAF策略
 export default function WafPolicies() {
+  const intl = useIntl();
   const navigate = useNavigate();
 
   const [searchParams] = useSearchParams();
@@ -41,7 +42,7 @@ export default function WafPolicies() {
       void query.refetch();
     } catch (error) {
       console.error("删除WAF策略失败:", error);
-      message.error(formatErrorMessage("删除WAF策略失败", error));
+      message.error(formatErrorMessage(intl.formatMessage({ id: "waf.deleteFailed" }), error));
     }
   };
 
@@ -71,63 +72,67 @@ export default function WafPolicies() {
       search: false,
     },
     {
-      title: "策略名称",
+      title: intl.formatMessage({ id: "waf.policyName" }),
       dataIndex: "name",
       render: (dom, policy) => <Link to={`/servers/waf/policy/${policy.id}`}>{dom}</Link>,
       search: false,
     },
     {
-      title: "关键词",
+      title: intl.formatMessage({ id: "waf.keyword" }),
       dataIndex: "keyword",
       hideInTable: true,
     },
     {
-      title: "入站规则分组",
+      title: intl.formatMessage({ id: "waf.inboundGroups" }),
       dataIndex: "countInboundGroups",
       search: false,
     },
     {
-      title: "出站规则分组",
+      title: intl.formatMessage({ id: "waf.outboundGroups" }),
       dataIndex: "countOutboundGroups",
       search: false,
     },
     {
-      title: "集群数量",
+      title: intl.formatMessage({ id: "waf.clusterCount" }),
       dataIndex: "countClusters",
       search: false,
       render: (_, policy) => <Link to={`/clusters?httpFirewallPolicyId=${policy.id ?? 0n}`}>{policy.countClusters ?? 0}</Link>,
     },
     {
-      title: "状态",
+      title: intl.formatMessage({ id: "waf.status" }),
       dataIndex: "mode",
       search: false,
       render: (_, policy) => {
         if (!policy.isOn) {
-          return <Tag color="red">已停用</Tag>;
+          return <Tag color="red">{intl.formatMessage({ id: "waf.disabled" })}</Tag>;
         }
 
         switch (policy.mode) {
           case "defend":
-            return <Tag color="green">防御模式</Tag>;
+            return <Tag color="green">{intl.formatMessage({ id: "waf.defendMode" })}</Tag>;
           case "observe":
-            return <Tag color="blue">观察模式</Tag>;
+            return <Tag color="blue">{intl.formatMessage({ id: "waf.observeMode" })}</Tag>;
           case "bypass":
-            return <Tag>通过模式</Tag>;
+            return <Tag>{intl.formatMessage({ id: "waf.bypassMode" })}</Tag>;
           default:
             return <Tag>{policy.mode}</Tag>;
         }
       },
     },
     {
-      title: "操作",
+      title: intl.formatMessage({ id: "common.actions" }),
       valueType: "option",
       key: "action",
       width: 130,
       render: (_, policy) => (
         <Space size="small">
-          <TableActionIcon tooltip="修改" icon={<FormOutlined />} onClick={() => navigate(`/servers/waf/policy/${policy.id}`)} />
-          <Popconfirm title="确定删除此WAF策略吗？" onConfirm={() => onDelete(policy.id ?? "0")}>
-            <TableActionIcon tooltip="删除" icon={<DeleteOutlined />} danger />
+          <TableActionIcon
+            tooltip={intl.formatMessage({ id: "common.edit" })}
+            icon={<FormOutlined />}
+            onClick={() => navigate(`/servers/waf/policy/${policy.id}`)}
+          />
+          <Popconfirm title={intl.formatMessage({ id: "waf.deleteConfirm" })} onConfirm={() => onDelete(policy.id ?? "0")}>
+            <TableActionIcon tooltip={intl.formatMessage({ id: "common.delete" })} icon={<DeleteOutlined />} danger />
           </Popconfirm>
         </Space>
       ),
@@ -137,7 +142,7 @@ export default function WafPolicies() {
   return (
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
-      header={{ title: "WAF策略" }}
+      header={{ title: intl.formatMessage({ id: "waf.policy" }) }}
       extra={[
         <Button
           key="create"
@@ -146,7 +151,7 @@ export default function WafPolicies() {
             /* TODO: 创建策略逻辑 */
           }}
         >
-          创建策略
+          {intl.formatMessage({ id: "waf.createPolicy" })}
         </Button>,
       ]}
     >
