@@ -22,6 +22,7 @@ GoEdge2 兼顾新部署与已有 GoEdge 环境，支持与 GoEdge 1.3.9 共存�
 - **IP 数据**：内置高精度 IP 库，同时支持 IPv4 和 IPv6。
 - **多数据库支持**：支持 MySQL、PostgreSQL 和 SQLite，可按部署需求选择。
 - **旧版兼容**：兼容 GoEdge 1.3.9，支持长期共存与逐步迁移。
+- **Cloudflare 虚拟节点**：使用 [Cloudflare for SaaS](docs/cloudflare-virtual-node.md) 为多个集群同步站点，并按 DNS 线路切流。
 
 ## UI 预览
 

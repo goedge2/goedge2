@@ -240,6 +240,39 @@ export declare type LookupIPRegionsResponse = Message<"pb.LookupIPRegionsRespons
 export declare const LookupIPRegionsResponseSchema: GenMessage<LookupIPRegionsResponse>;
 
 /**
+ * @generated from message pb.ReadIPLibraryStatisticsRequest
+ */
+export declare type ReadIPLibraryStatisticsRequest = Message<"pb.ReadIPLibraryStatisticsRequest"> & {
+};
+
+/**
+ * Describes the message pb.ReadIPLibraryStatisticsRequest.
+ * Use `create(ReadIPLibraryStatisticsRequestSchema)` to create a new message.
+ */
+export declare const ReadIPLibraryStatisticsRequestSchema: GenMessage<ReadIPLibraryStatisticsRequest>;
+
+/**
+ * @generated from message pb.ReadIPLibraryStatisticsResponse
+ */
+export declare type ReadIPLibraryStatisticsResponse = Message<"pb.ReadIPLibraryStatisticsResponse"> & {
+  /**
+   * @generated from field: int64 ipv4Count = 1;
+   */
+  ipv4Count: bigint;
+
+  /**
+   * @generated from field: int64 ipv6Count = 2;
+   */
+  ipv6Count: bigint;
+};
+
+/**
+ * Describes the message pb.ReadIPLibraryStatisticsResponse.
+ * Use `create(ReadIPLibraryStatisticsResponseSchema)` to create a new message.
+ */
+export declare const ReadIPLibraryStatisticsResponseSchema: GenMessage<ReadIPLibraryStatisticsResponse>;
+
+/**
  * IP信息
  *
  * @generated from message pb.IPRegion
@@ -321,6 +354,48 @@ export declare type IPRegion = Message<"pb.IPRegion"> & {
    * @generated from field: string summary = 8;
    */
   summary: string;
+
+  /**
+   * 区县名称
+   *
+   * @generated from field: string town = 12;
+   */
+  town: string;
+
+  /**
+   * 国家/地区代码
+   *
+   * @generated from field: repeated string countryCodes = 13;
+   */
+  countryCodes: string[];
+
+  /**
+   * 省份代码
+   *
+   * @generated from field: repeated string provinceCodes = 14;
+   */
+  provinceCodes: string[];
+
+  /**
+   * 城市代码
+   *
+   * @generated from field: repeated string cityCodes = 15;
+   */
+  cityCodes: string[];
+
+  /**
+   * 区县代码
+   *
+   * @generated from field: repeated string townCodes = 16;
+   */
+  townCodes: string[];
+
+  /**
+   * 运营商代码
+   *
+   * @generated from field: repeated string providerCodes = 17;
+   */
+  providerCodes: string[];
 };
 
 /**
@@ -409,6 +484,16 @@ export declare const IPLibraryService: GenService<{
     methodKind: "unary";
     input: typeof LookupIPRegionsRequestSchema;
     output: typeof LookupIPRegionsResponseSchema;
+  },
+  /**
+   * 查询当前IP库统计信息
+   *
+   * @generated from rpc pb.IPLibraryService.readIPLibraryStatistics
+   */
+  readIPLibraryStatistics: {
+    methodKind: "unary";
+    input: typeof ReadIPLibraryStatisticsRequestSchema;
+    output: typeof ReadIPLibraryStatisticsResponseSchema;
   },
 }>;
 

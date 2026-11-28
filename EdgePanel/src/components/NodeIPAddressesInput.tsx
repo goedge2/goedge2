@@ -24,10 +24,9 @@ export const isValidIPv4 = (ip: string): boolean => {
   });
 };
 
-// 校验单个 IPv6 (简化版)
 export const isValidIPv6 = (ip: string): boolean => {
-  const regex = /^([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$/;
-  return regex.test(ip);
+  if (!ip.includes(":") || !/^[\da-f:.]+$/i.test(ip)) return false;
+  return URL.canParse(`http://[${ip}]/`);
 };
 
 // 校验 CIDR (位数 >= 24)

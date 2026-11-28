@@ -703,6 +703,31 @@ export declare type HTTPFirewallRegion = Message<"pb.HTTPFirewallRegion"> & {
    * @generated from field: string provinceHTML = 13;
    */
   provinceHTML: string;
+
+  /**
+   * @generated from field: repeated int64 allowProviderIds = 14 [jstype = JS_STRING];
+   */
+  allowProviderIds: string[];
+
+  /**
+   * @generated from field: repeated int64 denyProviderIds = 15 [jstype = JS_STRING];
+   */
+  denyProviderIds: string[];
+
+  /**
+   * @generated from field: repeated pb.URLPattern providerOnlyURLPatterns = 16;
+   */
+  providerOnlyURLPatterns: URLPattern[];
+
+  /**
+   * @generated from field: repeated pb.URLPattern providerExceptURLPatterns = 17;
+   */
+  providerExceptURLPatterns: URLPattern[];
+
+  /**
+   * @generated from field: string providerHTML = 18;
+   */
+  providerHTML: string;
 };
 
 /**

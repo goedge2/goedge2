@@ -68,6 +68,11 @@ export declare type ReportNodeTaskDoneRequest = Message<"pb.ReportNodeTaskDoneRe
    * @generated from field: string error = 3;
    */
   error: string;
+
+  /**
+   * @generated from field: int64 version = 4;
+   */
+  version: bigint;
 };
 
 /**

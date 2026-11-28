@@ -5,6 +5,7 @@
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv1";
 import type { Message } from "@bufbuild/protobuf";
 import type { NodeCluster } from "./model_node_cluster_pb";
+import type { DNSRoute } from "./model_dns_route_pb";
 
 /**
  * Describes the file models/model_node_ip_address.proto.
@@ -83,6 +84,11 @@ export declare type NodeIPAddress = Message<"pb.NodeIPAddress"> & {
   isHealthy: boolean;
 
   /**
+   * @generated from field: repeated pb.NodeDNSRouteOverride dnsRouteOverrides = 15;
+   */
+  dnsRouteOverrides: NodeDNSRouteOverride[];
+
+  /**
    * @generated from field: repeated pb.NodeCluster nodeClusters = 30;
    */
   nodeClusters: NodeCluster[];
@@ -93,4 +99,71 @@ export declare type NodeIPAddress = Message<"pb.NodeIPAddress"> & {
  * Use `create(NodeIPAddressSchema)` to create a new message.
  */
 export declare const NodeIPAddressSchema: GenMessage<NodeIPAddress>;
+
+/**
+ * @generated from message pb.NodeDNSRouteOverride
+ */
+export declare type NodeDNSRouteOverride = Message<"pb.NodeDNSRouteOverride"> & {
+  /**
+   * @generated from field: int64 nodeClusterId = 1;
+   */
+  nodeClusterId: bigint;
+
+  /**
+   * @generated from field: int64 dnsDomainId = 2;
+   */
+  dnsDomainId: bigint;
+
+  /**
+   * @generated from field: repeated string routeCodes = 3;
+   */
+  routeCodes: string[];
+};
+
+/**
+ * Describes the message pb.NodeDNSRouteOverride.
+ * Use `create(NodeDNSRouteOverrideSchema)` to create a new message.
+ */
+export declare const NodeDNSRouteOverrideSchema: GenMessage<NodeDNSRouteOverride>;
+
+/**
+ * @generated from message pb.NodeDNSAddress
+ */
+export declare type NodeDNSAddress = Message<"pb.NodeDNSAddress"> & {
+  /**
+   * @generated from field: int64 nodeIPAddressId = 1;
+   */
+  nodeIPAddressId: bigint;
+
+  /**
+   * @generated from field: string ip = 2;
+   */
+  ip: string;
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * @generated from field: bool isUp = 4;
+   */
+  isUp: boolean;
+
+  /**
+   * @generated from field: repeated pb.DNSRoute routes = 5;
+   */
+  routes: DNSRoute[];
+
+  /**
+   * @generated from field: bool inherits = 6;
+   */
+  inherits: boolean;
+};
+
+/**
+ * Describes the message pb.NodeDNSAddress.
+ * Use `create(NodeDNSAddressSchema)` to create a new message.
+ */
+export declare const NodeDNSAddressSchema: GenMessage<NodeDNSAddress>;
 

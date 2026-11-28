@@ -1,4 +1,4 @@
-import { ClusterOutlined } from "@ant-design/icons";
+import { CloudOutlined, ClusterOutlined } from "@ant-design/icons";
 import { NavLink, useIntl } from "@umijs/max";
 import { Space, Tag, Tooltip, theme } from "antd";
 import type { Node } from "@/pb/models/model_node_pb";
@@ -7,18 +7,24 @@ import { getNodeLevel } from "./nodeLevel";
 export default function NodeName({ node }: { node: Node }) {
   const intl = useIntl();
   const { token } = theme.useToken();
+  const badge = node.isVirtual ? "CF" : getNodeLevel(node.level) > 1 ? "L2" : undefined;
+  const badgeLabel = badge === "CF" ? "virtualNode.title" : "node.level2";
+  const badgeHelp = badge === "CF" ? "virtualNode.title" : "node.level2Help";
 
   return (
     <Space orientation="vertical" size={0}>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-        <NavLink to={`/clusters/nodes/${node.id}/details`} style={{ fontWeight: 500 }}>
+        <NavLink
+          to={node.isVirtual ? `/clusters/virtual-nodes/${node.id}/settings` : `/clusters/nodes/${node.id}/details`}
+          style={{ fontWeight: 500 }}
+        >
           {node.name}
         </NavLink>
-        {getNodeLevel(node.level) > 1 ? (
-          <Tooltip title={intl.formatMessage({ id: "node.level2Help" })}>
+        {badge ? (
+          <Tooltip title={intl.formatMessage({ id: badgeHelp })}>
             <span
               role="img"
-              aria-label={intl.formatMessage({ id: "node.level2" })}
+              aria-label={intl.formatMessage({ id: badgeLabel })}
               style={{
                 position: "relative",
                 top: -6,
@@ -36,8 +42,8 @@ export default function NodeName({ node }: { node: Node }) {
                 whiteSpace: "nowrap",
               }}
             >
-              <ClusterOutlined aria-hidden style={{ fontSize: 11 }} />
-              L2
+              {badge === "CF" ? <CloudOutlined aria-hidden style={{ fontSize: 11 }} /> : <ClusterOutlined aria-hidden style={{ fontSize: 11 }} />}
+              {badge}
             </span>
           </Tooltip>
         ) : null}

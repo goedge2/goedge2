@@ -5,12 +5,19 @@
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv1";
 import type { Message } from "@bufbuild/protobuf";
 import type { NodeLogin } from "./models/model_node_login_pb";
-import type { NodeIPAddress } from "./models/model_node_ip_address_pb";
-import type { BasicNode, Node } from "./models/model_node_pb";
+import type { NodeDNSAddress, NodeIPAddress } from "./models/model_node_ip_address_pb";
+import type { BasicNode, CacheDir, DNSResolverConfig, Node } from "./models/model_node_pb";
+import type { NetworkAddress } from "./models/model_network_address_pb";
+import type { SizeCapacity } from "./models/model_config_shared_pb";
+import type { ClockConfig, DDoSProtectionConfig, GlobalServerConfig, HTTP3Policy, HTTPCCPolicy, HTTPPagesPolicy, NetworkSecurityPolicy, NodeCluster, TOAConfig, UAMPolicy, WebPImagePolicy } from "./models/model_node_cluster_pb";
+import type { HTTPFirewallPolicy } from "./models/model_http_firewall_pb";
+import type { HTTPCachePolicy } from "./models/model_http_cache_policy_pb";
+import type { MetricItem } from "./models/model_metric_item_pb";
+import type { Script } from "./models/model_script_pb";
+import type { Server } from "./models/model_server_pb";
 import type { NodeInstallStatus } from "./models/model_node_install_status_pb";
 import type { DNSRoute } from "./models/model_dns_route_pb";
 import type { NodeRegion } from "./models/model_node_region_pb";
-import type { NodeCluster } from "./models/model_node_cluster_pb";
 import type { RPCCountResponseSchema, RPCSuccessSchema } from "./models/rpc_messages_pb";
 
 /**
@@ -21,6 +28,280 @@ export declare const file_service_node: GenFile;
 /**
  * 创建节点
  *
+ * @generated from message pb.VirtualNodeDNSRoutes
+ */
+export declare type VirtualNodeDNSRoutes = Message<"pb.VirtualNodeDNSRoutes"> & {
+  /**
+   * @generated from field: int64 clusterId = 1;
+   */
+  clusterId: bigint;
+
+  /**
+   * @generated from field: int64 dnsDomainId = 2;
+   */
+  dnsDomainId: bigint;
+
+  /**
+   * @generated from field: repeated string codes = 3;
+   */
+  codes: string[];
+
+  /**
+   * @generated from field: string status = 4;
+   */
+  status: string;
+
+  /**
+   * @generated from field: string error = 5;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message pb.VirtualNodeDNSRoutes.
+ * Use `create(VirtualNodeDNSRoutesSchema)` to create a new message.
+ */
+export declare const VirtualNodeDNSRoutesSchema: GenMessage<VirtualNodeDNSRoutes>;
+
+/**
+ * @generated from message pb.VirtualNodeSettings
+ */
+export declare type VirtualNodeSettings = Message<"pb.VirtualNodeSettings"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: int64 primaryClusterId = 2;
+   */
+  primaryClusterId: bigint;
+
+  /**
+   * @generated from field: repeated int64 secondaryClusterIds = 3;
+   */
+  secondaryClusterIds: bigint[];
+
+  /**
+   * @generated from field: optional bool isOn = 4;
+   */
+  isOn?: boolean;
+
+  /**
+   * @generated from field: string fallbackTarget = 5;
+   */
+  fallbackTarget: string;
+
+  /**
+   * @generated from field: repeated pb.VirtualNodeDNSRoutes dnsRoutes = 6;
+   */
+  dnsRoutes: VirtualNodeDNSRoutes[];
+};
+
+/**
+ * Describes the message pb.VirtualNodeSettings.
+ * Use `create(VirtualNodeSettingsSchema)` to create a new message.
+ */
+export declare const VirtualNodeSettingsSchema: GenMessage<VirtualNodeSettings>;
+
+/**
+ * @generated from message pb.CreateVirtualNodeRequest
+ */
+export declare type CreateVirtualNodeRequest = Message<"pb.CreateVirtualNodeRequest"> & {
+  /**
+   * @generated from field: pb.VirtualNodeSettings settings = 1;
+   */
+  settings?: VirtualNodeSettings;
+
+  /**
+   * @generated from field: string zoneId = 2;
+   */
+  zoneId: string;
+
+  /**
+   * @generated from field: string apiToken = 3;
+   */
+  apiToken: string;
+};
+
+/**
+ * Describes the message pb.CreateVirtualNodeRequest.
+ * Use `create(CreateVirtualNodeRequestSchema)` to create a new message.
+ */
+export declare const CreateVirtualNodeRequestSchema: GenMessage<CreateVirtualNodeRequest>;
+
+/**
+ * @generated from message pb.UpdateVirtualNodeRequest
+ */
+export declare type UpdateVirtualNodeRequest = Message<"pb.UpdateVirtualNodeRequest"> & {
+  /**
+   * @generated from field: int64 nodeId = 1;
+   */
+  nodeId: bigint;
+
+  /**
+   * @generated from field: pb.VirtualNodeSettings settings = 2;
+   */
+  settings?: VirtualNodeSettings;
+
+  /**
+   * @generated from field: optional string apiToken = 3;
+   */
+  apiToken?: string;
+};
+
+/**
+ * Describes the message pb.UpdateVirtualNodeRequest.
+ * Use `create(UpdateVirtualNodeRequestSchema)` to create a new message.
+ */
+export declare const UpdateVirtualNodeRequestSchema: GenMessage<UpdateVirtualNodeRequest>;
+
+/**
+ * @generated from message pb.FindVirtualNodeRequest
+ */
+export declare type FindVirtualNodeRequest = Message<"pb.FindVirtualNodeRequest"> & {
+  /**
+   * @generated from field: int64 nodeId = 1;
+   */
+  nodeId: bigint;
+};
+
+/**
+ * Describes the message pb.FindVirtualNodeRequest.
+ * Use `create(FindVirtualNodeRequestSchema)` to create a new message.
+ */
+export declare const FindVirtualNodeRequestSchema: GenMessage<FindVirtualNodeRequest>;
+
+/**
+ * @generated from message pb.VirtualNodeSSLMode
+ */
+export declare type VirtualNodeSSLMode = Message<"pb.VirtualNodeSSLMode"> & {
+  /**
+   * @generated from field: string mode = 1;
+   */
+  mode: string;
+};
+
+/**
+ * Describes the message pb.VirtualNodeSSLMode.
+ * Use `create(VirtualNodeSSLModeSchema)` to create a new message.
+ */
+export declare const VirtualNodeSSLModeSchema: GenMessage<VirtualNodeSSLMode>;
+
+/**
+ * @generated from message pb.UpdateVirtualNodeSSLModeRequest
+ */
+export declare type UpdateVirtualNodeSSLModeRequest = Message<"pb.UpdateVirtualNodeSSLModeRequest"> & {
+  /**
+   * @generated from field: int64 nodeId = 1;
+   */
+  nodeId: bigint;
+
+  /**
+   * @generated from field: string mode = 2;
+   */
+  mode: string;
+};
+
+/**
+ * Describes the message pb.UpdateVirtualNodeSSLModeRequest.
+ * Use `create(UpdateVirtualNodeSSLModeRequestSchema)` to create a new message.
+ */
+export declare const UpdateVirtualNodeSSLModeRequestSchema: GenMessage<UpdateVirtualNodeSSLModeRequest>;
+
+/**
+ * @generated from message pb.VirtualNodeHostname
+ */
+export declare type VirtualNodeHostname = Message<"pb.VirtualNodeHostname"> & {
+  /**
+   * @generated from field: int64 serverId = 1;
+   */
+  serverId: bigint;
+
+  /**
+   * @generated from field: string hostname = 2;
+   */
+  hostname: string;
+
+  /**
+   * @generated from field: string status = 3;
+   */
+  status: string;
+
+  /**
+   * @generated from field: string certificateStatus = 4;
+   */
+  certificateStatus: string;
+
+  /**
+   * @generated from field: string error = 5;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message pb.VirtualNodeHostname.
+ * Use `create(VirtualNodeHostnameSchema)` to create a new message.
+ */
+export declare const VirtualNodeHostnameSchema: GenMessage<VirtualNodeHostname>;
+
+/**
+ * @generated from message pb.FindVirtualNodeResponse
+ */
+export declare type FindVirtualNodeResponse = Message<"pb.FindVirtualNodeResponse"> & {
+  /**
+   * @generated from field: pb.VirtualNodeSettings settings = 1;
+   */
+  settings?: VirtualNodeSettings;
+
+  /**
+   * @generated from field: string zoneId = 2;
+   */
+  zoneId: string;
+
+  /**
+   * @generated from field: string zoneName = 3;
+   */
+  zoneName: string;
+
+  /**
+   * @generated from field: bool hasApiToken = 4;
+   */
+  hasApiToken: boolean;
+
+  /**
+   * @generated from field: string entrypoint = 5;
+   */
+  entrypoint: string;
+
+  /**
+   * @generated from field: string fallbackOrigin = 6;
+   */
+  fallbackOrigin: string;
+
+  /**
+   * @generated from field: string status = 7;
+   */
+  status: string;
+
+  /**
+   * @generated from field: string error = 8;
+   */
+  error: string;
+
+  /**
+   * @generated from field: repeated pb.VirtualNodeHostname hostnames = 9;
+   */
+  hostnames: VirtualNodeHostname[];
+};
+
+/**
+ * Describes the message pb.FindVirtualNodeResponse.
+ * Use `create(FindVirtualNodeResponseSchema)` to create a new message.
+ */
+export declare const FindVirtualNodeResponseSchema: GenMessage<FindVirtualNodeResponse>;
+
+/**
  * @generated from message pb.CreateNodeRequest
  */
 export declare type CreateNodeRequest = Message<"pb.CreateNodeRequest"> & {
@@ -537,6 +818,11 @@ export declare type FindCurrentNodeConfigRequest = Message<"pb.FindCurrentNodeCo
    * @generated from field: bool useDataMap = 4;
    */
   useDataMap: boolean;
+
+  /**
+   * @generated from field: bool globalOnly = 5;
+   */
+  globalOnly: boolean;
 };
 
 /**
@@ -580,6 +866,428 @@ export declare type FindCurrentNodeConfigResponse = Message<"pb.FindCurrentNodeC
  * Use `create(FindCurrentNodeConfigResponseSchema)` to create a new message.
  */
 export declare const FindCurrentNodeConfigResponseSchema: GenMessage<FindCurrentNodeConfigResponse>;
+
+/**
+ * @generated from message pb.StreamCurrentNodeConfigRequest
+ */
+export declare type StreamCurrentNodeConfigRequest = Message<"pb.StreamCurrentNodeConfigRequest"> & {
+  /**
+   * @generated from field: bool membershipOnly = 1;
+   */
+  membershipOnly: boolean;
+};
+
+/**
+ * Describes the message pb.StreamCurrentNodeConfigRequest.
+ * Use `create(StreamCurrentNodeConfigRequestSchema)` to create a new message.
+ */
+export declare const StreamCurrentNodeConfigRequestSchema: GenMessage<StreamCurrentNodeConfigRequest>;
+
+/**
+ * @generated from message pb.NodeGlobalConfig
+ */
+export declare type NodeGlobalConfig = Message<"pb.NodeGlobalConfig"> & {
+  /**
+   * @generated from field: int64 id = 1;
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: string uniqueId = 2;
+   */
+  uniqueId: string;
+
+  /**
+   * @generated from field: string secret = 3;
+   */
+  secret: string;
+
+  /**
+   * @generated from field: string edition = 4;
+   */
+  edition: string;
+
+  /**
+   * @generated from field: string name = 5;
+   */
+  name: string;
+
+  /**
+   * @generated from field: bool isOn = 6;
+   */
+  isOn: boolean;
+
+  /**
+   * @generated from field: int64 version = 7;
+   */
+  version: bigint;
+
+  /**
+   * @generated from field: int64 groupId = 8;
+   */
+  groupId: bigint;
+
+  /**
+   * @generated from field: int64 regionId = 9;
+   */
+  regionId: bigint;
+
+  /**
+   * @generated from field: int64 ocspVersion = 10;
+   */
+  ocspVersion: bigint;
+
+  /**
+   * @generated from field: int64 updatingServerListId = 11;
+   */
+  updatingServerListId: bigint;
+
+  /**
+   * @generated from field: int32 maxCPU = 12;
+   */
+  maxCPU: number;
+
+  /**
+   * @generated from field: int32 level = 13;
+   */
+  level: number;
+
+  /**
+   * @generated from field: int64 maxThreads = 14;
+   */
+  maxThreads: bigint;
+
+  /**
+   * @generated from field: bool enableIPLists = 15;
+   */
+  enableIPLists: boolean;
+
+  /**
+   * @generated from field: repeated pb.NetworkAddress apiNodeAddrs = 16;
+   */
+  apiNodeAddrs: NetworkAddress[];
+
+  /**
+   * @generated from field: string cacheDiskDir = 17;
+   */
+  cacheDiskDir: string;
+
+  /**
+   * @generated from field: pb.SizeCapacity maxCacheDiskCapacity = 18;
+   */
+  maxCacheDiskCapacity?: SizeCapacity;
+
+  /**
+   * @generated from field: pb.SizeCapacity maxCacheMemoryCapacity = 19;
+   */
+  maxCacheMemoryCapacity?: SizeCapacity;
+
+  /**
+   * @generated from field: repeated pb.CacheDir cacheDiskSubDirs = 20;
+   */
+  cacheDiskSubDirs: CacheDir[];
+
+  /**
+   * @generated from field: string timeZone = 21;
+   */
+  timeZone: string;
+
+  /**
+   * @generated from field: bool autoOpenPorts = 22;
+   */
+  autoOpenPorts: boolean;
+
+  /**
+   * @generated from field: bool autoInstallNftables = 23;
+   */
+  autoInstallNftables: boolean;
+
+  /**
+   * @generated from field: bool autoSystemTuning = 24;
+   */
+  autoSystemTuning: boolean;
+
+  /**
+   * @generated from field: bool autoTrimDisks = 25;
+   */
+  autoTrimDisks: boolean;
+
+  /**
+   * @generated from field: int64 maxConcurrentReads = 26;
+   */
+  maxConcurrentReads: bigint;
+
+  /**
+   * @generated from field: int64 maxConcurrentWrites = 27;
+   */
+  maxConcurrentWrites: bigint;
+
+  /**
+   * @generated from field: repeated string ipAddresses = 28;
+   */
+  ipAddresses: string[];
+
+  /**
+   * @generated from field: repeated string allowedIPs = 29;
+   */
+  allowedIPs: string[];
+
+  /**
+   * @generated from field: string clusterSecret = 30;
+   */
+  clusterSecret: string;
+
+  /**
+   * @generated from field: pb.ClockConfig clock = 32;
+   */
+  clock?: ClockConfig;
+
+  /**
+   * @generated from field: pb.DNSResolverConfig dnsResolver = 33;
+   */
+  dnsResolver?: DNSResolverConfig;
+
+  /**
+   * @generated from field: pb.TOAConfig toa = 34;
+   */
+  toa?: TOAConfig;
+
+  /**
+   * @generated from field: pb.NetworkSecurityPolicy networkSecurityPolicy = 35;
+   */
+  networkSecurityPolicy?: NetworkSecurityPolicy;
+
+  /**
+   * @generated from field: repeated pb.HTTPFirewallPolicy httpFirewallPolicies = 36;
+   */
+  httpFirewallPolicies: HTTPFirewallPolicy[];
+
+  /**
+   * @generated from field: repeated pb.HTTPCachePolicy httpCachePolicies = 37;
+   */
+  httpCachePolicies: HTTPCachePolicy[];
+
+  /**
+   * @generated from field: pb.GlobalServerConfig globalServerConfig = 38;
+   */
+  globalServerConfig?: GlobalServerConfig;
+
+  /**
+   * @generated from field: pb.DDoSProtectionConfig ddosProtection = 39;
+   */
+  ddosProtection?: DDoSProtectionConfig;
+
+  /**
+   * @generated from field: map<int64, pb.WebPImagePolicy> webPImagePolicies = 40;
+   */
+  webPImagePolicies: { [key: string]: WebPImagePolicy };
+
+  /**
+   * @generated from field: map<int64, pb.UAMPolicy> uamPolicies = 41;
+   */
+  uamPolicies: { [key: string]: UAMPolicy };
+
+  /**
+   * @generated from field: map<int64, pb.HTTPCCPolicy> httpCCPolicies = 42;
+   */
+  httpCCPolicies: { [key: string]: HTTPCCPolicy };
+
+  /**
+   * @generated from field: map<int64, pb.HTTP3Policy> http3Policies = 43;
+   */
+  http3Policies: { [key: string]: HTTP3Policy };
+
+  /**
+   * @generated from field: map<int64, pb.HTTPPagesPolicy> httpPagesPolicies = 44;
+   */
+  httpPagesPolicies: { [key: string]: HTTPPagesPolicy };
+
+  /**
+   * @generated from field: bytes extensionsJSON = 45;
+   */
+  extensionsJSON: Uint8Array;
+
+  /**
+   * @generated from field: int64 timestamp = 46;
+   */
+  timestamp: bigint;
+
+  /**
+   * @generated from field: map<int64, pb.NodeSnapshotParents> parentNodes = 47;
+   */
+  parentNodes: { [key: string]: NodeSnapshotParents };
+
+  /**
+   * @generated from field: pb.NodeSnapshotProduct productConfig = 48;
+   */
+  productConfig?: NodeSnapshotProduct;
+
+  /**
+   * @generated from field: repeated pb.MetricItem metricItems = 49;
+   */
+  metricItems: MetricItem[];
+
+  /**
+   * @generated from field: repeated pb.Script commonScripts = 50;
+   */
+  commonScripts: Script[];
+
+  /**
+   * @generated from field: repeated int64 websiteClusterIds = 51;
+   */
+  websiteClusterIds: bigint[];
+
+  /**
+   * @generated from field: repeated int64 memberClusterIds = 53;
+   */
+  memberClusterIds: bigint[];
+
+  /**
+   * @generated from field: bool detached = 54;
+   */
+  detached: boolean;
+
+  /**
+   * @generated from field: bool snapshotUnavailable = 55;
+   */
+  snapshotUnavailable: boolean;
+};
+
+/**
+ * Describes the message pb.NodeGlobalConfig.
+ * Use `create(NodeGlobalConfigSchema)` to create a new message.
+ */
+export declare const NodeGlobalConfigSchema: GenMessage<NodeGlobalConfig>;
+
+/**
+ * @generated from message pb.NodeSnapshotParent
+ */
+export declare type NodeSnapshotParent = Message<"pb.NodeSnapshotParent"> & {
+  /**
+   * @generated from field: int64 id = 1;
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: repeated string addrs = 2;
+   */
+  addrs: string[];
+
+  /**
+   * @generated from field: string secretHash = 3;
+   */
+  secretHash: string;
+};
+
+/**
+ * Describes the message pb.NodeSnapshotParent.
+ * Use `create(NodeSnapshotParentSchema)` to create a new message.
+ */
+export declare const NodeSnapshotParentSchema: GenMessage<NodeSnapshotParent>;
+
+/**
+ * @generated from message pb.NodeSnapshotParents
+ */
+export declare type NodeSnapshotParents = Message<"pb.NodeSnapshotParents"> & {
+  /**
+   * @generated from field: repeated pb.NodeSnapshotParent nodes = 1;
+   */
+  nodes: NodeSnapshotParent[];
+};
+
+/**
+ * Describes the message pb.NodeSnapshotParents.
+ * Use `create(NodeSnapshotParentsSchema)` to create a new message.
+ */
+export declare const NodeSnapshotParentsSchema: GenMessage<NodeSnapshotParents>;
+
+/**
+ * @generated from message pb.NodeSnapshotProduct
+ */
+export declare type NodeSnapshotProduct = Message<"pb.NodeSnapshotProduct"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string version = 2;
+   */
+  version: string;
+};
+
+/**
+ * Describes the message pb.NodeSnapshotProduct.
+ * Use `create(NodeSnapshotProductSchema)` to create a new message.
+ */
+export declare const NodeSnapshotProductSchema: GenMessage<NodeSnapshotProduct>;
+
+/**
+ * @generated from message pb.NodeConfigChunk
+ */
+export declare type NodeConfigChunk = Message<"pb.NodeConfigChunk"> & {
+  /**
+   * @generated from field: bytes data = 1;
+   */
+  data: Uint8Array;
+
+  /**
+   * @generated from field: bool last = 2;
+   */
+  last: boolean;
+};
+
+/**
+ * Describes the message pb.NodeConfigChunk.
+ * Use `create(NodeConfigChunkSchema)` to create a new message.
+ */
+export declare const NodeConfigChunkSchema: GenMessage<NodeConfigChunk>;
+
+/**
+ * @generated from message pb.NodeConfigFrame
+ */
+export declare type NodeConfigFrame = Message<"pb.NodeConfigFrame"> & {
+  /**
+   * @generated from oneof pb.NodeConfigFrame.payload
+   */
+  payload: {
+    /**
+     * @generated from field: pb.NodeGlobalConfig global = 1;
+     */
+    value: NodeGlobalConfig;
+    case: "global";
+  } | {
+    /**
+     * @generated from field: pb.Server server = 2;
+     */
+    value: Server;
+    case: "server";
+  } | {
+    /**
+     * @generated from field: int64 end = 3;
+     */
+    value: bigint;
+    case: "end";
+  } | {
+    /**
+     * @generated from field: pb.NodeConfigChunk serverFragment = 4;
+     */
+    value: NodeConfigChunk;
+    case: "serverFragment";
+  } | {
+    /**
+     * @generated from field: pb.NodeConfigChunk globalFragment = 5;
+     */
+    value: NodeConfigChunk;
+    case: "globalFragment";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message pb.NodeConfigFrame.
+ * Use `create(NodeConfigFrameSchema)` to create a new message.
+ */
+export declare const NodeConfigFrameSchema: GenMessage<NodeConfigFrame>;
 
 /**
  * 节点stream
@@ -1280,6 +1988,21 @@ export declare type NodeDNSInfo = Message<"pb.NodeDNSInfo"> & {
    * @generated from field: bool isOffline = 12;
    */
   isOffline: boolean;
+
+  /**
+   * @generated from field: repeated pb.NodeDNSAddress addresses = 13;
+   */
+  addresses: NodeDNSAddress[];
+
+  /**
+   * @generated from field: repeated pb.DNSRoute inheritedRoutes = 14;
+   */
+  inheritedRoutes: DNSRoute[];
+
+  /**
+   * @generated from field: bool recordNameConflict = 15;
+   */
+  recordNameConflict: boolean;
 };
 
 /**
@@ -1362,6 +2085,11 @@ export declare type UpdateNodeDNSRequest = Message<"pb.UpdateNodeDNSRequest"> & 
    * @generated from field: repeated string routes = 4;
    */
   routes: string[];
+
+  /**
+   * @generated from field: pb.NodeDNSAddressChanges addressChanges = 6;
+   */
+  addressChanges?: NodeDNSAddressChanges;
 };
 
 /**
@@ -1369,6 +2097,22 @@ export declare type UpdateNodeDNSRequest = Message<"pb.UpdateNodeDNSRequest"> & 
  * Use `create(UpdateNodeDNSRequestSchema)` to create a new message.
  */
 export declare const UpdateNodeDNSRequestSchema: GenMessage<UpdateNodeDNSRequest>;
+
+/**
+ * @generated from message pb.NodeDNSAddressChanges
+ */
+export declare type NodeDNSAddressChanges = Message<"pb.NodeDNSAddressChanges"> & {
+  /**
+   * @generated from field: repeated pb.NodeIPAddress addresses = 1;
+   */
+  addresses: NodeIPAddress[];
+};
+
+/**
+ * Describes the message pb.NodeDNSAddressChanges.
+ * Use `create(NodeDNSAddressChangesSchema)` to create a new message.
+ */
+export declare const NodeDNSAddressChangesSchema: GenMessage<NodeDNSAddressChanges>;
 
 /**
  * 计算某个区域下的节点数量
@@ -2578,6 +3322,54 @@ export declare const FindNodeWebPPoliciesResponse_WebPPolicySchema: GenMessage<F
  */
 export declare const NodeService: GenService<{
   /**
+   * @generated from rpc pb.NodeService.createVirtualNode
+   */
+  createVirtualNode: {
+    methodKind: "unary";
+    input: typeof CreateVirtualNodeRequestSchema;
+    output: typeof CreateNodeResponseSchema;
+  },
+  /**
+   * @generated from rpc pb.NodeService.findVirtualNode
+   */
+  findVirtualNode: {
+    methodKind: "unary";
+    input: typeof FindVirtualNodeRequestSchema;
+    output: typeof FindVirtualNodeResponseSchema;
+  },
+  /**
+   * @generated from rpc pb.NodeService.updateVirtualNode
+   */
+  updateVirtualNode: {
+    methodKind: "unary";
+    input: typeof UpdateVirtualNodeRequestSchema;
+    output: typeof RPCSuccessSchema;
+  },
+  /**
+   * @generated from rpc pb.NodeService.retryVirtualNode
+   */
+  retryVirtualNode: {
+    methodKind: "unary";
+    input: typeof FindVirtualNodeRequestSchema;
+    output: typeof RPCSuccessSchema;
+  },
+  /**
+   * @generated from rpc pb.NodeService.findVirtualNodeSSLMode
+   */
+  findVirtualNodeSSLMode: {
+    methodKind: "unary";
+    input: typeof FindVirtualNodeRequestSchema;
+    output: typeof VirtualNodeSSLModeSchema;
+  },
+  /**
+   * @generated from rpc pb.NodeService.updateVirtualNodeSSLMode
+   */
+  updateVirtualNodeSSLMode: {
+    methodKind: "unary";
+    input: typeof UpdateVirtualNodeSSLModeRequestSchema;
+    output: typeof VirtualNodeSSLModeSchema;
+  },
+  /**
    * 创建节点
    *
    * @generated from rpc pb.NodeService.createNode
@@ -2696,6 +3488,14 @@ export declare const NodeService: GenService<{
     methodKind: "unary";
     input: typeof FindCurrentNodeConfigRequestSchema;
     output: typeof FindCurrentNodeConfigResponseSchema;
+  },
+  /**
+   * @generated from rpc pb.NodeService.streamCurrentNodeConfig
+   */
+  streamCurrentNodeConfig: {
+    methodKind: "server_streaming";
+    input: typeof StreamCurrentNodeConfigRequestSchema;
+    output: typeof NodeConfigFrameSchema;
   },
   /**
    * 节点stream

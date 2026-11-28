@@ -165,7 +165,7 @@ export default function DnsDomains() {
     ];
 
     const typeSpecificItems =
-      (ProviderDescriptions[provider.type] ? ProviderDescriptions[provider.type]((provider.apiParams || {}) as ProviderApiParams) : []) || [];
+      ProviderDescriptions[provider.type]?.((provider.apiParams || {}) as ProviderApiParams, (id) => intl.formatMessage({ id })) || [];
 
     return [...baseItems, ...typeSpecificItems];
   };

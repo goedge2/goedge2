@@ -1,57 +1,46 @@
-import { useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useIntl } from "@umijs/max";
-import { Button, Empty, Form, Spin, message } from "antd";
+import { Button, Form, message } from "antd";
 
 import { clusterQueryKeys } from "@/queries/keys";
-import { findNodeDNS, updateNodeDNS } from "@/services/nodeDNS";
-import { nodeDNSFormValues, type NodeDNSFormValues } from "@/services/nodeDNSForm";
+import { updateNodeDNS } from "@/services/nodeDNS";
+import type { NodeDNSClusterOption, NodeDNSDraft } from "@/services/nodeDNSForm";
 import { formatErrorMessage } from "@/utils";
 import { NodeDNSSettingsFields } from "./NodeDNSSettingsFields";
 
-type NodeDNSSettingsPanelProps = {
+type Props = {
   nodeId: string;
-  nodeClusterId: string;
+  clusters: NodeDNSClusterOption[];
+  initialClusterId?: string;
   onSaved?: () => void;
 };
 
-export function NodeDNSSettingsPanel({ nodeId, nodeClusterId, onSaved }: NodeDNSSettingsPanelProps) {
+export function NodeDNSSettingsPanel({ nodeId, clusters, initialClusterId, onSaved }: Props) {
   const intl = useIntl();
-  const [form] = Form.useForm<NodeDNSFormValues>();
-  const [submitting, setSubmitting] = useState(false);
   const queryClient = useQueryClient();
-  const nodeDNSQuery = useQuery({
-    queryKey: clusterQueryKeys.nodeDNS(nodeId, nodeClusterId),
-    queryFn: async () => (await findNodeDNS(nodeId, nodeClusterId)).node,
-    enabled: nodeId.length > 0 && nodeClusterId.length > 0,
-  });
-  const initialValues = nodeDNSQuery.data ? nodeDNSFormValues(nodeDNSQuery.data) : undefined;
+  const [submitting, setSubmitting] = useState(false);
+  const [drafts, setDrafts] = useState<NodeDNSDraft>({});
+  const hasChanges = Object.values(drafts).some((draft) => Object.keys(draft.addresses).length > 0);
 
-  useEffect(() => {
-    if (nodeDNSQuery.data) {
-      form.setFieldsValue(nodeDNSFormValues(nodeDNSQuery.data));
-    }
-  }, [form, nodeDNSQuery.data]);
-
-  const handleSave = async (values: NodeDNSFormValues) => {
-    if (!nodeDNSQuery.data) return;
+  const handleSave = async () => {
+    if (!hasChanges || submitting) return;
     try {
       setSubmitting(true);
-      await updateNodeDNS({
+      await updateNodeDNS(
         nodeId,
-        nodeIPAddressId: String(values.nodeIPAddressId ?? 0),
-        ipAddr: values.ipAddr?.trim() ?? "",
-        dnsDomainId: String(values.dnsDomainId ?? 0),
-        routes: values.routes ?? [],
-      });
-      message.success(intl.formatMessage({ id: "common.saveSucceeded" }));
+        drafts,
+        clusters.map((cluster) => cluster.value),
+      );
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodeDNS(nodeId, nodeClusterId) }),
         queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodeSettings(nodeId) }),
         queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodeDetail(nodeId) }),
         queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodesBase() }),
         queryClient.invalidateQueries({ queryKey: clusterQueryKeys.clusterNodesBase() }),
+        ...Object.keys(drafts).map((clusterId) => queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodeDNS(nodeId, clusterId) })),
       ]);
+      setDrafts({});
+      message.success(intl.formatMessage({ id: "common.saveSucceeded" }));
       onSaved?.();
     } catch (error) {
       message.error(formatErrorMessage(intl.formatMessage({ id: "common.saveFailed" }), error));
@@ -60,13 +49,11 @@ export function NodeDNSSettingsPanel({ nodeId, nodeClusterId, onSaved }: NodeDNS
     }
   };
 
-  if (nodeDNSQuery.isPending) return <Spin />;
-  if (!nodeDNSQuery.data) return <Empty description={intl.formatMessage({ id: "nodeSettings.noDns" })} />;
   return (
-    <Form form={form} layout="vertical" initialValues={initialValues} onFinish={handleSave}>
-      <NodeDNSSettingsFields dnsDomainId={String(nodeDNSQuery.data.dnsDomainId ?? 0)} dnsDomainName={nodeDNSQuery.data.dnsDomainName} />
+    <Form layout="vertical" onFinish={() => void handleSave()}>
+      <NodeDNSSettingsFields nodeId={nodeId} clusters={clusters} initialClusterId={initialClusterId} drafts={drafts} onChange={setDrafts} />
       <Form.Item style={{ marginBottom: 0 }}>
-        <Button type="primary" htmlType="button" onClick={() => form.submit()} loading={submitting}>
+        <Button type="primary" htmlType="submit" disabled={!hasChanges} loading={submitting}>
           {intl.formatMessage({ id: "common.save" })}
         </Button>
       </Form.Item>

@@ -7,6 +7,8 @@ import { ProviderForms } from "@/pages/dns/_shared/providers";
 import { CompactField } from "@/components/SharedInput";
 import { getErrorMessage } from "@/utils";
 import { cloudFlareDefaultAPIType } from "../_shared/providers/cloudFlareApiType";
+import { isRegistrarType, registrarEditParams } from "../_shared/providers/registrarFields";
+import { RegistrarForm } from "../_shared/providers/Registrar";
 import { hasPanelMessage } from "@/runtime/i18n";
 
 const { Option } = Select;
@@ -63,13 +65,10 @@ export const ProviderForm = ({ provider, onCancel, onOk }: ProviderFormProps) =>
     if (isEdit && provider?.id) {
       const fetchProvider = async () => {
         try {
-          // maskParams=false to get actual secrets
-          const data = await request<{ dnsProvider?: DNSProvider }>(`/api/dns/provider/${provider.id}`, {
-            params: { maskParams: false },
-          });
+          const data = await request<{ dnsProvider?: DNSProvider }>(`/api/dns/provider/${provider.id}`);
           if (data?.dnsProvider) {
             const p = data.dnsProvider;
-            const apiParams = p.apiParams || {};
+            const apiParams = registrarEditParams(p.type, p.apiParams || {});
 
             // For DNSPod, determine apiType based on fields present if missing
             // Ideally apiType is already in apiParams, but if legacy data is missing it:
@@ -122,7 +121,7 @@ export const ProviderForm = ({ provider, onCancel, onOk }: ProviderFormProps) =>
           data: {
             dnsProviderId: provider.id,
             name,
-            apiParams,
+            apiParams: apiParams ?? (isRegistrarType(type) ? {} : undefined),
             minTTL: Number(minTTL) || 0,
           },
         });
@@ -202,7 +201,11 @@ export const ProviderForm = ({ provider, onCancel, onOk }: ProviderFormProps) =>
           )}
         </Form.Item>
 
-        {ProviderFormComponent && <ProviderFormComponent />}
+        {selectedType && isRegistrarType(selectedType) ? (
+          <RegistrarForm key={selectedType} type={selectedType} isEdit={isEdit} />
+        ) : (
+          ProviderFormComponent && <ProviderFormComponent />
+        )}
 
         <Collapse
           ghost

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { request, useIntl, useLocation, useNavigate, useParams, useSearchParams } from "@umijs/max";
-import { Button, Card, Divider, Empty, Form, Input, InputNumber, Radio, Select, Spin, Switch, Tabs, message } from "antd";
+import { Button, Card, Divider, Form, Input, InputNumber, Radio, Select, Switch, Tabs, message } from "antd";
 import { FooterToolbar, PageContainer, ProFormDependency } from "@ant-design/pro-components";
 import { FormInstance } from "antd/es/form";
 import type { Node } from "@/pb/models/model_node_pb";
@@ -17,15 +17,7 @@ import { getNodeTabList } from "./_shared/nodeTabList";
 import { ScheduleSettingsPanel } from "./_shared/ScheduleSettingsPanel";
 import { ThresholdSettingsPanel } from "./_shared/ThresholdSettingsPanel";
 import { NodeDNSSettingsFields } from "./_shared/NodeDNSSettingsFields";
-import { findNodeDNS } from "@/services/nodeDNS";
-import {
-  buildNodeDNSUpdate,
-  isNodeDNSAddressAvailable,
-  nodeDNSFormValues,
-  syncNodeDNSIPAddress,
-  type NodeDNSFormValues,
-  type NodeDNSIPAddress,
-} from "@/services/nodeDNSForm";
+import { buildNodeIPAddressPayload, type NodeDNSDraft, type NodeDNSIPAddress } from "@/services/nodeDNSForm";
 import { findSettingsTabByKey, shouldForceRenderSettingsTab } from "./settingsHelpers";
 import { nodeSettingsTabItems } from "./settingsTabItems";
 import { formatErrorMessage } from "@/utils";
@@ -50,7 +42,6 @@ type NodeSettingsFormValues = Record<string, unknown> & {
   nodeRegionId?: string;
   secondaryNodeClusterIds?: string[];
   ipAddresses?: NodeDNSIPAddress[];
-  dns?: NodeDNSFormValues;
   level?: number;
   lnAddrs?: { addrs?: string[] };
   nodeLogin?: {
@@ -137,7 +128,7 @@ const BasicSettings = () => {
   );
 };
 
-const LocalClusterMultiSelect = ({ value, onChange }: { value?: string[]; onChange?: (val: string[]) => void }) => {
+export const LocalClusterMultiSelect = ({ value, onChange }: { value?: string[]; onChange?: (val: string[]) => void }) => {
   const intl = useIntl();
   const [options, setOptions] = useState<{ label: string; value: string }[]>([]);
   const [loading, setLoading] = useState(false);
@@ -383,13 +374,18 @@ export default function NodeSettings() {
   const pageContainerLoading = query.isPending && !query.data;
   const [form] = Form.useForm();
   const initializedNodeId = useRef<string | undefined>(undefined);
-  const selectedClusterId = String(Form.useWatch("nodeClusterId", form) ?? data?.node?.nodeCluster?.id ?? 0);
-  const currentAddresses = Form.useWatch("ipAddresses", form) as NodeDNSIPAddress[] | undefined;
-  const dnsQuery = useQuery({
-    queryKey: clusterQueryKeys.nodeDNS(nodeId!, selectedClusterId),
-    queryFn: async () => (await findNodeDNS(nodeId!, selectedClusterId)).node,
-    enabled: Boolean(data?.node) && selectedClusterId !== "0",
-  });
+  const [dnsDrafts, setDNSDrafts] = useState<NodeDNSDraft>({});
+  const primaryClusterId = String(Form.useWatch("nodeClusterId", form) ?? data?.node?.nodeCluster?.id ?? 0);
+  const secondaryClusterIds =
+    (Form.useWatch("secondaryNodeClusterIds", form) as string[] | undefined) ??
+    data?.node?.secondaryNodeClusters?.map((cluster) => String(cluster.id)) ??
+    [];
+  const currentAddresses = Form.useWatch("ipAddresses", { form, preserve: true }) as NodeDNSIPAddress[] | undefined;
+  const dnsClusterIds = Array.from(new Set([primaryClusterId, ...secondaryClusterIds])).filter((id) => id !== "0" && id !== "undefined");
+  const clusterNames = new Map(
+    [data?.node?.nodeCluster, ...(data?.node?.secondaryNodeClusters ?? [])].map((cluster) => [String(cluster?.id), cluster?.name]),
+  );
+  const dnsClusters = dnsClusterIds.map((value) => ({ value, label: clusterNames.get(value) || value }));
   const [searchParams] = useSearchParams();
   const defaultTab = searchParams.get("tab") || "basic";
   const [activeTab, setActiveTab] = useState(defaultTab);
@@ -421,15 +417,13 @@ export default function NodeSettings() {
     return undefined;
   }, [data]);
 
-  const initialValues = useMemo(
-    () => ({ ...initialNodeValues, dns: dnsQuery.data ? nodeDNSFormValues(dnsQuery.data) : undefined }),
-    [initialNodeValues, dnsQuery.data],
-  );
-
   useEffect(() => {
     if (!initialNodeValues) return;
     const isNewNode = initializedNodeId.current !== String(initialNodeValues.id);
-    if (isNewNode) form.resetFields();
+    if (isNewNode) {
+      form.resetFields();
+      setDNSDrafts({});
+    }
     // Independent scheduling saves can refetch the node while the main form has unsaved edits.
     if (isNewNode || !form.isFieldsTouched()) {
       form.setFields(Object.entries(initialNodeValues).map(([name, value]) => ({ name, value, touched: false })));
@@ -437,27 +431,7 @@ export default function NodeSettings() {
     initializedNodeId.current = String(initialNodeValues.id);
   }, [initialNodeValues, form]);
 
-  useEffect(() => {
-    if (!dnsQuery.isSuccess) return;
-    const dns = dnsQuery.data ? nodeDNSFormValues(dnsQuery.data) : undefined;
-    if (
-      String(form.getFieldValue(["dns", "dnsDomainId"])) === String(dns?.dnsDomainId) &&
-      form.isFieldsTouched([
-        ["dns", "ipAddr"],
-        ["dns", "routes"],
-      ])
-    )
-      return;
-    const values = { dns, ipAddresses: form.getFieldValue("ipAddresses") as NodeDNSIPAddress[] | undefined };
-    const synced = form.isFieldTouched("ipAddresses") ? syncNodeDNSIPAddress({ ipAddresses: values.ipAddresses }, values) : undefined;
-    form.setFieldValue("dns", synced?.dns ?? dns);
-  }, [dnsQuery.data, dnsQuery.isSuccess, form]);
-
   const handleSave = async (values: NodeSettingsFormValues) => {
-    if (dnsQuery.isFetching || dnsQuery.isError) {
-      message.error(text("nodeSettings.waitDns"));
-      return;
-    }
     setSubmitting(true);
     try {
       const {
@@ -469,16 +443,23 @@ export default function NodeSettings() {
         nodeGroup: _nodeGroup,
         nodeRegion: _nodeRegion,
         dnsRoutes: _dnsRoutes,
-        dns,
+        dnsAddresses: _dnsAddresses,
+        dnsScopeClusterId: _dnsScopeClusterId,
+        ipAddresses,
         ...nodeValues
       } = values;
-      const dnsUpdate = dns && selectedClusterId !== "0" ? buildNodeDNSUpdate(dns, values.ipAddresses) : undefined;
+      const clusterIds = Array.from(new Set([String(nodeClusterId ?? 0), ...(secondaryNodeClusterIds ?? [])]));
+      const replaceIPAddresses = form.isFieldTouched("ipAddresses");
+      const addresses = buildNodeIPAddressPayload(ipAddresses ?? [], dnsDrafts, clusterIds);
+      const addressChanges = replaceIPAddresses
+        ? addresses
+        : addresses.filter((address) => address.dnsRouteOverrides.length).map(({ id, dnsRouteOverrides }) => ({ id, dnsRouteOverrides }));
       const payload = {
         ...nodeValues,
-        ...dnsUpdate,
+        ...(replaceIPAddresses || addressChanges.length > 0 ? { ipAddresses: addressChanges, replaceIPAddresses } : {}),
         level: getNodeLevel(values.level),
         lnAddrs: { addrs: normalizeNodeLnAddrs(values.lnAddrs?.addrs) },
-        nodeCluster: { id: Number(nodeClusterId), ...dnsUpdate?.nodeCluster },
+        nodeCluster: { id: Number(nodeClusterId) },
         nodeGroup: { id: nodeGroupId ? Number(nodeGroupId) : 0 },
         nodeRegion: { id: nodeRegionId ? Number(nodeRegionId) : 0 },
         secondaryNodeClusters: (secondaryNodeClusterIds || []).map((id: string) => ({ id: Number(id) })),
@@ -502,7 +483,7 @@ export default function NodeSettings() {
       message.success(text("common.saveSucceeded"));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodeSettings(nodeId) }),
-        queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodeDNS(nodeId!, selectedClusterId) }),
+        ...clusterIds.map((clusterId) => queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodeDNS(nodeId, clusterId) })),
         queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodeDetail(nodeId) }),
         queryClient.invalidateQueries({ queryKey: clusterQueryKeys.nodesBase() }),
         queryClient.invalidateQueries({ queryKey: clusterQueryKeys.clusterNodesBase() }),
@@ -520,18 +501,15 @@ export default function NodeSettings() {
     basic: <BasicSettings />,
     dns: (
       <Card title={text("clusterSettings.dns")} variant="borderless" size="small" styles={cardStyles}>
-        {dnsQuery.isPending && selectedClusterId !== "0" ? (
-          <Spin />
-        ) : dnsQuery.data ? (
-          <NodeDNSSettingsFields
-            namePrefix="dns"
-            dnsDomainId={String(dnsQuery.data.dnsDomainId ?? 0)}
-            dnsDomainName={dnsQuery.data.dnsDomainName}
-            requireIPAddress={(currentAddresses ?? data?.node?.ipAddresses ?? []).some(isNodeDNSAddressAvailable)}
-          />
-        ) : (
-          <Empty description={text("nodeSettings.noDns")} />
-        )}
+        <NodeDNSSettingsFields
+          key={nodeId}
+          nodeId={nodeId ?? ""}
+          clusters={dnsClusters}
+          drafts={dnsDrafts}
+          onChange={setDNSDrafts}
+          addresses={currentAddresses ?? data?.node?.ipAddresses ?? []}
+          layout="horizontal"
+        />
       </Card>
     ),
     cache: <CacheSettings />,
@@ -567,12 +545,8 @@ export default function NodeSettings() {
         <Form
           form={form}
           name="nodeSettings"
-          initialValues={initialValues}
+          initialValues={initialNodeValues}
           onFinish={handleSave}
-          onValuesChange={(changed, values) => {
-            const synced = syncNodeDNSIPAddress(changed, values);
-            if (synced) form.setFieldsValue(synced);
-          }}
           labelCol={{ span: 4 }}
           wrapperCol={{ span: 14 }}
           layout="horizontal"
@@ -583,8 +557,15 @@ export default function NodeSettings() {
           <Tabs activeKey={activeTab} onChange={setActiveTab} items={items} tabPlacement="top" />
           {!activeTabConfig?.independent ? (
             <FooterToolbar>
-              <Button onClick={() => form.resetFields()}>{text("waf.reset")}</Button>
-              <Button type="primary" onClick={() => form.submit()} loading={submitting} disabled={dnsQuery.isFetching || dnsQuery.isError}>
+              <Button
+                onClick={() => {
+                  form.resetFields();
+                  setDNSDrafts({});
+                }}
+              >
+                {text("waf.reset")}
+              </Button>
+              <Button type="primary" onClick={() => form.submit()} loading={submitting}>
                 {text("common.save")}
               </Button>
             </FooterToolbar>

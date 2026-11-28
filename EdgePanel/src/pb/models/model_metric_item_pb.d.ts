@@ -70,6 +70,11 @@ export declare type MetricItem = Message<"pb.MetricItem"> & {
    * @generated from field: bool isPublic = 11;
    */
   isPublic: boolean;
+
+  /**
+   * @generated from field: int32 version = 13;
+   */
+  version: number;
 };
 
 /**

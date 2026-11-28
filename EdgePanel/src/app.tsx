@@ -35,12 +35,19 @@ import type { EdgeMenuIconKey, EdgeMenuItem } from "./runtime/menuData";
 import { edgeMenuData } from "./runtime/menuData";
 import { getRouteMenuOpenKey, reconcileMenuOpenKeys } from "./runtime/menuNavigation";
 import { formatPanelMessage, readWindowBootPanelLocale } from "./runtime/i18n";
+import { getPageBreadcrumbTitle } from "./runtime/breadcrumbs";
 import { getCachedUIConfig, useAdminProfileQuery, useGlobalTaskSummaryQuery, useShellUIConfigQuery } from "./runtime/shellQueries";
 import useThemeStore from "./stores/themeStore";
 
 export const locale = {
   getLocale: readWindowBootPanelLocale,
 };
+
+export function onRouteChange(): void {
+  if (getCurrentPathname() === "/login") {
+    applyDocumentBranding(readCachedJSON(window.localStorage, UI_CONFIG_CACHE_KEY), { titlePrefix: formatPanelMessage("login.submit") });
+  }
+}
 
 const NodeTaskModal = lazy(() => import("./components/GlobalTasks").then((module) => ({ default: module.NodeTaskModal })));
 const DNSTaskModal = lazy(() => import("./components/GlobalTasks").then((module) => ({ default: module.DNSTaskModal })));
@@ -341,6 +348,7 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
   const updateInitialState = setInitialState as SetEdgeInitialState;
   const pathname = getCurrentPathname();
   const routeMenuKey = getRouteMenuOpenKey(pathname);
+  const appTitle = getUIConfigDocumentTitle(initialState?.uiConfig);
   const selectedKeys = [pathname];
   const isMenuCollapsed = Boolean(initialState?.isMenuCollapsed);
   const openKeys = reconcileMenuOpenKeys(initialState?.menuOpenKeys ?? [], initialState?.menuOpenKeys ?? [], routeMenuKey);
@@ -348,7 +356,11 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
   return {
     title: getUIConfigDocumentTitle(initialState?.uiConfig),
     logo: getUIConfigLogoHref(initialState?.uiConfig),
-    pageTitleRender: false,
+    pageTitleRender: () => {
+      const currentPathname = getCurrentPathname();
+      const pageTitle = currentPathname === "/login" ? formatPanelMessage("login.submit") : getPageBreadcrumbTitle(currentPathname);
+      return pageTitle && pageTitle !== appTitle ? `${pageTitle} | ${appTitle}` : appTitle;
+    },
     breadcrumbRender: false,
     route: {
       path: "/",

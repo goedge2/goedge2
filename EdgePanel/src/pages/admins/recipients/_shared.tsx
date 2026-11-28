@@ -392,7 +392,7 @@ function MediaConfigFields({ mediaType, form }: { mediaType?: MessageMediaType; 
             <Input placeholder="ops@example.com" />
           </Form.Item>
           <Form.Item name={["configDrafts", "email", "fromName"]} label={text("notifications.senderName")}>
-            <Input placeholder="GoEdge" />
+            <Input placeholder="GoEdge2" />
           </Form.Item>
           <Form.Item
             name={["configDrafts", "email", "protocol"]}

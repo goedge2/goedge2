@@ -10,7 +10,7 @@ import type { NetworkAddress } from "./model_network_address_pb";
 import type { DDoSProtectionConfig, NodeCluster } from "./model_node_cluster_pb";
 import type { NodeLogin } from "./model_node_login_pb";
 import type { NodeInstallStatus } from "./model_node_install_status_pb";
-import type { NodeIPAddress } from "./model_node_ip_address_pb";
+import type { NodeDNSAddress, NodeIPAddress } from "./model_node_ip_address_pb";
 import type { NodeGroup } from "./model_node_group_pb";
 import type { NodeRegion } from "./model_node_region_pb";
 
@@ -308,6 +308,26 @@ export declare type Node = Message<"pb.Node"> & {
    * @generated from field: optional pb.DNSResolverConfig dnsResolver = 42;
    */
   dnsResolver?: DNSResolverConfig;
+
+  /**
+   * @generated from field: repeated pb.NodeDNSAddress dnsAddresses = 44;
+   */
+  dnsAddresses: NodeDNSAddress[];
+
+  /**
+   * @generated from field: optional int64 dnsScopeClusterId = 45;
+   */
+  dnsScopeClusterId?: bigint;
+
+  /**
+   * @generated from field: optional bool replaceIPAddresses = 46;
+   */
+  replaceIPAddresses?: boolean;
+
+  /**
+   * @generated from field: bool isVirtual = 47;
+   */
+  isVirtual: boolean;
 };
 
 /**

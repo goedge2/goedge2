@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Button, Modal, Popconfirm, Space, Tag, message, TableProps } from "antd";
+import { Button, Modal, Popconfirm, Space, message, TableProps } from "antd";
 import { PageContainer, ProTable, ProColumns } from "@ant-design/pro-components";
 import { useQuery } from "@tanstack/react-query";
-import { EyeOutlined, DeleteOutlined, PlusOutlined, SettingOutlined } from "@ant-design/icons";
+import { EyeOutlined, DeleteOutlined, SettingOutlined } from "@ant-design/icons";
 import { request, useIntl, useNavigate, useSearchParams } from "@umijs/max";
 import { clusterQueryKeys } from "@/queries/keys";
 import { listNodes } from "@/services/clusters";
@@ -16,7 +16,9 @@ import TableActionIcon from "@/components/TableActionIcon";
 import { buildPageBreadcrumb, getCurrentBreadcrumbPathname } from "@/runtime/breadcrumbs";
 import { useDefaultPageSize } from "@/runtime/shellQueries";
 import { withDefaultPageSize } from "@/services/pagination";
+import { NodeCreateButton } from "./_shared/NodeCreateButton";
 import { NodeDNSSettingsPanel } from "./_shared/NodeDNSSettingsPanel";
+import { NodeDNSRouteSummary } from "./_shared/NodeDNSRouteSummary";
 
 type FilterFormValues = {
   keyword?: string;
@@ -168,24 +170,20 @@ export default function Nodes() {
       width: 180,
       search: false,
       render: (_, record) => {
-        const routes = record.dnsRoutes ?? [];
-        const primaryClusterId = String(record.nodeCluster?.id ?? 0n);
+        if (record.isVirtual) {
+          return (
+            <Button type="link" size="small" onClick={() => navigate(`/clusters/virtual-nodes/${record.id}/settings`)}>
+              {intl.formatMessage({ id: "cluster.settings" })}
+            </Button>
+          );
+        }
+        const canEdit = String(record.nodeCluster?.id ?? 0) !== "0" || Boolean(record.secondaryNodeClusters?.length);
         return (
           <Space direction="vertical" size={4}>
-            {routes.length > 0 ? (
-              <Space size={[4, 4]} wrap>
-                {routes.map((route, index) => (
-                  <Tag key={`${route.code ?? route.name ?? index}`} color="default">
-                    {route.name ?? route.code ?? "-"}
-                  </Tag>
-                ))}
-              </Space>
-            ) : (
-              <span>-</span>
-            )}
-            {primaryClusterId !== "0" ? (
+            <NodeDNSRouteSummary addresses={record.dnsAddresses} />
+            {canEdit ? (
               <Button type="link" size="small" style={{ paddingInline: 0 }} onClick={() => setEditingDNSNode(record)}>
-                {routes.length > 0 ? intl.formatMessage({ id: "common.edit" }) : intl.formatMessage({ id: "cluster.settings" })}
+                {intl.formatMessage({ id: "cluster.settings" })}
               </Button>
             ) : null}
           </Space>
@@ -264,12 +262,12 @@ export default function Nodes() {
           <TableActionIcon
             tooltip={intl.formatMessage({ id: "cluster.details" })}
             icon={<EyeOutlined />}
-            onClick={() => navigate(`/clusters/nodes/${record.id}/details`)}
+            onClick={() => navigate(record.isVirtual ? `/clusters/virtual-nodes/${record.id}/settings` : `/clusters/nodes/${record.id}/details`)}
           />
           <TableActionIcon
             tooltip={intl.formatMessage({ id: "cluster.settings" })}
             icon={<SettingOutlined />}
-            onClick={() => navigate(`/clusters/nodes/${record.id}/settings`)}
+            onClick={() => navigate(record.isVirtual ? `/clusters/virtual-nodes/${record.id}/settings` : `/clusters/nodes/${record.id}/settings`)}
           />
           <Popconfirm
             title={intl.formatMessage({ id: "cluster.nodeDeleteConfirm" })}
@@ -289,11 +287,7 @@ export default function Nodes() {
     <PageContainer
       breadcrumb={buildPageBreadcrumb({ pathname: getCurrentBreadcrumbPathname() })}
       header={{ title: intl.formatMessage({ id: "cluster.nodeManage" }) }}
-      extra={[
-        <Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => navigate("/clusters/node/create")}>
-          {intl.formatMessage({ id: "cluster.createNode" })}
-        </Button>,
-      ]}
+      extra={[<NodeCreateButton key="create" />]}
     >
       {contextHolder}
       {editingDNSNode ? (
@@ -307,7 +301,10 @@ export default function Nodes() {
         >
           <NodeDNSSettingsPanel
             nodeId={String(editingDNSNode.id ?? 0n)}
-            nodeClusterId={String(editingDNSNode.nodeCluster?.id ?? 0n)}
+            initialClusterId={String(editingDNSNode.dnsScopeClusterId ?? 0)}
+            clusters={[editingDNSNode.nodeCluster, ...(editingDNSNode.secondaryNodeClusters ?? [])]
+              .filter((cluster) => String(cluster?.id ?? 0) !== "0")
+              .map((cluster) => ({ value: String(cluster?.id), label: cluster?.name || String(cluster?.id) }))}
             onSaved={() => {
               setEditingDNSNode(undefined);
               void query.refetch();

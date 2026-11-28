@@ -16,6 +16,14 @@ export default function NodeStatusTag({ node, onUpdate }: NodeStatusTagProps) {
   const { token } = useToken();
   const [loading, setLoading] = useState(false);
 
+  if (node.isVirtual) {
+    return (
+      <Tag color={node.isOn ? token.colorSuccess : token.colorError}>
+        {intl.formatMessage({ id: node.isOn ? "common.enabled" : "common.disabled" })}
+      </Tag>
+    );
+  }
+
   const handleUpdateUp = async () => {
     try {
       setLoading(true);

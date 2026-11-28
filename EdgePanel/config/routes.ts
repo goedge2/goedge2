@@ -155,6 +155,14 @@ export default [
         component: "./clusters/node-create",
       },
       {
+        path: "/clusters/virtual-nodes/create",
+        component: "./clusters/virtual-node-settings",
+      },
+      {
+        path: "/clusters/virtual-nodes/:nodeId/settings",
+        component: "./clusters/virtual-node-settings",
+      },
+      {
         path: "/clusters/nodes/:nodeId/dashboard",
         component: "./clusters/node-dashboard",
       },
@@ -277,6 +285,10 @@ export default [
       {
         path: "/settings/api-nodes",
         component: "./settings/api-nodes",
+      },
+      {
+        path: "/settings/ip-library",
+        component: "./settings/ip-library",
       },
       {
         path: "/settings/access-log-nodes",

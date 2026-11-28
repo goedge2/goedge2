@@ -363,6 +363,11 @@ export declare type SyncDNSDomainDataRequest = Message<"pb.SyncDNSDomainDataRequ
    * @generated from field: bool checkNodeIssues = 3;
    */
   checkNodeIssues: boolean;
+
+  /**
+   * @generated from field: bool routesOnly = 4;
+   */
+  routesOnly: boolean;
 };
 
 /**

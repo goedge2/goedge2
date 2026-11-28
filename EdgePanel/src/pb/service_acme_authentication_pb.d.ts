@@ -20,6 +20,16 @@ export declare type FindACMEAuthenticationKeyWithTokenRequest = Message<"pb.Find
    * @generated from field: string token = 1;
    */
   token: string;
+
+  /**
+   * @generated from field: string challengeHost = 2;
+   */
+  challengeHost: string;
+
+  /**
+   * @generated from field: string challengePath = 3;
+   */
+  challengePath: string;
 };
 
 /**

@@ -3,6 +3,7 @@ import { advSettingTabList } from "./advSettingTabList";
 
 const tabMessages: Record<string, string> = {
   "/settings/api-nodes": "page.apiNodes",
+  "/settings/ip-library": "page.ipLibrary",
   "/settings/access-log-nodes": "page.logDatabase",
   "/settings/db-cleanup": "page.databaseCleanup",
   "/settings/ai-agent": "page.aiAgent",

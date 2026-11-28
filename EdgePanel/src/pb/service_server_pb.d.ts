@@ -1487,6 +1487,11 @@ export declare type ComposeServerConfigRequest = Message<"pb.ComposeServerConfig
    * @generated from field: int32 version = 2;
    */
   version: number;
+
+  /**
+   * @generated from field: int64 cachedClusterId = 3;
+   */
+  cachedClusterId: bigint;
 };
 
 /**
@@ -1510,6 +1515,11 @@ export declare type ComposeServerConfigResponse = Message<"pb.ComposeServerConfi
    * @generated from field: pb.Server server = 2;
    */
   server?: Server;
+
+  /**
+   * @generated from field: bool cachedClusterNotAssigned = 3;
+   */
+  cachedClusterNotAssigned: boolean;
 };
 
 /**

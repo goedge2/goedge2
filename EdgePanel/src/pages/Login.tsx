@@ -2,7 +2,7 @@ import { LockOutlined, UserOutlined } from "@ant-design/icons";
 import { LoginForm, ProFormCheckbox, ProFormText } from "@ant-design/pro-components";
 import { App as AntApp, Button, Card, ConfigProvider, Flex, Input, Spin, theme, Typography } from "antd";
 import { md5 } from "js-md5";
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { request, useIntl, useNavigate } from "@umijs/max";
 import loginGlow from "@/assets/layout-bg-1.webp";
 import loginNetwork from "@/assets/login-network.svg";
@@ -10,7 +10,8 @@ import ThemeModeSelector from "@/components/ThemeModeSelector";
 import LocaleSelector from "@/components/LocaleSelector";
 import { shouldAutoVerifyOTP } from "@/runtime/otp";
 import { storeAccessToken } from "@/runtime/auth";
-import { useShellUIConfigQuery } from "@/runtime/shellQueries";
+import { applyDocumentBranding } from "@/runtime/branding";
+import { getCachedUIConfig, useShellUIConfigQuery } from "@/runtime/shellQueries";
 import useThemeStore from "@/stores/themeStore";
 import { formatErrorMessage, getErrorMessage } from "@/utils";
 import "@/components/TechBackground.css";
@@ -53,6 +54,11 @@ function LoginContent({ isDarkMode }: { isDarkMode: boolean }) {
   const { data: uiConfigData } = useShellUIConfigQuery();
   const uiConfig = uiConfigData?.ui;
   const { token } = theme.useToken();
+  const loginTitlePrefix = intl.formatMessage({ id: "login.submit" });
+
+  useEffect(() => {
+    applyDocumentBranding(uiConfig ?? getCachedUIConfig(), { titlePrefix: loginTitlePrefix });
+  }, [loginTitlePrefix, uiConfig]);
 
   const [step, setStep] = useState<LoginStep>("password");
   const [otpAuthUrl, setOtpAuthUrl] = useState("");

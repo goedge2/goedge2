@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect, useCallback } from "react";
-import { request, useIntl, useNavigate } from "@umijs/max";
+import { request, useIntl, useNavigate, useSearchParams } from "@umijs/max";
 import { PageContainer } from "@ant-design/pro-components";
 import { StepsForm, ProCard, ProFormText, ProFormDigit, ProFormDependency, ProFormGroup } from "@ant-design/pro-components";
 import { buildPageBreadcrumb, getCurrentBreadcrumbPathname } from "@/runtime/breadcrumbs";
@@ -52,6 +52,7 @@ export default function NodeCreate() {
   const intlRef = useRef(intl);
   intlRef.current = intl;
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const formRef = useRef<ProFormInstance>(null);
   const { token } = theme.useToken();
   const isDarkMode = useThemeStore((state) => state.isDarkMode);
@@ -322,6 +323,7 @@ export default function NodeCreate() {
           <StepsForm.StepForm<NodeInfoFormValues>
             name="nodeInfo"
             title={intl.formatMessage({ id: "nodeCreate.nodeInfo" })}
+            initialValues={{ nodeClusterId: searchParams.get("clusterId") ?? undefined }}
             onFinish={handleCreateNode}
           >
             <ProCard title={intl.formatMessage({ id: "nodeCreate.basicInfo" })} style={{ marginBottom: 16 }} size="small" variant="borderless">

@@ -15,6 +15,7 @@ import { LocalEdgeDNSForm, getLocalEdgeDNSDescriptionItems } from "./LocalEdgeDN
 import { EdgeDNSAPIForm, getEdgeDNSAPIDescriptionItems } from "./EdgeDNSAPI";
 import { CustomHTTPForm, getCustomHTTPDescriptionItems } from "./CustomHTTP";
 import type { ProviderApiParams } from "./types";
+import { makeRegistrarDescription } from "./Registrar";
 
 export const ProviderForms: Record<string, React.FC> = {
   alidns: AliDNSForm,
@@ -34,7 +35,10 @@ export const ProviderForms: Record<string, React.FC> = {
   customHTTP: CustomHTTPForm,
 };
 
-export const ProviderDescriptions: Record<string, (apiParams: ProviderApiParams) => DescriptionsProps["items"]> = {
+export const ProviderDescriptions: Record<
+  string,
+  (apiParams: ProviderApiParams, formatLabel?: (id: string) => string) => DescriptionsProps["items"]
+> = {
   alidns: getAliDNSDescriptionItems,
   dnspod: getDNSPodDescriptionItems,
   huaweiDNS: getHuaweiDNSDescriptionItems,
@@ -50,4 +54,10 @@ export const ProviderDescriptions: Record<string, (apiParams: ProviderApiParams)
   localEdgeDNS: getLocalEdgeDNSDescriptionItems,
   edgeDNSAPI: getEdgeDNSAPIDescriptionItems,
   customHTTP: getCustomHTTPDescriptionItems,
+  namecheap: makeRegistrarDescription("namecheap"),
+  namecom: makeRegistrarDescription("namecom"),
+  namesilo: makeRegistrarDescription("namesilo"),
+  digitalOcean: makeRegistrarDescription("digitalOcean"),
+  linode: makeRegistrarDescription("linode"),
+  vultr: makeRegistrarDescription("vultr"),
 };

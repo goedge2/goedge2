@@ -133,9 +133,19 @@ const breadcrumbTemplates: BreadcrumbTemplate[] = [
     defaultCurrentLabel: "编辑缓存策略",
   },
   {
-    match: /^\/servers\/cache-task(?:\/.*)?$/,
+    match: /^\/servers\/cache-task$/,
     items: [rootItem("servers"), menuItem("/servers/cache-task", true)],
     defaultCurrentLabel: "刷新缓存",
+  },
+  {
+    match: /^\/servers\/cache-task\/fetch$/,
+    items: [rootItem("servers"), menuItem("/servers/cache-task", true)],
+    defaultCurrentLabel: "预热缓存",
+  },
+  {
+    match: /^\/servers\/cache-task\/all$/,
+    items: [rootItem("servers"), menuItem("/servers/cache-task", true)],
+    defaultCurrentLabel: "所有任务",
   },
   {
     match: /^\/servers\/metrics$/,
@@ -158,14 +168,43 @@ const breadcrumbTemplates: BreadcrumbTemplate[] = [
     defaultCurrentLabel: "WAF策略设置",
   },
   {
-    match: /^\/servers\/ip-lists(?:\/blacklist|\/whitelist)?$/,
+    match: /^\/servers\/ip-lists$/,
     items: [rootItem("servers"), menuItem("/servers/ip-lists", true)],
     defaultCurrentLabel: "IP列表",
   },
   {
-    match: /^\/servers\/[^/]+\/(?:dashboard|accesslogs|settings|stats)$/,
+    match: /^\/servers\/ip-lists\/blacklist$/,
+    items: [rootItem("servers"), menuItem("/servers/ip-lists", true)],
+    defaultCurrentLabel: "黑名单",
+  },
+  {
+    match: /^\/servers\/ip-lists\/whitelist$/,
+    items: [rootItem("servers"), menuItem("/servers/ip-lists", true)],
+    defaultCurrentLabel: "白名单",
+  },
+  {
+    match: /^\/servers\/[^/]+\/dashboard$/,
     items: [rootItem("servers"), menuItem("/servers", true)],
     includeEntity: true,
+    defaultCurrentLabel: "网站看板",
+  },
+  {
+    match: /^\/servers\/[^/]+\/accesslogs$/,
+    items: [rootItem("servers"), menuItem("/servers", true)],
+    includeEntity: true,
+    defaultCurrentLabel: "访问日志",
+  },
+  {
+    match: /^\/servers\/[^/]+\/settings$/,
+    items: [rootItem("servers"), menuItem("/servers", true)],
+    includeEntity: true,
+    defaultCurrentLabel: "网站设置",
+  },
+  {
+    match: /^\/servers\/[^/]+\/stats$/,
+    items: [rootItem("servers"), menuItem("/servers", true)],
+    includeEntity: true,
+    defaultCurrentLabel: "统计",
   },
   {
     match: /^\/clusters$/,
@@ -177,9 +216,22 @@ const breadcrumbTemplates: BreadcrumbTemplate[] = [
     defaultCurrentLabel: "创建集群",
   },
   {
-    match: /^\/clusters\/[^/]+\/(?:dashboard|nodes|settings)$/,
+    match: /^\/clusters\/[^/]+\/dashboard$/,
     items: [rootItem("clusters"), menuItem("/clusters", true)],
     includeEntity: true,
+    defaultCurrentLabel: "集群看板",
+  },
+  {
+    match: /^\/clusters\/[^/]+\/nodes$/,
+    items: [rootItem("clusters"), menuItem("/clusters", true)],
+    includeEntity: true,
+    defaultCurrentLabel: "节点列表",
+  },
+  {
+    match: /^\/clusters\/[^/]+\/settings$/,
+    items: [rootItem("clusters"), menuItem("/clusters", true)],
+    includeEntity: true,
+    defaultCurrentLabel: "集群设置",
   },
   {
     match: /^\/clusters\/node-regions$/,
@@ -195,9 +247,34 @@ const breadcrumbTemplates: BreadcrumbTemplate[] = [
     defaultCurrentLabel: "添加节点",
   },
   {
-    match: /^\/clusters\/nodes\/[^/]+\/(?:dashboard|details|logs|install|settings)$/,
+    match: /^\/clusters\/nodes\/[^/]+\/dashboard$/,
     items: [rootItem("clusters"), menuItem("/clusters/nodes", true)],
     includeEntity: true,
+    defaultCurrentLabel: "节点看板",
+  },
+  {
+    match: /^\/clusters\/nodes\/[^/]+\/details$/,
+    items: [rootItem("clusters"), menuItem("/clusters/nodes", true)],
+    includeEntity: true,
+    defaultCurrentLabel: "节点详情",
+  },
+  {
+    match: /^\/clusters\/nodes\/[^/]+\/logs$/,
+    items: [rootItem("clusters"), menuItem("/clusters/nodes", true)],
+    includeEntity: true,
+    defaultCurrentLabel: "运行日志",
+  },
+  {
+    match: /^\/clusters\/nodes\/[^/]+\/install$/,
+    items: [rootItem("clusters"), menuItem("/clusters/nodes", true)],
+    includeEntity: true,
+    defaultCurrentLabel: "安装节点",
+  },
+  {
+    match: /^\/clusters\/nodes\/[^/]+\/settings$/,
+    items: [rootItem("clusters"), menuItem("/clusters/nodes", true)],
+    includeEntity: true,
+    defaultCurrentLabel: "节点设置",
   },
   {
     match: /^\/clusters\/node-logs$/,
@@ -219,9 +296,19 @@ const breadcrumbTemplates: BreadcrumbTemplate[] = [
     defaultCurrentLabel: "SSH认证详情",
   },
   {
-    match: /^\/clusters\/monitor(?:\/(?:groups|settings))?$/,
+    match: /^\/clusters\/monitor$/,
     items: [rootItem("clusters"), menuItem("/clusters/monitor", true)],
     defaultCurrentLabel: "终端",
+  },
+  {
+    match: /^\/clusters\/monitor\/groups$/,
+    items: [rootItem("clusters"), menuItem("/clusters/monitor", true)],
+    defaultCurrentLabel: "分组",
+  },
+  {
+    match: /^\/clusters\/monitor\/settings$/,
+    items: [rootItem("clusters"), menuItem("/clusters/monitor", true)],
+    defaultCurrentLabel: "设置",
   },
   {
     match: /^\/clusters\/monitor\/nodes\/[^/]+$/,
@@ -244,21 +331,78 @@ const breadcrumbTemplates: BreadcrumbTemplate[] = [
     items: [rootItem("admins"), menuItem("/admins")],
   },
   {
-    match: /^\/admins\/recipients(?:\/(?:groups|media|logs|tasks))?$/,
+    match: /^\/admins\/recipients$/,
     items: [rootItem("admins"), menuItem("/admins/recipients", true)],
     defaultCurrentLabel: "接收人",
+  },
+  {
+    match: /^\/admins\/recipients\/groups$/,
+    items: [rootItem("admins"), menuItem("/admins/recipients", true)],
+    defaultCurrentLabel: "接收人分组",
+  },
+  {
+    match: /^\/admins\/recipients\/media$/,
+    items: [rootItem("admins"), menuItem("/admins/recipients", true)],
+    defaultCurrentLabel: "媒介",
+  },
+  {
+    match: /^\/admins\/recipients\/logs$/,
+    items: [rootItem("admins"), menuItem("/admins/recipients", true)],
+    defaultCurrentLabel: "发送记录",
+  },
+  {
+    match: /^\/admins\/recipients\/tasks$/,
+    items: [rootItem("admins"), menuItem("/admins/recipients", true)],
+    defaultCurrentLabel: "任务队列",
   },
   {
     match: /^\/logs$/,
     items: [{ label: getMenuItemByPath("/logs").name, localeId: getMenuItemByPath("/logs").locale }],
   },
   {
-    match: /^\/settings\/(?:ui|user-ui|security|updates)$/,
+    match: /^\/settings\/ui$/,
     items: [rootItem("settings")],
+    defaultCurrentLabel: "管理界面设置",
   },
   {
-    match: /^\/settings\/(?:api-nodes|access-log-nodes|db-cleanup|ai-agent)$/,
+    match: /^\/settings\/user-ui$/,
+    items: [rootItem("settings")],
+    defaultCurrentLabel: "用户系统设置",
+  },
+  {
+    match: /^\/settings\/security$/,
+    items: [rootItem("settings")],
+    defaultCurrentLabel: "安全设置",
+  },
+  {
+    match: /^\/settings\/updates$/,
+    items: [rootItem("settings")],
+    defaultCurrentLabel: "检查更新",
+  },
+  {
+    match: /^\/settings\/api-nodes$/,
     items: [rootItem("settings"), menuItem("/settings/api-nodes", true)],
+    defaultCurrentLabel: "API节点",
+  },
+  {
+    match: /^\/settings\/access-log-nodes$/,
+    items: [rootItem("settings"), menuItem("/settings/api-nodes", true)],
+    defaultCurrentLabel: "日志数据库",
+  },
+  {
+    match: /^\/settings\/db-cleanup$/,
+    items: [rootItem("settings"), menuItem("/settings/api-nodes", true)],
+    defaultCurrentLabel: "数据库清理",
+  },
+  {
+    match: /^\/settings\/ai-agent$/,
+    items: [rootItem("settings"), menuItem("/settings/api-nodes", true)],
+    defaultCurrentLabel: "AI Agent",
+  },
+  {
+    match: /^\/settings\/ip-library$/,
+    items: [rootItem("settings"), menuItem("/settings/api-nodes", true)],
+    defaultCurrentLabel: "IP 库",
   },
 ];
 
@@ -344,4 +488,11 @@ export function buildPageBreadcrumb(context: BreadcrumbContext): BreadcrumbProps
   }
 
   return toBreadcrumbProps(compactItems(items));
+}
+
+export function getPageBreadcrumbTitle(pathname: string): string | undefined {
+  const items = buildPageBreadcrumb({ pathname }).items;
+  const lastItem = items?.[items.length - 1];
+
+  return typeof lastItem?.title === "string" ? lastItem.title : undefined;
 }
